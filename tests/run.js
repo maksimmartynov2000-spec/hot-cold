@@ -527,8 +527,9 @@ async function testPauseAndGiveUp(browser) {
   const keep = await page.evaluate(() => localStorage.getItem('hc_trial_state'));
   await page.reload();
   await page.waitForTimeout(400);
-  if (keep && !(await page.evaluate(() => localStorage.getItem('hc_trial_state')))) {
+  for (let i = 0; i < 3 && keep && !(await page.evaluate(() => localStorage.getItem('hc_trial_state'))); i++) {
     await page.evaluate(v => localStorage.setItem('hc_trial_state', v), keep);
+    await page.waitForTimeout(300);
     await page.reload();
     await page.waitForTimeout(400);
   }
@@ -5635,8 +5636,9 @@ async function testUxPass(browser) {
   // Потерял — кладём записи обратно и перезагружаем снова
   const keep = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)));
   await page.reload();
-  if (!(await page.evaluate(() => localStorage.getItem('hc_range')))) {
+  for (let i = 0; i < 3 && !(await page.evaluate(() => localStorage.getItem('hc_range'))); i++) {
     await page.evaluate(v => { const o = JSON.parse(v); Object.keys(o).forEach(k => localStorage.setItem(k, o[k])); }, keep);
+    await page.waitForTimeout(300);
     await page.reload();
   }
   await page.waitForSelector('.mode-btn.solo', { state: 'visible' });
@@ -7240,26 +7242,70 @@ async function testSound(browser) {
 // секунд, потом меню. Под автотестами её нет — здесь включаем нарочно
 async function testSplash(browser) {
   console.log('\nЗаставка');
-  const context = await browser.newContext({ viewport: PHONE });
-  const page = await context.newPage();
-  page.on('pageerror', e => check('без ошибок JS', false, e.message));
-  await page.addInitScript(() => { window.__splash = true; });
-  await applyStub(page, { user: 'Максим' });
-  await page.goto(GAME_URL);
-  await page.waitForTimeout(500);
+  const open = async (query, init) => {
+    const context = await browser.newContext({ viewport: PHONE });
+    const page = await context.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    if (init) await page.addInitScript(init);
+    await applyStub(page, { user: 'Максим' });
+    await page.goto(GAME_URL + query);
+    return page;
+  };
+  // Короткая (4 с), вторая сцена: подписи на языке игры, название, полоса
+  let page = await open('?splash=4000&scene=2');
+  await page.waitForTimeout(600);
   const early = await page.evaluate(() => { const sp = document.getElementById('splash');
-    return { shown: !!sp && getComputedStyle(sp).opacity === '1', logo: sp && sp.querySelector('.sp-logo').textContent, tip: document.getElementById('spTip').textContent,
-      inTips: i18n.ru.splashTips.includes(document.getElementById('spTip').textContent), p: +getComputedStyle(document.getElementById('spFill')).getPropertyValue('--p') }; });
-  check('при запуске — заставка: логотип, градусник, совет', early.shown && early.logo === 'Hot or Cold' && early.inTips && early.p >= 0.3, JSON.stringify(early));
-  await page.waitForTimeout(1000);
-  const mid = await page.evaluate(() => { const sp = document.getElementById('splash'); return sp ? +getComputedStyle(document.getElementById('spFill')).getPropertyValue('--p') : -1; });
-  check('ртуть поднимается', mid > early.p && mid < 1, String(mid));
-  await page.waitForTimeout(2300);
-  const after = await page.evaluate(() => ({ gone: !document.getElementById('splash'), menu: !document.getElementById('screenMode').classList.contains('hidden') }));
-  check('к трём секундам заставки нет, открыто меню', after.gone && after.menu, JSON.stringify(after));
-  const tr = await page.evaluate(() => ['en', 'fr', 'de', 'ru'].map(l => l + ':' + ((i18n[l].splashTips || []).length === 12 ? 0 : 1)).join());
-  check('советы заставки на 4 языках, по 12', tr === 'en:0,fr:0,de:0,ru:0', tr);
-  await context.close();
+    const shown = [...sp.querySelectorAll('.spl-sc')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.dataset.sc);
+    return { sc: sp.dataset.sc, shown, title: sp.querySelector('.spl-title').textContent, eye: document.getElementById('splEye').textContent,
+      steps: [...document.querySelectorAll('#splSteps span')].map(x => x.textContent), ready: sp.classList.contains('ready'), on: document.documentElement.classList.contains('spl-on'),
+      bg: getComputedStyle(sp).backgroundImage !== 'none', fill: getComputedStyle(sp).position === 'fixed' && sp.getBoundingClientRect().bottom >= innerHeight }; });
+  check('заставка: выбранная сцена, название, подписи на языке игры', early.sc === '2' && early.shown.join() === '2' && early.title === 'Hot or Cold' &&
+    early.eye === 'Игра в числа' && early.steps.length === 5 && early.steps[0] === 'Загадываем число' && early.on && early.bg && early.fill, JSON.stringify(early));
+  check('сразу коснуться нельзя', !early.ready);
+  await page.mouse.click(195, 400);
+  await page.waitForTimeout(200);
+  check('касание раньше времени не открывает игру', await page.evaluate(() => !!document.getElementById('splash')));
+  await page.waitForTimeout(4200);
+  const after = await page.evaluate(() => ({ gone: !document.getElementById('splash'), on: document.documentElement.classList.contains('spl-on'),
+    menu: !document.getElementById('screenMode').classList.contains('hidden') }));
+  check('без касания уходит сама по времени — открыто меню', after.gone && !after.on && after.menu, JSON.stringify(after));
+  await page.context().close();
+  // Полная (15 с): «Коснитесь, чтобы начать» — около 7-й секунды; касание открывает игру сразу
+  page = await open('?splash=15000&scene=5');
+  await page.waitForTimeout(5000);
+  const r5 = await page.evaluate(() => document.getElementById('splash').classList.contains('ready'));
+  await page.waitForFunction(() => document.getElementById('splash').classList.contains('ready'), null, { timeout: 6000 });
+  const at = await page.evaluate(() => Math.round(performance.now()));
+  const tap = await page.evaluate(() => getComputedStyle(document.getElementById('splTap')).visibility);
+  check('«Коснитесь, чтобы начать» — около 7-й секунды, не раньше', !r5 && at >= 6800 && at < 9500 && tap === 'visible', JSON.stringify({ r5, at, tap }));
+  await page.mouse.click(195, 400);
+  await page.waitForTimeout(900);
+  check('касание сразу открывает игру', await page.evaluate(() => !document.getElementById('splash') && !document.getElementById('screenMode').classList.contains('hidden')));
+  // Следующий запуск — другая сцена, не та, что в прошлый раз
+  const scenes = [];
+  for (let i = 0; i < 4; i++) {
+    await page.goto(GAME_URL + '?splash=3000');
+    scenes.push(await page.evaluate(() => document.getElementById('splash').dataset.sc));
+  }
+  check('каждый запуск — другая сцена, чем в прошлый раз', scenes.every((x, i) => i === 0 || x !== scenes[i - 1]) && scenes.every(x => /^[1-6]$/.test(x)), scenes.join());
+  await page.context().close();
+  // После перезагрузки от обновления — без заставки; в автотестах без ?splash — тоже
+  page = await open('?splash=15000', () => { try { sessionStorage.setItem('hc_upd', '1'); } catch (e) {} });
+  check('после перезагрузки от обновления длинной заставки нет', await page.evaluate(() => !document.getElementById('splash') && !document.documentElement.classList.contains('spl-on')));
+  await page.context().close();
+  page = await open('');
+  check('в автотестах без ?splash заставки нет', await page.evaluate(() => !document.getElementById('splash')));
+  // Подписи: шесть сцен по пять на 4 языках; уменьшение движения — сцена стоит собранной
+  await page.context().close();
+  const ctx = await browser.newContext({ viewport: PHONE, reducedMotion: 'reduce' });
+  page = await ctx.newPage();
+  await applyStub(page, { user: 'Максим' });
+  await page.goto(GAME_URL + '?splash=15000&scene=1');
+  await page.waitForTimeout(400);
+  const calm = await page.evaluate(() => ({ anim: getComputedStyle(document.querySelector('.spl-sc[data-sc="1"] .s1-merc')).animationName,
+    title: getComputedStyle(document.querySelector('.spl-title')).opacity, step: [...document.querySelectorAll('#splSteps span')].map(x => getComputedStyle(x).opacity).join() }));
+  check('при уменьшении движения — без анимации: сцена и название на месте, одна подпись', calm.anim === 'none' && calm.title === '1' && calm.step === '0,0,0,0,1', JSON.stringify(calm));
+  await ctx.close();
 }
 
 // Награда за день серии (миграция 066): в сундуке дня — монеты, на 5-й и

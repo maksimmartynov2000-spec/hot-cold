@@ -28,7 +28,8 @@ async function checkRemoteConfig() {
     const banner = document.getElementById('updateBanner');
     if (data.app_version && String(data.app_version) !== APP_VERSION) {
       banner.textContent = t().updateAvailable;
-      banner.onclick = () => location.reload();
+      // После перезагрузки от обновления длинной заставки нет: игрок уже ждал
+      banner.onclick = () => { try { sessionStorage.setItem('hc_upd', '1'); } catch (e) {} location.reload(); };
       banner.classList.remove('hidden');
     } else if (data.announcement && localStorage.getItem('hc_ann_seen') !== data.announcement) {
       banner.textContent = data.announcement;
