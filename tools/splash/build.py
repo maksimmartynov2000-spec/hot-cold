@@ -183,11 +183,14 @@ html = ('<!-- Заставка при запуске (splash.css, js/main.js —
  '<div id="splash" class="splash" role="img" aria-label="Hot or Cold"><div class="spl-dust">' + dust + '</div><div class="spl-in">\n'
  '<div class="spl-eyebrow" id="splEye"></div>\n<div class="spl-stage">' + stage + '</div>\n'
  '<h1 class="spl-title">Hot or Cold</h1>\n<div class="spl-load"><div class="spl-bar"><i></i></div><div class="spl-steps" id="splSteps"></div></div>\n'
- '</div><div class="spl-tap" id="splTap"></div></div>\n<script>' + js + '</script>\n')
+ '</div><div class="spl-tap" id="splTap"></div></div>\n<script src="js/splash.js"></script>\n')
 
 if __name__ == '__main__':
     p = ROOT + '/index.html'; s = open(p, encoding='utf-8').read()
     a = s.index('<!-- Заставка'); b = s.index('<div class="card" id="card">')
     s = s[:a] + html + s[b:]
     open(p, 'w', encoding='utf-8').write(s)
+    # Выбор сцены и языка — отдельным файлом (в index.html встроенного кода нет), подключён сразу за разметкой
+    open(ROOT + '/js/splash.js', 'w', encoding='utf-8').write(
+        '// Заставка: выбор сцены и языка подписей, до остальных скриптов. Собирает tools/splash/build.py — правьте там.\n' + js + '\n')
     print('ok', len(html))

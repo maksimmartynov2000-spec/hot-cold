@@ -4,7 +4,7 @@
 
 // Версию поднимаем, когда меняется что-то из CORE: старый кеш отдаётся сразу,
 // и без смены имени телефон продолжил бы брать прежний manifest
-const CACHE = 'hot-cold-v63';
+const CACHE = 'hot-cold-v64';
 
 // Своё, что нужно для запуска
 const CORE = [
@@ -19,6 +19,7 @@ const CORE = [
   './icons/pets/penguin_happy.webp',
   './icons/pets/dragon_idle.webp',
   './icons/pets/dragon_happy.webp',
+  './js/splash.js',
   './js/i18n.js',
   './js/art.js',
   './js/game.js',
