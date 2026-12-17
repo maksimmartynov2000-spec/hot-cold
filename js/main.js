@@ -88,50 +88,64 @@ checkPendingInvite();
 
 checkRemoteConfig();
 setInterval(checkRemoteConfig, 60000);
-// Тексты миров 6+ на своём языке — заранее, когда игра уже нарисовалась:
+// Тексты миров 6+ на своём языке — заранее (под заставкой их ждёт runSplash):
 // service worker положит их в кеш, и Приключение откроется и без сети
-setTimeout(() => advLoadPack(), 3000);
+if (!window.__SPLASH || !window.__SPLASH.ms) setTimeout(() => advLoadPack(), 3000);
 
 // ================= ЗАСТАВКА =================
-// Логотип и градусник: ртуть поднимается по мере того, как готово меню —
-// шрифты, картинки меню и питомца, данные из базы (профиль, монеты, питомец).
-// Около двух секунд всегда, как у приложения; дольше 2,6 с не ждёт: что не
-// успело, дорисуется в меню. Без входа и без сети данных не ждём. Под
-// автотестами заставки нет (navigator.webdriver), кроме теста самой заставки
-const SPLASH_MIN = 2000, SPLASH_MAX = 2600;
+// Разметка и выбор сцены — в index.html (собирает tools/splash/build.py), стили —
+// splash.css. Здесь — загрузка под заставкой и её конец. Держится не меньше
+// window.__SPLASH.ms (15 с) и до конца загрузки: шрифты, картинки меню и
+// питомцев, данные из базы (профиль, монеты, питомец), тексты Приключения на
+// своём языке, иконки магазина. После ~7 с (когда проявилось название) и
+// загрузки внизу появляется «Коснитесь, чтобы начать» — касание сразу открывает
+// игру. Не догрузилось за 15 с — полоса переливается и ждёт ещё до 10 с, потом
+// игра открывается как есть. В автотестах и после перезагрузки от обновления
+// заставки нет (скрипт в index.html убирает её сразу)
+const SPLASH_WAIT_MAX = 10000;
 function runSplash() {
   const sp = document.getElementById('splash');
-  if (!sp) return;
-  if (navigator.webdriver && !window.__splash) { sp.remove(); setTimeout(() => { if (typeof checkGift === 'function') checkGift(); }, 600); return; }
-  sp.classList.add('js');
-  const tips = t().splashTips || [];
-  const tip = document.getElementById('spTip');
-  if (tips.length) { tip.textContent = tips[Math.floor(Math.random() * tips.length)]; requestAnimationFrame(() => tip.classList.add('show')); }
-  const fill = document.getElementById('spFill');
-  // Время — от начала загрузки страницы, а не от запуска скрипта
-  const now = () => (window.performance && performance.now ? performance.now() : Date.now() - splashT0);
-  let fonts = false;
-  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { fonts = true; });
+  const S = window.__SPLASH || { ms: 0 };
+  if (!sp || !S.ms) { if (sp) sp.remove(); document.documentElement.classList.remove('spl-on'); setTimeout(() => { if (typeof checkGift === 'function') checkGift(); }, 600); return; }
+  // Время — от начала загрузки страницы: заставка видна с первого кадра
+  const now = () => (window.performance && performance.now ? performance.now() : 0);
+  const ms = S.ms, tapAt = Math.min(7000, Math.round(ms * 7 / 15));
+  // Под заставкой — всё, что можно загрузить заранее
+  const waits = [];
+  const later = p => { const w = { done: false }; waits.push(w); Promise.resolve(p).catch(() => {}).then(() => { w.done = true; }); };
+  later(document.fonts && document.fonts.ready);
+  if (typeof advLoadPack === 'function') later(advLoadPack());
+  const pic = src => new Promise(res => { const im = new Image(); im.onload = im.onerror = res; im.src = src; });
+  const pics = [];
+  if (typeof PETS !== 'undefined' && typeof petImg === 'function') PETS.forEach(k => pics.push(petImg(k, 'idle')));
+  if (typeof SHOP_ITEMS !== 'undefined' && typeof iconFile === 'function') SHOP_ITEMS.filter(i => i.kind === 'icon').forEach(i => pics.push(iconFile(i.code)));
+  later(Promise.all(pics.map(pic)));
   const auth = typeof runAuth === 'function' && runAuth() && typeof sb !== 'undefined' && !!sb;
-  const imgsReady = () => {
-    const imgs = [...document.querySelectorAll('#screenMode img, #petCard img')].filter(i => i.offsetParent);
-    return !imgs.length ? 1 : imgs.filter(i => i.complete).length / imgs.length;
+  const imgsReady = () => [...document.querySelectorAll('#screenMode img, #petCard img')].filter(i => i.offsetParent).every(i => i.complete);
+  const dataReady = () => !auth || ((typeof onlineInfoAt === 'undefined' || onlineInfoAt) && (typeof shopWalletAt === 'undefined' || shopWalletAt) &&
+    (typeof petLookAt === 'undefined' || petLookAt));
+  // Свой питомец — все его эмоции заранее, как только база сказала, кто он
+  let warmed = false;
+  const loaded = () => {
+    if (!warmed && typeof myPet === 'function' && myPet() && typeof petWarm === 'function') { warmed = true; petWarm(myPet()); }
+    return waits.every(w => w.done) && imgsReady() && dataReady();
   };
-  const dataReady = () => !auth ? 1 :
-    ((typeof onlineInfoAt !== 'undefined' && onlineInfoAt ? 1 : 0) + (typeof shopWalletAt !== 'undefined' && shopWalletAt ? 1 : 0) +
-     (typeof petLookAt !== 'undefined' && petLookAt ? 1 : 0)) / 3;
-  const done = () => {
+  let over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
     clearInterval(timer);
-    fill.style.setProperty('--p', 1);
-    sp.classList.add('hot');
-    setTimeout(() => { sp.classList.add('gone'); setTimeout(() => { sp.remove(); if (typeof checkGift === 'function') checkGift(); }, 500); }, 280);
+    sp.classList.add('out');
+    setTimeout(() => { sp.remove(); document.documentElement.classList.remove('spl-on'); if (typeof checkGift === 'function') checkGift(); }, 700);
   };
+  sp.addEventListener('click', () => { if (sp.classList.contains('ready')) finish(); });
   const timer = setInterval(() => {
-    const el = now();
-    const real = 0.15 * (fonts ? 1 : 0) + 0.25 * imgsReady() + 0.6 * dataReady();
-    // Ртуть не обгоняет ни настоящую готовность, ни часы: к двум секундам — вверху
-    fill.style.setProperty('--p', Math.max(0.3, Math.min(real, el / SPLASH_MIN)).toFixed(3));
-    if ((el >= SPLASH_MIN && real >= 0.999) || el >= SPLASH_MAX) done();
-  }, 100);
+    const el = now(), ok = loaded();
+    if (ok && el >= tapAt) sp.classList.add('ready');
+    if (el >= ms) {
+      if (ok || el >= ms + SPLASH_WAIT_MAX) finish();
+      else sp.classList.add('wait');
+    }
+  }, 150);
+  window.__SPLASH.finish = finish;
 }
-const splashT0 = Date.now();
