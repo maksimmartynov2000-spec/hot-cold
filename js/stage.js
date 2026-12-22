@@ -316,6 +316,8 @@ function lossTip() {
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
   let worst = null;
   history.forEach((h, i) => {
+    // Подсказку, которую соперник спрятал (плащ, чернила…), игрок не видел —
+    // и совет на неё не опирается; сам ход разобрать можно
     if (h.timeout || !h.meta || h.meta.custom) return;
     const n = left(), i0 = h.guess - min;
     if (h.p === 0 && i > 0 && !h.forced && !h.limited && !blindSeat() && n && n < cand.length * 0.6) {
@@ -326,7 +328,7 @@ function lossTip() {
         if (!worst || cost > worst.cost) worst = { cost, out, g: h.guess, runs: runs(), one: n === 1, better: scan.pickBest(h.guess) };
       }
     }
-    narrow(cand, min, bands, h.guess, h.meta.labelIndex);
+    if (!h.ruleHidden && !h.masked) narrow(cand, min, bands, h.guess, h.meta.labelIndex);
   });
   if (worst) {
     const o = { g: formatNum(worst.g), runs: worst.runs, better: formatNum(worst.better) };

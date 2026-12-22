@@ -9259,6 +9259,8 @@ async function testStage(browser) {
   check('у каждого из 50 миров — свой фон', sc === '' && await page.evaluate(() => new Set(ADV_WORLDS.map(w => sceneUrl(w.key, 'stage'))).size) === 50, sc);
 
   // Бой: соперник на сцене, клавиатура телефона не открывается — кнопки свои
+  // Карточка «Новый бонус» выходит при первой встрече с бонусом — здесь она мешала бы нажимать
+  await page.evaluate(() => { localStorage.setItem(SEEN_BONUS_KEY, JSON.stringify(Object.keys(BONUS_ICON))); });
   await page.evaluate(() => { BOT_SPEED = 1000; localStorage.setItem('hc_adv_diff', 'easy'); startAdventure(5); });
   await page.waitForTimeout(300);
   const st = await page.evaluate(() => ({ foe: !document.getElementById('foe').classList.contains('hidden') && !!document.querySelector('#foe .icon-art'),
@@ -9328,6 +9330,34 @@ async function testStage(browser) {
   await page.click('#resultBox .r-tip .btn');
   await page.waitForTimeout(200);
   check('кнопка в совете начинает бой на «Легко»', await page.evaluate(() => vsBot.diff === 'easy' && vsBot.adv.n === 5 && !D.roundOver));
+
+  // Совет не врёт: загаданное число всегда среди названных «оставшихся», а
+  // подсказку, спрятанную соперником, он не учитывает
+  const tips = await page.evaluate(() => {
+    const S = T_TIP(), out = { n: 0, out: 0, bad: [], yes: [], no: [] };
+    let seed = 7;
+    const rnd = k => (seed = (seed * 48271) % 2147483647) % k;
+    const has = (s, v) => s.split(', ').some(p => { const [a, b] = p.replace(/[\s\u00a0\u202f]/g, '').split('…').map(Number); return v >= a && v <= (b === undefined || !b ? a : b); });
+    for (let i = 0; i < 300; i++) {
+      startAdventure(5); stopBot(); secret = 1 + rnd(20); history.length = 0;
+      const hide = i % 3 === 0;
+      for (let k = 0; k < 5; k++) { let g = 1 + rnd(20); if (g === secret) g = g === 20 ? 1 : g + 1;
+        const h = { guess: g, distance: Math.abs(g - secret), meta: getFeedback(Math.abs(g - secret)), p: k % 2 };
+        if (hide && k === 1) { h.ruleHidden = true; h.meta = getFeedback(h.distance > 5 ? 1 : 15); }   // спрятанная — нарочно неверная
+        history.push(h); }
+      const tip = lossTip();
+      out.n++;
+      const m = S.map(re => tip.match(re)).find(Boolean);
+      (m ? out.yes : out.no).push(secret + ': ' + tip);
+      if (m) { out.out++; if (!m[1].endsWith('…') && !has(m[1], secret)) out.bad.push(secret + ': ' + tip); }
+    }
+    quitToMenu();
+    return out;
+    // Шаблоны текста → что стоит на месте {runs}
+    function T_TIP() { const L = t().stage.tip; return [L.one, L.out].map(s => new RegExp('^' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{runs\\}', '(.+?)').replace(/\\\{\w+\\\}/g, '.+?') + '$')); }
+  });
+  check('совет не врёт: загаданное число — среди названных, спрятанные подсказки не в счёт', tips.n === 300 && tips.out > 30 && !tips.bad.length,
+    JSON.stringify({ n: tips.n, out: tips.out, bad: tips.bad.slice(0, 3), yes: tips.yes.slice(0, 2), no: tips.no.slice(0, 2) }));
 
   // Босс: вступление, касание его пропускает; ушли — оно не держит следующий бой
   await page.evaluate(() => { startAdventure(9); });

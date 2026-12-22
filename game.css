@@ -442,6 +442,9 @@ body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(
 .sh-tab i { font-style: normal; font-size: 24px; line-height: 1.2; }
 .sh-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-tab .em-art { overflow: hidden; }
+/* Лапки и джойстик — тёмные рисунки: на тёмной кнопке их едва видно */
+.sh-tab:not(.sel) .em-art { filter: brightness(1.35); }
+.sh-tab[data-kind="pet"]:not(.sel) .em-art { filter: brightness(2.6) saturate(0.8); }
 .sh-subs { flex: none; display: flex; gap: 6px; margin: 0 0 10px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
 .sh-subs.hidden { display: none; }
 .sh-sub { all: unset; flex: 1 1 auto; box-sizing: border-box; cursor: pointer; padding: 7px 4px; border-radius: 11px; font-size: 13px; font-weight: 800; text-align: center; color: var(--muted); white-space: nowrap; -webkit-tap-highlight-color: transparent; }
