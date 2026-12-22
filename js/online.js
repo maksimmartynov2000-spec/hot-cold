@@ -1706,8 +1706,8 @@ function renderHero() {
     bg.innerHTML = nlCalm() ? '' : sceneAirHtml(sceneOf(key).air, ny ? 26 : 14);
     if (ny) bg.insertAdjacentHTML('beforeend', garlandHtml(W));
   }
-  // Без входа своего питомца нет — на поляне стоят трое из магазина
-  const trio = document.getElementById('heroTrio'), guest = !runAuth();
+  // Без входа (или без сети) своего питомца не знаем — на поляне трое из магазина
+  const trio = document.getElementById('heroTrio'), guest = !runAuth() || (petLookAt > 0 && !petLook);
   trio.classList.toggle('hidden', !guest);
   if (guest && !trio.firstChild) trio.innerHTML = PET_CARD_TRIO.map(k => '<span class="pc-mini">' + petHtml(k) + '</span>').join('');
 }

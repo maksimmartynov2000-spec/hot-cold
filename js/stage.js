@@ -256,7 +256,9 @@ function renderLineTip() {
 function pointToNumber(clientX) {
   const svg = document.getElementById('numLineSvg'), r = svg.getBoundingClientRect();
   if (!r.width) return null;
-  const k = window.innerWidth / (document.body.getBoundingClientRect().width || window.innerWidth);
+  // Полоса прокрутки на компьютере — тоже разница в ширине, но не увеличение
+  let k = window.innerWidth / (document.body.getBoundingClientRect().width || window.innerWidth);
+  if (Math.abs(k - 1) < 0.08) k = 1;
   const pct = (clientX / k - r.left) / r.width * 100;
   const part = Math.min(1, Math.max(0, (pct - NL.left) / (NL.right - NL.left)));
   return Math.round(RANGE_MIN + part * (RANGE_MAX - RANGE_MIN));

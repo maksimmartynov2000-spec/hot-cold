@@ -200,7 +200,28 @@ const PET_STAR_LV = 10;
 // { pet, gear: {питомец: {aura: аура, skin: облик}}, xp: {питомец: опыт}, thermo, winfx, deals, dealsLeft, bundles }
 let petLook = null;
 let petLookAt = 0;
+// Новый уровень питомца: раньше полоска молча начиналась сначала
+function petLevelUp(was) {
+  const kind = myPet();
+  if (!was || !kind || !petLook || !petLook.xp) return;
+  const before = petLevel(was[kind] || 0).lv, now = petLevel(petXpOf(kind)).lv;
+  if (now <= before) return;
+  const old = document.getElementById('petUp');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'petUp';
+  el.className = 'pet-up';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span class="pu-pet">' + myPetHtml(kind) + '</span><span><b>' + escapeHtml(petName(kind)) + '</b><span>⭐ ' + escapeHtml(t().pets.level.replace('{n}', now)) + '</span></span>';
+  el.onclick = () => { el.remove(); openPetModal(kind); };
+  document.body.appendChild(el);
+  petReact(el.querySelector('.pu-pet'), 'win');
+  if (typeof sfx === 'function') sfx('level');
+  setTimeout(() => el.classList.add('out'), 3400);
+  setTimeout(() => el.remove(), 3800);
+}
 async function loadLook() {
+  const was = petLook && petLook.xp ? Object.assign({}, petLook.xp) : null;
   if (!runAuth() || typeof sb === 'undefined' || !sb) { petLook = null; petLookDone(); return null; }
   try {
     const r = await friendRpc('my_look', {});
@@ -210,10 +231,12 @@ async function loadLook() {
   }
   petLookAt = Date.now();
   petLookDone();
+  petLevelUp(was);
   return petLook;
 }
 function petLookDone() {
   renderPetCard();
+  if (screen === 'mode' && typeof renderHero === 'function') renderHero();
   applyThermoSkin();
   if (screen === 'game') gamePetSync();
   if (!document.getElementById('petModal').classList.contains('hidden')) renderPetModal();
@@ -295,7 +318,7 @@ function renderPetCard() {
 }
 
 // ---------- экран питомца ----------
-let petModalKind = null;
+let petModalKind = null, petModalTab = 'tricks';
 function openPetModal(kind) {
   petModalKind = kind || myPet() || PETS[0];
   document.getElementById('petModal').classList.remove('hidden');
@@ -372,6 +395,25 @@ function renderPetModal() {
       escapeHtml(o ? (myPet() === k ? P.withYou : P.level.replace('{n}', lv)) : (shopItem('pet', k) ? shopPriceText(shopItem('pet', k)) : '')) + '</small></button>';
   }).join('');
   document.querySelectorAll('#pmPets [data-pet]').forEach(b => { b.onclick = () => { petModalKind = b.dataset.pet; renderPetModal(); }; });
+  // Вкладки. Чужому питомцу показать нечего, кроме всех остальных
+  const tabs = own ? ['tricks', 'skins', 'gear', 'pets'] : ['pets'];
+  const cur = tabs.indexOf(petModalTab) >= 0 ? petModalTab : tabs[0];
+  const names = { tricks: P.tricksHead, skins: P.skinsHead, gear: S.tabs.gear, pets: S.tabs.pet };
+  const bar = document.getElementById('pmTabs');
+  bar.classList.toggle('hidden', !own);
+  bar.replaceChildren(...tabs.map(k => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pm-tab' + (k === cur ? ' sel' : '');
+    b.dataset.tab = k;
+    b.textContent = names[k];
+    b.setAttribute('aria-pressed', k === cur ? 'true' : 'false');
+    b.onclick = () => { petModalTab = k; renderPetModal(); };
+    return b;
+  }));
+  [['tricks', tricks], ['skins', skins], ['gear', gear], ['pets', document.getElementById('pmPets')]].forEach(([k, el]) => el.classList.toggle('hidden', k !== cur));
+  // Рассказ о питомце — на первой вкладке, чтобы остальные помещались без прокрутки
+  document.getElementById('pmWho').classList.toggle('hidden', own && cur !== 'tricks');
   // Главная кнопка: взять с собой / уже с вами / купить
   const go = document.getElementById('pmGo');
   go.disabled = false;

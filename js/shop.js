@@ -101,6 +101,9 @@ const SHOP_BUNDLES = [
   { code: 'set_shrimp', currency: 'coins', pct: 20, items: ['pet:shrimp', 'gear:aura_coral', 'gear:aura_jelly'] }
 ];
 // Разделы витрины по порядку. Первый — «Витрина»: товары дня и наборы
+// Одиннадцать разделов подряд не помещались в ряд и терялись за краем:
+// теперь четыре больших, а внутри — свои вкладки
+const SHOP_SECTIONS = [['deals', '🛍️', ['deals']], ['pets', '🐾', ['pet', 'skin', 'gear']], ['me', '🎨', ['icon', 'frame', 'color', 'title']], ['game', '🎮', ['phrase', 'thermo', 'winfx']]];
 const SHOP_KINDS = ['deals', 'pet', 'skin', 'gear', 'icon', 'frame', 'color', 'title', 'phrase', 'thermo', 'winfx'];
 const SHOP_RARS = ['common', 'rare', 'epic', 'legend'];
 
@@ -266,18 +269,22 @@ function renderShop() {
   renderShopWallet();
   // Разделы
   const tabs = document.getElementById('shopTabs');
-  tabs.replaceChildren(...SHOP_KINDS.map(k => {
+  const go = k => { shopKind = k; renderShop(); document.getElementById('shopScroll').scrollTop = 0; };
+  const tab = (cls, on, html, kind) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'sh-tab' + (k === shopKind ? ' sel' : '');
-    b.textContent = S.tabs[k];
-    b.setAttribute('aria-pressed', k === shopKind ? 'true' : 'false');
-    b.onclick = () => { shopKind = k; renderShop(); document.getElementById('shopScroll').scrollTop = 0; };
+    b.className = cls + (on ? ' sel' : '');
+    b.innerHTML = html;
+    b.dataset.kind = kind;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.onclick = () => go(kind);
     return b;
-  }));
-  // Выбранный раздел — на виду в ряду, который прокручивается вбок
-  const sel = tabs.querySelector('.sel');
-  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const sec = SHOP_SECTIONS.find(x => x[2].indexOf(shopKind) >= 0);
+  tabs.replaceChildren(...SHOP_SECTIONS.map(x => tab('sh-tab', x === sec, '<i>' + x[1] + '</i><span>' + escapeHtml(S.sections[x[0]]) + '</span>', x === sec ? shopKind : x[2][0])));
+  const subs = document.getElementById('shopSubs');
+  subs.classList.toggle('hidden', sec[2].length < 2);
+  subs.replaceChildren(...(sec[2].length < 2 ? [] : sec[2].map(k => tab('sh-sub', k === shopKind, escapeHtml(S.tabs[k]), k))));
   // Товары раздела; «Витрина» — товары дня и наборы
   const grid = document.getElementById('shopGrid');
   grid.className = 'sh-grid sh-' + shopKind;

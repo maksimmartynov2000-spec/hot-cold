@@ -1716,6 +1716,7 @@ function startAdventure(n) {
   D.round = 1;
   D.matchOver = false;
   D.starter = (c.R.first || c.world.rule === 'first') ? 1 : 0;
+  closeBossIntro();
   if (c.boss) bossIntro(c);
   startRound();
   applyTranslations();
@@ -1725,9 +1726,14 @@ function startAdventure(n) {
 // Перед боссом — короткое «Вы против босса». Касание — сразу в бой; ход босса
 // и его реплики ждут, пока вступление не уйдёт
 let BOSS_INTRO_MS = 2600, bossIntroUntil = 0;
+// Ушли с боя, пока шло вступление, — оно не должно держать следующего соперника
+function closeBossIntro() {
+  bossIntroUntil = 0;
+  const el = document.getElementById('bossIntro');
+  if (el) el.remove();
+}
 function bossIntro(c) {
-  const S = t().stage, old = document.getElementById('bossIntro');
-  if (old) old.remove();
+  const S = t().stage;
   if (!BOSS_INTRO_MS) return;
   bossIntroUntil = Date.now() + BOSS_INTRO_MS;
   const el = document.createElement('div');
@@ -1758,6 +1764,7 @@ function bossIntro(c) {
 }
 
 function endAdventureMode() {
+  closeBossIntro();
   if (!adv) return;
   bonusMode = adv.prev.bonusMode;
   bonusCountChoice = adv.prev.bonusCountChoice;
@@ -1793,6 +1800,7 @@ function advResultLine() {
     const parts = [];
     // Сами звёзды — крупно над заголовком (advStarsBig); здесь — сколько прибавилось
     if (w.gained > 0) parts.push('<span class="adv-got s' + w.now + '">★ +' + w.gained + '</span>');
+    else parts.push(escapeHtml(A.best) + ': <span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>');
     if (w.now < 3) {
       parts.push('<small>' + escapeHtml(A.moreStars.replace('{d}', A.diff[Math.min(2, w.now)])) + '</small>');
     }
