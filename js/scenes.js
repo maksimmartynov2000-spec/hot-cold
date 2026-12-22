@@ -346,6 +346,8 @@ const SCENES = {
   magic: { sky: ['#1c0f4a', '#5a2f9a', '#b86ad8', '#ffc8f0'], land: ['#7a5ab8', '#33246a'], far: ['castle', '#8a6ac8', '#e86ab8', 160, 1], near: ['tower', '#6a4aa8', '#ffd166', 160, 4], low: ['mushroom', '#5ad0e8', '#fff', 34, 7], orb: ['#fff3c4', 0.74, 0.22], air: 'star', crescent: 1 },
   heroes: { sky: ['#1a1a4a', '#8a2f6a', '#ff5a4a', '#ffd06a'], land: ['#4a3f6a', '#1f1a38'], far: ['house', '#3a2f5c', '#ffd166', 200, 12], near: ['house', '#28204a', '#7ef0ff', 130, 9], low: ['stone', '#6a5a90', '#8d7cb8', 10, 6], orb: ['#fff0b0', 0.5, 0.34], air: 'star' },
   time: { sky: ['#14103a', '#4a3a8a', '#d89a4a', '#fff0a8'], land: ['#a88a4a', '#4a3828'], far: ['clock', '#c8a860', '#8a5a34', 190, 3], near: ['gear', '#e8c04a', '#8a6428', 100, 5], low: ['gear', '#fff0b0', '#a8843a', 28, 7], air: 'star' },
+  // Меню под Новый год: ночной лес в снегу
+  xmas: { sky: ['#101a4e', '#1f4a7a', '#4f9ab8', '#d8f2f0'], land: ['#f4f9ff', '#b4cdec'], far: ['fir', '#2f6f86', '#23445a', 120, 20], near: ['fir', '#1f5f58', '#2b2438', 160, 9], low: ['stone', '#ffffff', '#dfeefb', 14, 8], orb: ['#fff3c4', 0.76, 0.2], air: 'snow' },
   // Не миры: Испытание по мере нагрева, тренировка и дуэль на одном телефоне
   cold: { sky: ['#0f1c52', '#235a9a', '#6fb8e8', '#dff4ff'], land: ['#e6f4ff', '#93b8dc'], far: ['mountain', '#6c92c8', '#fff', 170, 5], near: ['fir', '#3f7a9a', '#2c4460', 130, 7], low: ['stone', '#fff', '#d0e6f8', 16, 6], orb: ['#fff', 0.76, 0.2], air: 'snow' },
   mild: { sky: ['#2f6ac0', '#6fb8f0', '#c8ecff', '#fff4c8'], land: ['#74c45f', '#2f7a4a'], far: ['tree', '#5fae5a', '#7a5236', 110, 9], near: ['tree', '#3f944a', '#6b4630', 150, 4], low: ['flower', '#fff', '#2f7a4a', 26, 8], orb: ['#fff3a0', 0.76, 0.22], air: 'cloud' },
@@ -490,14 +492,17 @@ function newYearNow(d) {
   const x = d || new Date();
   return (x.getMonth() === 11 && x.getDate() >= 15) || (x.getMonth() === 0 && x.getDate() <= 10);
 }
-function garlandHtml() {
+function garlandHtml(width) {
   const c = ['#ff5a5a', '#ffd23f', '#4fd1ff', '#7ee081', '#d68bff'];
-  let s = '<svg class="garland" viewBox="0 0 400 46" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M-5 2Q95 42 200 12T405 4" stroke="#2f7a50" stroke-width="2.6" fill="none"/>';
-  for (let i = 0; i < 13; i++) {
-    const t = i / 12, u = t < 0.5 ? t * 2 : t * 2 - 1;
-    const p = (a, b, d) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * d;
-    const x = t < 0.5 ? p(-5, 95, 200) : p(200, 305, 405), y = t < 0.5 ? p(2, 42, 12) : p(12, -18, 4);
-    s += '<g class="gl" style="animation-delay:-' + (i % 5) * 0.5 + 's"><circle cx="' + scN(x) + '" cy="' + scN(y + 8) + '" r="9" fill="' + c[i % 5] + '" opacity=".3"/><ellipse cx="' + scN(x) + '" cy="' + scN(y + 8) + '" rx="4.2" ry="6" fill="' + c[i % 5] + '"/></g>';
+  // Провисает дугами по ~190 px: на широком экране дуг больше, а не лампочки крупнее
+  const W = Math.max(320, Math.round(width || 400)), arcs = Math.max(2, Math.round(W / 190)), a = W / arcs, per = 6;
+  let wire = 'M0 4', bulbs = '';
+  for (let k = 0; k < arcs; k++) {
+    wire += 'Q' + scN((k + 0.5) * a) + ' 34 ' + scN((k + 1) * a) + ' 4';
+    for (let i = 0; i < per; i++) {
+      const u = (i + 0.5) / per, x = (k + u) * a, y = 4 + 60 * u * (1 - u), col = c[(k * per + i) % 5];
+      bulbs += '<g class="gl" style="animation-delay:-' + ((k * per + i) % 5) * 0.5 + 's"><circle cx="' + scN(x) + '" cy="' + scN(y + 7) + '" r="9" fill="' + col + '" opacity=".28"/><ellipse cx="' + scN(x) + '" cy="' + scN(y + 7) + '" rx="4" ry="5.6" fill="' + col + '"/></g>';
+    }
   }
-  return s + '</svg>';
+  return '<svg class="garland" viewBox="0 0 ' + W + ' 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + wire + '" stroke="#2f7a50" stroke-width="2.6" fill="none"/>' + bulbs + '</svg>';
 }

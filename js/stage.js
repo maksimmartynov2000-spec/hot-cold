@@ -9,9 +9,11 @@
 // увеличена (zoom) — поэтому высоту экрана меряем сами
 function cssZoom() { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }
 function fitApp() {
-  document.documentElement.style.setProperty('--app-h', Math.floor(window.innerHeight / cssZoom()) + 'px');
+  const z = cssZoom(), st = document.documentElement.style;
+  st.setProperty('--app-h', Math.floor(window.innerHeight / z) + 'px');
+  st.setProperty('--app-w', Math.ceil(document.documentElement.clientWidth / z) + 'px');
 }
-window.addEventListener('resize', fitApp);
+window.addEventListener('resize', () => { fitApp(); if (screen === 'mode' && typeof renderHero === 'function') renderHero(); });
 fitApp();
 
 // ---------- фон ----------
@@ -58,11 +60,18 @@ function foeFace() {
 }
 function renderFoe() {
   const box = document.getElementById('foe'), stage = document.getElementById('stage');
-  const f = mode === 'duel' ? foeFace() : null;
+  // В уроках напротив — учитель: он и говорит подсказки сверху
+  const teacher = typeof lesson !== 'undefined' && lesson && mode !== 'duel';
+  const f = teacher ? { html: iconArt('🦉', 0) || '🦉', bg: '#7c5cff', name: '' } : mode === 'duel' ? foeFace() : null;
   box.classList.toggle('hidden', !f);
   stage.classList.toggle('with-foe', !!f);
   stage.classList.toggle('with-pet', !document.getElementById('gamePet').classList.contains('hidden'));
-  if (!f) { foeKey = ''; return; }
+  if (!f) {
+    foeKey = '';
+    // Ушли от соперника — его реплика не висит на чужом экране
+    if (!online) document.getElementById('sayBubble').classList.add('hidden');
+    return;
+  }
   const seat = online ? 1 - online.seat : 1;
   const key = [f.name, f.html ? 'bot' : avatarOf(f.avatar) + colorOf(f.avatar)].join('|');
   if (key !== foeKey) {
@@ -74,6 +83,7 @@ function renderFoe() {
     if (f.avatar) paintAvatar(box.querySelector('.foe-face'), f.avatar);
   }
   box.style.setProperty('--pc', P_COLORS[seat]);
+  if (teacher) { box.classList.remove('think', 'won', 'lost'); return; }
   box.classList.toggle('think', D.cur === seat && !D.roundOver && !(online && onlineHold()));
   box.classList.toggle('won', D.roundOver && D.roundWinner === seat);
   box.classList.toggle('lost', D.roundOver && D.roundWinner !== seat);
@@ -95,6 +105,7 @@ if (window.ResizeObserver) {
     if (!h) return;
     stage.style.setProperty('--sh', h + 'px');
     stage.classList.toggle('tall', h >= 196);
+    stage.classList.toggle('roomy', h >= 270);
   }).observe(document.getElementById('stage'));
 }
 function renderStage() {

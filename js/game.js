@@ -550,8 +550,6 @@ function applyTranslations() {
 
   document.getElementById('tModeRun').textContent = L.run.mode;
   setTitle('tRunScreen', '🏆 ' + L.run.mode);
-  document.getElementById('tGroupOffline').textContent = L.groupOffline;
-  document.getElementById('tGroupOnline').textContent = L.groupOnline;
   renderTutorialMenu();
   renderQuestCard();
   // Значок — как у «🎮 Игры»: разделы экрана подписаны одинаково
@@ -3447,6 +3445,7 @@ function botTick() {
   if (D.roundOver || D.matchOver || D.cur !== 1 || botTimer) return;
   const [lo, hi] = vsBot.bot.think;
   // Под вспышкой бонуса бот ждёт, пока её дочитают: его ход не прячется за ней
+  if (typeof bossIntroUntil !== 'undefined' && bossIntroUntil > Date.now()) return;   // спросят ещё раз, когда вступление уйдёт
   const wait = Math.max(0, bonusFxUntil - Date.now()) * Math.min(1, BOT_SPEED);
   botTimer = setTimeout(botMove, Math.max((lo + Math.random() * (hi - lo)) * 1000 * BOT_SPEED, wait ? wait + 300 : 0));
 }

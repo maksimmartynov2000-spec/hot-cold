@@ -48,16 +48,22 @@
       <div class="emoji">🌡️</div>
       <h1 id="tTitle">Hot or Cold</h1>
     </div>
+    <!-- Кошелёк: сколько монет и кристаллов — и вход в магазин -->
+    <button class="wallet-pills hidden" id="menuWallet" onclick="openShop()"></button>
   </div>
 
   <!-- ЭКРАН 1: выбор режима -->
   <div id="screenMode">
+    <!-- Сцена меню: мир, до которого дошёл игрок, и его питомец. С 15 декабря
+         по 10 января — снег и гирлянда (js/scenes.js, newYearNow) -->
+    <div class="menu-hero" id="menuHero">
+      <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+      <div class="hero-trio hidden" id="heroTrio" aria-hidden="true"></div>
+      <!-- Питомец (миграция 063): свой — с уровнем, без своего — три в ряд и
+           «в магазин». Без входа карточки нет -->
+      <div class="pet-card hidden" id="petCard" role="button" tabindex="0"></div>
+    </div>
     <div class="mode-list">
-      <!-- У каждого режима значок и строка «что это». Без неё «Игра с другом»
-           и «Друзья» в шапке читались как одно и то же -->
-      <!-- Два блока по тому, нужен ли интернет: тренировка, игра вдвоём и
-           Приключение целиком работают без сети (их кеширует service worker),
-           Испытание без сети не откроется — там вход и общая таблица -->
       <!-- Обучение для новичка: три коротких урока. Пока не пройдены первые
            два, «Друзья» закрыты — как в Hearthstone, где сначала учебные бои -->
       <button class="mode-btn tut hidden" id="tutCard" onclick="startNextLesson()">
@@ -67,25 +73,26 @@
           <span class="m-sub" id="tTutSub"></span>
         </span>
       </button>
-      <div class="mode-group" id="tGroupOnline"></div>
-      <!-- Под названием — своё: рекорд Испытания. Так видно, ради чего
-           заходить, не открывая экран -->
-      <button class="mode-btn run wide" onclick="openRunEntry()">
+      <!-- Приключение — главное: в нём 500 соперников. На карточке — кто
+           следующий и сколько пройдено в мире, чтобы продолжить в одно касание -->
+      <button class="mode-btn bot wide" onclick="openAdventure()">
+        <span class="m-icon adv-face" id="advFace">🤖</span>
+        <span class="m-text">
+          <span class="m-title" id="tModeBot">Play the bot</span>
+          <span class="m-sub hidden" id="tAdvInfo"></span>
+          <span class="adv-bar hidden" id="advBar"><i></i></span>
+          <span class="m-meta hidden" id="tAdvMeta"></span>
+        </span>
+        <span class="m-go">›</span>
+      </button>
+      <!-- Остальные — тремя плитками: короткие названия, крупные значки. Под
+           названием Испытания — свой рекорд: видно, ради чего заходить -->
+      <button class="mode-btn run tile" onclick="openRunEntry()">
         <span class="m-icon">🏆</span>
         <span class="m-text">
           <span class="m-title" id="tModeRun"></span>
           <span class="m-sub hidden" id="tRunLock"></span>
           <span class="m-sub hidden" id="tRunInfo"></span>
-        </span>
-        <span class="m-go">›</span>
-      </button>
-      <!-- Без интернета — три плитки в ряд: короткие названия, крупные значки -->
-      <div class="mode-group" id="tGroupOffline"></div>
-      <button class="mode-btn solo tile" onclick="openSetup('solo')">
-        <span class="m-icon">🎯</span>
-        <span class="m-text">
-          <span class="m-title" id="tModeSolo">Single player</span>
-          <span class="m-sub" id="tSoloSub"></span>
         </span>
       </button>
       <button class="mode-btn duel tile" onclick="openSetup('duel')">
@@ -95,16 +102,13 @@
           <span class="m-sub" id="tDuelSub"></span>
         </span>
       </button>
-      <button class="mode-btn bot tile" onclick="openAdventure()">
-        <span class="m-icon">🤖</span>
+      <button class="mode-btn solo tile" onclick="openSetup('solo')">
+        <span class="m-icon">🎯</span>
         <span class="m-text">
-          <span class="m-title" id="tModeBot">Play the bot</span>
-          <span class="m-sub hidden" id="tAdvInfo"></span>
+          <span class="m-title" id="tModeSolo">Single player</span>
+          <span class="m-sub" id="tSoloSub"></span>
         </span>
       </button>
-      <!-- Питомец (миграция 063): свой — с уровнем, без своего — три в ряд и
-           «в магазин». Без входа карточки нет -->
-      <div class="pet-card hidden" id="petCard" role="button" tabindex="0"></div>
       <!-- Сундук дня, серия, сезонный путь и «Испытание выходных» — у вошедшего
            (миграции 053 и 062): открываются любой игрой -->
       <div class="ol-daily hidden" id="olDaily"></div>

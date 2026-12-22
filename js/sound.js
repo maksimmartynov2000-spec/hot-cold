@@ -180,6 +180,8 @@ const SFX = {
     [523, 659, 784, 1047, 1319].forEach((f, i) => sTone(c, { at: 0.25 + i * 0.08, dur: 0.28, type: 'triangle', f, vol: 0.13 }));
     sSparkle(c, 0.65);
   },
+  // Вступление перед боссом: два удара и низкий рык
+  boss: c => { [0, 0.28].forEach(at => sTone(c, { at, dur: 0.24, type: 'sine', f: 120, to: 48, vol: 0.4 })); sTone(c, { at: 0.6, dur: 0.9, type: 'sawtooth', f: 70, to: 110, vol: 0.09, lp: 500, vib: 0.05, rate: 9 }); },
   // Своя кнопка с цифрой: короткий мягкий щелчок
   key: c => sTone(c, { dur: 0.05, type: 'triangle', f: 620, to: 760, vol: 0.07 }),
   // Новый уровень питомца: короткие фанфары

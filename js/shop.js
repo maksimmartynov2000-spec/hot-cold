@@ -225,6 +225,13 @@ function walletToast(dc, dg) {
 }
 
 function renderShopWallet() {
+  // Те же монеты и кристаллы — вверху меню: они же открывают магазин
+  const pills = document.getElementById('menuWallet');
+  pills.classList.toggle('hidden', !shopWallet);
+  if (shopWallet) {
+    pills.innerHTML = '<span>' + coinSvg(20) + '<b>' + formatNum(shopWallet.coins) + '</b></span><span>' + gemSvg(20) + '<b>' + formatNum(shopWallet.gems) + '</b></span>';
+    pills.setAttribute('aria-label', t().shop.coinsName + ': ' + shopWallet.coins + ', ' + t().shop.gemsName + ': ' + shopWallet.gems);
+  }
   const box = document.getElementById('shopWallet');
   if (!box) return;
   const S = t().shop;
