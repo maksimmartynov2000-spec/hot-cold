@@ -1710,6 +1710,7 @@ function advAward() {
   const was = advStarAt(c.n);
   advRemember(c.n + 1);
   advSetStar(c.n, k);
+  lossStreak(c.n, true);
   vsBot.advAward = { k: k, was: was, now: Math.max(was, k), gained: Math.max(0, k - was) };
   advReport(c.n, k);
   return vsBot.advAward;
@@ -1723,9 +1724,8 @@ function advResultLine() {
   if (advWon()) {
     const w = advAward();
     const parts = [];
-    const stars = '<span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>';
-    if (w.gained > 0) parts.push(escapeHtml(A.starsGot.replace('{n}', w.gained)).replace('{s}', stars));
-    else parts.push(escapeHtml(A.best) + ': ' + stars);
+    // Сами звёзды — крупно над заголовком (advStarsBig); здесь — сколько прибавилось
+    if (w.gained > 0) parts.push('<span class="adv-got s' + w.now + '">★ +' + w.gained + '</span>');
     if (w.now < 3) {
       parts.push('<small>' + escapeHtml(A.moreStars.replace('{d}', A.diff[Math.min(2, w.now)])) + '</small>');
     }
@@ -1738,8 +1738,29 @@ function advResultLine() {
     line.innerHTML = parts.map(x => '<div>' + x + '</div>').join('');
   } else {
     line.textContent = A.lose;
+    // Третий проигрыш подряд одному сопернику: один конкретный совет по своим
+    // же ходам и «Легко» — если играл не на нём
+    if (vsBot.lost === undefined) vsBot.lost = { k: lossStreak(c.n, false), tip: lossTip() };
+    if (vsBot.lost.k >= 3) {
+      const S = t().stage, tip = document.createElement('div');
+      tip.className = 'r-tip';
+      tip.innerHTML = '<b>' + escapeHtml(S.tipTitle) + '</b> ' + escapeHtml(vsBot.lost.tip) +
+        (vsBot.diff !== 'easy' ? '<button class="btn" onclick="advTryEasy(' + c.n + ')">' + escapeHtml(S.easy) + '</button>' : '');
+      line.appendChild(tip);
+    }
   }
   return line;
+}
+function advTryEasy(n) {
+  setAdvDiff('easy');
+  startAdventure(n);
+}
+// Звёзды за бой — крупно, вылетают по одной
+function advStarsBig() {
+  const w = advAward(), el = document.createElement('div');
+  el.className = 'r-stars';
+  el.innerHTML = [0, 1, 2].map(i => '<i class="' + (i < w.now ? 'on' : '') + '" style="--i:' + i + '"></i>').join('');
+  return el;
 }
 
 function advActionsHtml() {

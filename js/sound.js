@@ -180,6 +180,8 @@ const SFX = {
     [523, 659, 784, 1047, 1319].forEach((f, i) => sTone(c, { at: 0.25 + i * 0.08, dur: 0.28, type: 'triangle', f, vol: 0.13 }));
     sSparkle(c, 0.65);
   },
+  // Своя кнопка с цифрой: короткий мягкий щелчок
+  key: c => sTone(c, { dur: 0.05, type: 'triangle', f: 620, to: 760, vol: 0.07 }),
   // Новый уровень питомца: короткие фанфары
   level: c => { [392, 523, 659, 784].forEach((f, i) => sTone(c, { at: i * 0.1, dur: i === 3 ? 0.5 : 0.14, type: 'square', f, vol: 0.07, lp: 2400 })); sSparkle(c, 0.4); },
 };

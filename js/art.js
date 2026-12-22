@@ -118,3 +118,12 @@ function iconArt(code, size) {
   return '<svg class="icon-art" viewBox="0 0 100 100"' + wh + ' role="img">' + (isNamedArt(code) ? '' : '<title>' + code + '</title>') +
     '<image href="' + iconFile(code) + '" width="100" height="100"/></svg>';
 }
+
+// ---------- монета и кристалл ----------
+// Системный 🪙 на iPhone серый, а на части телефонов его нет вовсе — рисуем свои
+function coinSvg(s) {
+  return '<svg class="cg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.5" fill="#c77a0a"/><circle cx="12" cy="11.5" r="10.5" fill="#ffc933"/><circle cx="12" cy="11.5" r="7.6" fill="#ffb01f" stroke="#ffe58a" stroke-width="1.2"/><path d="M12 6.6l1.5 3.2 3.4.4-2.5 2.4.7 3.4-3.1-1.7-3.1 1.7.7-3.4-2.5-2.4 3.4-.4z" fill="#fff3bf"/></svg>';
+}
+function gemSvg(s) {
+  return '<svg class="cg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l5 6-11 12L1 10z" fill="#2f9df4"/><path d="M6 4l-5 6h7zM18 4l5 6h-7z" fill="#7fd0ff"/><path d="M6 4h12l-2 6H8z" fill="#bfeaff"/><path d="M8 10h8l-4 12z" fill="#5bb8ff"/></svg>';
+}

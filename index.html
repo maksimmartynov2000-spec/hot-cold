@@ -23,6 +23,7 @@
        (вход, задания) приходит быстрее -->
   <link rel="preconnect" href="https://fzakcsvyceqsnowvkxfu.supabase.co" crossorigin />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="game.css" />
   <link rel="stylesheet" href="splash.css" />
 </head>
 <!-- booting: пока скрипты не нарисовали первый экран, заготовку не видно —
@@ -221,31 +222,35 @@
   <div id="screenGame" class="hidden">
     <div class="board" id="board">
 
-      <div class="pcard pc0" id="pcard0">
-        <div class="p-turn hidden" id="pturn0"></div>
-        <div class="p-name" id="pname0"></div>
-        <div class="p-pips" id="ppips0"></div>
-        <button class="token-btn" id="ptoken0" onclick="useToken(0)"></button>
-        <div class="p-effects" id="peff0" onclick="event.stopPropagation(); openBonusGuide()"></div>
-      </div>
+      <!-- Сцена: фон мира, плашки игроков, строка статуса, питомец и соперник
+           друг напротив друга, между ними — ответ. На телефоне вертикально она
+           сверху, под ней .g-side; горизонтально — слева -->
+      <div class="g-main" id="gScene">
+        <div class="stage-bg" id="stageBg" aria-hidden="true"></div>
 
-      <div class="pcard pc1" id="pcard1">
-        <div class="p-turn hidden" id="pturn1"></div>
-        <div class="p-name" id="pname1"></div>
-        <div class="p-pips" id="ppips1"></div>
-        <button class="token-btn" id="ptoken1" onclick="useToken(1)"></button>
-        <div class="p-effects" id="peff1" onclick="event.stopPropagation(); openBonusGuide()"></div>
-      </div>
-
-      <div class="center">
-        <!-- Две половины партии. На телефоне вертикально их нет (display: contents) —
-             всё идёт одной колонкой. Горизонтально (телефон, iPad) слева подсказка,
-             справа поле ввода, прямая и ходы: поле ввода не закрывает подсказку -->
-        <div class="g-main">
+        <div class="g-players">
+          <div class="pcard pc0" id="pcard0">
+            <div class="p-turn hidden" id="pturn0"></div>
+            <div class="p-name" id="pname0"></div>
+            <div class="p-pips" id="ppips0"></div>
+            <button class="token-btn" id="ptoken0" onclick="useToken(0)"></button>
+            <div class="p-effects" id="peff0" onclick="event.stopPropagation(); openBonusGuide()"></div>
+          </div>
+          <div class="pcard pc1" id="pcard1">
+            <div class="p-turn hidden" id="pturn1"></div>
+            <div class="p-name" id="pname1"></div>
+            <div class="p-pips" id="ppips1"></div>
+            <button class="token-btn" id="ptoken1" onclick="useToken(1)"></button>
+            <div class="p-effects" id="peff1" onclick="event.stopPropagation(); openBonusGuide()"></div>
+          </div>
+        </div>
 
         <div class="info-bar" id="infoBar">
           <span class="confirmed" id="tConfirmed"></span>
           <span class="attempts" id="attemptsLabel"></span>
+          <!-- Обратный отсчёт хода. Тикает своим таймером: состояние приходит раз
+               в две секунды, и без него секунды прыгали бы через одну -->
+          <span class="turn-clock hidden" id="turnClock"></span>
           <span class="bar-actions">
             <!-- Градусник, прямая, подсказка и звук — в одном меню «вид»: три
                  значка подряд были непонятны, а нужны редко -->
@@ -276,45 +281,47 @@
 
         <div class="turn-banner hidden" id="turnBanner"></div>
 
-        <!-- Обратный отсчёт хода. Тикает своим таймером: состояние приходит раз
-             в две секунды, и без него секунды прыгали бы через одну -->
-        <div class="turn-clock hidden" id="turnClock"></div>
-
         <!-- Что сказал сервер: отказ в ходе, обрыв связи. Отрисовка доски это
              место не трогает, иначе сообщение пропадало бы на первом же кадре -->
         <div class="match-note hidden" id="matchNote"></div>
-
-        <!-- Что сказал соперник. Живёт несколько секунд и гаснет: это реплика,
-             а не переписка, перечитывать её незачем -->
-        <div class="say-bubble hidden" id="sayBubble"></div>
 
         <!-- Готовые фразы. Открываются кнопкой в строке статуса и занимают
              место только когда открыты -->
         <div class="say-pad hidden" id="sayPad"></div>
 
-        <!-- Итог раунда стоит выше градусника и прямой: когда партия кончилась,
-             первое, что нужно увидеть, — чем она кончилась, а не чем мерили -->
+        <!-- Поле боя: слева свой питомец, справа соперник, посередине ответ.
+             Высота — всё, что осталось от экрана; .tall — когда места много -->
+        <div class="stage" id="stage">
+          <!-- Что сказал соперник — над ним. Живёт несколько секунд и гаснет: это
+               реплика, а не переписка, перечитывать её незачем -->
+          <div class="say-bubble hidden" id="sayBubble"></div>
+          <!-- Свой питомец отвечает на ходы -->
+          <div class="game-pet hidden" id="gamePet" aria-hidden="true"></div>
+          <!-- Градусник — внутри карточки ответа, слева от слова: это один и тот же
+               ответ, и раньше он стоял двумя блоками друг над другом -->
+          <div class="feedback-panel hidden" id="feedbackPanel">
+            <div class="thermo-wrap hidden" id="thermoWrap">
+              <div class="thermo-tube"><div class="thermo-fill" id="thermoFill"></div></div>
+              <div class="thermo-bulb" id="thermoBulb"></div>
+            </div>
+            <div class="fb-label" id="feedbackLabel"></div>
+            <div class="fb-band hidden" id="feedbackBand"></div>
+          </div>
+          <div class="foe hidden" id="foe" aria-hidden="true"></div>
+        </div>
+
+        <!-- Итог раунда: первое, что нужно увидеть, когда партия кончилась -->
         <div class="result-box hidden" id="resultBox"></div>
 
         <!-- Испытание: между раундами — что набрал и что меняется дальше.
              Раньше раунд переключался молча, и игрок не понимал, почему вдруг
              числа стали больше, а попыток меньше -->
         <div class="run-stage hidden" id="runStage" role="status"></div>
+      </div>
 
-        <!-- Градусник — внутри карточки ответа, слева от слова: это один и тот же
-             ответ, и раньше он стоял двумя блоками друг над другом -->
-        <div class="feedback-panel hidden" id="feedbackPanel">
-          <div class="thermo-wrap hidden" id="thermoWrap">
-            <div class="thermo-tube"><div class="thermo-fill" id="thermoFill"></div></div>
-            <div class="thermo-bulb" id="thermoBulb"></div>
-          </div>
-          <div class="fb-label" id="feedbackLabel"></div>
-          <div class="fb-band hidden" id="feedbackBand"></div>
-        </div>
-
-        <!-- Шкала расстояний — полоской из поясов прямо под ответом: видно, где
-             сейчас ход и сколько до «лавы». Нажал — раскрылась с числами на месте.
-             Раньше она была окном по «?»: чтобы свериться, надо было открыть и закрыть -->
+      <div class="g-side">
+        <!-- Шкала расстояний — полоской из поясов: видно, где сейчас ход и сколько
+             до «лавы». Нажал — раскрылась с числами на месте -->
         <div class="scale-strip" id="scaleStrip" role="button" aria-expanded="false" onclick="toggleScaleStrip()">
           <div class="ss-bar" id="ssBar"></div>
           <div class="ss-body">
@@ -324,52 +331,55 @@
 
         <div class="bonus-line hidden" id="bonusLine" role="button" onclick="openBonusGuide(D.lastBonus)"></div>
 
-        </div>
-        <div class="g-side">
-
-        <div class="numline hidden" id="numLine"><svg id="numLineSvg" width="100%" height="48"></svg></div>
+        <!-- Прямая: нажал или провёл пальцем — число встало в поле -->
+        <div class="numline hidden" id="numLine"><svg id="numLineSvg" width="100%" height="58"></svg>
+          <div class="nl-pick hidden" id="nlPick" aria-hidden="true"><b></b></div></div>
+        <div class="nl-tip hidden" id="nlTip"></div>
         <div class="known-line hidden" id="knownLine"></div>
-
-        <div class="final-box hidden" id="finalBox">
-          <p id="tFinalWarning">Attempts used — last chance!</p>
-          <div class="row">
-            <button class="sign-btn hidden" id="finalSign" onclick="flipSign('finalInput')" aria-label="−">−</button>
-            <input type="text" id="finalInput" placeholder="" inputmode="numeric" autocomplete="off" />
-            <button class="btn-yellow" onclick="submitFinal()" id="tFinalSubmit">Submit</button>
-          </div>
-        </div>
-
-        <!-- Ход, отнятый бонусом: вместо поля ввода — кнопка. Нажимает её тот,
-             у кого ход отняли, поэтому видно, что произошло и с кем -->
-        <div class="forced-turn hidden" id="forcedTurn">
-          <p id="forcedText"></p>
-          <button class="btn-yellow btn-block" id="forcedBtn" onclick="doForcedTurn()"></button>
-          <p class="forced-hint hidden" id="forcedHint"></p>
-        </div>
-
-        <div class="guess-section" id="guessSection">
-          <div class="row">
-            <button class="sign-btn hidden" id="guessSign" onclick="flipSign('guessInput')" aria-label="−">−</button>
-            <input type="text" id="guessInput" placeholder="" inputmode="numeric" autocomplete="off" />
-            <button class="btn" onclick="handleGuess()" id="tSubmitGuess">Check</button>
-          </div>
-          <!-- Число вне диапазона или названное повторно: объясняем словами,
-               а не молчим — иначе кажется, что кнопка сломалась -->
-          <div class="guess-note hidden" id="guessNote" role="status"></div>
-        </div>
 
         <div class="history-section hidden" id="historySection">
           <div class="history-title" id="tHistoryTitle">Guess History</div>
           <div class="history-list" id="historyList"></div>
         </div>
 
+        <!-- Низ экрана: поле ввода и кнопки с цифрами -->
+        <div class="g-dock" id="gDock">
+          <div class="final-box hidden" id="finalBox">
+            <p id="tFinalWarning">Attempts used — last chance!</p>
+            <div class="row">
+              <button class="sign-btn hidden" id="finalSign" onclick="flipSign('finalInput')" aria-label="−">−</button>
+              <input type="text" id="finalInput" placeholder="" inputmode="numeric" autocomplete="off" />
+              <button class="btn-yellow" onclick="submitFinal()" id="tFinalSubmit">Submit</button>
+            </div>
+          </div>
+
+          <!-- Ход, отнятый бонусом: вместо поля ввода — кнопка. Нажимает её тот,
+               у кого ход отняли, поэтому видно, что произошло и с кем -->
+          <div class="forced-turn hidden" id="forcedTurn">
+            <p id="forcedText"></p>
+            <button class="btn-yellow btn-block" id="forcedBtn" onclick="doForcedTurn()"></button>
+            <p class="forced-hint hidden" id="forcedHint"></p>
+          </div>
+
+          <div class="guess-section" id="guessSection">
+            <div class="row">
+              <button class="sign-btn hidden" id="guessSign" onclick="flipSign('guessInput')" aria-label="−">−</button>
+              <input type="text" id="guessInput" placeholder="" inputmode="numeric" autocomplete="off" />
+              <button class="btn" onclick="handleGuess()" id="tSubmitGuess">Check</button>
+            </div>
+            <!-- Число вне диапазона или названное повторно: объясняем словами,
+                 а не молчим — иначе кажется, что кнопка сломалась -->
+            <div class="guess-note hidden" id="guessNote" role="status"></div>
+          </div>
+
+          <!-- Ход соперника: поля нет, но низ экрана не прыгает -->
+          <div class="dock-wait hidden" id="dockWait" role="status"></div>
+
+          <!-- Свои кнопки с цифрами — на сенсорных экранах (js/stage.js) -->
+          <div class="keypad hidden" id="keypad"></div>
         </div>
       </div>
     </div>
-
-    <!-- Свой питомец в партии: сидит над полем ввода справа и отвечает на ходы.
-         Нажатия проходят сквозь него, кроме самого питомца -->
-    <div class="game-pet hidden" id="gamePet" aria-hidden="true"></div>
   </div>
 
   <!-- ЭКРАН: выбор вход/регистрация -->
@@ -1012,6 +1022,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/art.js"></script>
+<script src="js/scenes.js"></script>
 <script src="js/game.js"></script>
 <script src="js/online.js"></script>
 <script src="js/adventure.js"></script>
@@ -1020,6 +1031,7 @@
 <script src="js/shop.js"></script>
 <script src="js/pet-art.js"></script>
 <script src="js/pets.js"></script>
+<script src="js/stage.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>
 </body>

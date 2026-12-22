@@ -200,6 +200,7 @@ function walletGot(coins, gems) {
   if (!coins && !gems) return;
   if (shopWallet) { shopWallet.coins += coins; shopWallet.gems += gems; renderShopWallet(); }
   walletToast(coins, gems);
+  if (typeof flyCoins === 'function') flyCoins(gems > 0);
 }
 function walletToast(dc, dg) {
   const S = t().shop;

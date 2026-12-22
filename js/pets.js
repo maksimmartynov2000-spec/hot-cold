@@ -426,7 +426,6 @@ function gamePetSync(force) {
     box.innerHTML = myPetHtml(kind);
     box.onclick = () => petReact(box, 'flip');
   }
-  gamePetPlace();
 }
 // Вход на доску: прошлые ходы питомец не переживает заново
 function gamePetEnter() {
@@ -435,14 +434,6 @@ function gamePetEnter() {
   gamePetSync(true);
 }
 // Над полем ввода, если оно прижато к низу; иначе — в углу экрана
-function gamePetPlace() {
-  const box = document.getElementById('gamePet');
-  if (!box || box.classList.contains('hidden')) return;
-  const dock = ['guessSection', 'finalBox', 'forcedTurn'].map(id => document.getElementById(id))
-    .find(el => el && !el.classList.contains('hidden') && getComputedStyle(el).position === 'fixed');
-  const r = dock ? dock.getBoundingClientRect() : null;
-  box.style.bottom = (r && r.height ? Math.round(window.innerHeight - r.top) + 4 : 12) + 'px';
-}
 // Новый ход: свой — питомец отвечает поясом. Чужие ходы он только смотрит
 function gamePetOnMove(mv) {
   if (!mv || mv === gamePetMove) return;
@@ -460,10 +451,8 @@ function gamePetOutcome(key, won) {
   if (key === gamePetOutcomeKey) return;
   gamePetOutcomeKey = key;
   gamePetSync();
-  gamePetPlace();
   petReact(document.getElementById('gamePet'), won ? 'win' : 'lose');
 }
-window.addEventListener('resize', () => gamePetPlace());
 
 // ---------- облик градусника ----------
 const THERMO_SKINS = ['ice', 'lava', 'neon', 'space'];
