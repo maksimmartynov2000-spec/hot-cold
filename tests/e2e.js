@@ -311,9 +311,11 @@ async function registerPlayer(p, name, pin) {
   check('партия с другом открыла обоим сундук дня и дала очки пути: победителю 20, проигравшему 10',
     days.length === 2 && days.every(d => d.played) && days.find(d => d.username === 'Лада').play_xp === 20 &&
     days.find(d => d.username === 'Тимур').play_xp === 10, JSON.stringify(days));
-  const coins = (await db.query("select username, coins from wallet where username in ('Тимур','Лада') order by username")).rows;
-  check('и монеты: победителю 15 🪙, проигравшему 5 🪙',
-    coins.length === 2 && coins.find(c => c.username === 'Лада').coins === 15 && coins.find(c => c.username === 'Тимур').coins === 5,
+  // Именно за игру с другом: задание дня (оно своё на каждую дату) могло добавить ещё
+  const coins = (await db.query("select username, sum(coins)::int as coins from wallet_log where username in ('Тимур','Лада') " +
+                                "and reason = 'online' group by username order by username")).rows;
+  check('и монеты (миграция 068): победителю 30 🪙, проигравшему 10 🪙',
+    coins.length === 2 && coins.find(c => c.username === 'Лада').coins === 30 && coins.find(c => c.username === 'Тимур').coins === 10,
     JSON.stringify(coins));
 
   // Тренировка без интернета — тоже игра: база отмечает день (local_game_done)

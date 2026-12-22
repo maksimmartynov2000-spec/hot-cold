@@ -123,6 +123,12 @@ body.has-keys .pcard .p-pips[data-tk]:not([data-tk=""])::after { content: attr(d
 .stage.tall:not(.with-foe):not(.roomy) .feedback-panel { position: relative; top: auto; left: auto; transform: none; animation-name: pop; }
 .stage.tall:not(.with-foe):not(.roomy) .game-pet { width: min(calc(var(--sh) - 30px), 42%, 190px); }
 .stage.tall { --fs: min(calc((var(--sh) - 110px) * 0.86), 34vw, 160px); }
+/* С соперником сверху вниз: карточка ответа (66px), реплика (27px), его лицо —
+   друг на друга не заезжают; градусник поэтому маленький */
+.stage.tall.with-foe { --fs: min(calc(var(--sh) - 125px), 34vw, 150px); }
+.stage.tall.with-foe .feedback-panel { padding: 7px 14px 8px; }
+.stage.tall.with-foe .feedback-panel .thermo-wrap { zoom: 0.56; }
+.stage.tall.with-foe .game-pet { width: min(calc(var(--sh) - 74px), 48%, 200px); }
 .stage.tall .foe { padding-bottom: 14px; }
 .board.over .stage.tall .game-pet { width: min(calc(var(--sh) - 20px), 48%, 200px); }
 
@@ -132,6 +138,7 @@ body.has-keys .pcard .p-pips[data-tk]:not([data-tk=""])::after { content: attr(d
 #screenGame .say-bubble::after { content: ''; position: absolute; right: 38px; bottom: -8px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
 #screenGame .say-bubble .s-who { display: none; }
 #screenGame .stage.tall .say-bubble { bottom: calc(var(--fs) + 24px); }
+#screenGame .stage.tall.with-foe .say-bubble { bottom: calc(var(--fs) + 22px); max-width: 96%; padding: 5px 12px; font-size: 13px; }
 
 /* ---------- шкала, прямая, ходы ---------- */
 #screenGame .scale-strip, #screenGame .bonus-line, #screenGame .known-line { margin: 0; }
@@ -180,6 +187,7 @@ body.kb-open .g-dock { padding-bottom: 10px; }
 .key:disabled { opacity: 0.32; }
 .key-del { background: linear-gradient(#5f4f86, #4b3d70); }
 .key-token { background: linear-gradient(#ffc933, #f0a020); box-shadow: 0 4px 0 #a86a08; color: #3a2300; font-size: 14px; padding: 0 3px; }
+.key-token .em-art { filter: drop-shadow(0 0 1px #6b3d00) drop-shadow(0 1px 0 #6b3d00); }
 .key-token.armed { background: linear-gradient(#5fe39a, #2fbf74); box-shadow: 0 4px 0 #14794a; opacity: 1; }
 .key-token:disabled { background: linear-gradient(#574ca6, #453b8c); box-shadow: 0 4px 0 var(--key-depth); color: #cfc9f5; opacity: 0.5; }
 .keypad.no-token .key-token { display: none; }

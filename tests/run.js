@@ -9294,6 +9294,25 @@ async function testStage(browser) {
   check('на «Легко» прямая подсвечена, число внутри, старые подсказки не добавляют', zones.before === 0 && zones.easy > 0 && zones.has && zones.onlyLast, JSON.stringify(zones));
   check('на «Нормально» подсветки нет', zones.normal === 0, JSON.stringify(zones));
 
+  // Карточка ответа, реплика и герои не заезжают друг на друга — на телефонах разного роста
+  const cross = [];
+  for (const [w, h] of [[360, 640], [390, 740], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(350);
+    const bad = await page.evaluate(() => {
+      const bub = document.getElementById('sayBubble');
+      bub.classList.remove('hidden');
+      bub.lastElementChild.textContent = 'Не угадаешь, я самый мягкий на свете ☁️';
+      const R = id => document.getElementById(id).getBoundingClientRect();
+      const x = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      const fb = R('feedbackPanel'), pet = R('gamePet'), foe = R('foe'), sb = bub.getBoundingClientRect();
+      return [fb.height ? '' : 'нет карточки', x(sb, fb) ? 'реплика на карточке' : '', x(pet, fb) ? 'карточка на питомце' : '', x(foe, fb) ? 'карточка на сопернике' : ''].filter(Boolean).join(', ');
+    });
+    if (bad) cross.push(w + '×' + h + ': ' + bad);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  check('карточка ответа, реплика и герои не заезжают друг на друга', !cross.length, cross.join('; '));
+
   // Проигрыш — спокойный экран; третий подряд — совет и «Легко»
   const lose = await page.evaluate(() => { const out = [];
     localStorage.removeItem('hc_adv_lost');
