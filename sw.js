@@ -4,13 +4,14 @@
 
 // Версию поднимаем, когда меняется что-то из CORE: старый кеш отдаётся сразу,
 // и без смены имени телефон продолжил бы брать прежний manifest
-const CACHE = 'hot-cold-v64';
+const CACHE = 'hot-cold-v65';
 
 // Своё, что нужно для запуска
 const CORE = [
   './',
   './index.html',
   './styles.css',
+  './game.css',
   './splash.css',
   // Питомцы из сцены заставки — она видна и без сети
   './icons/pets/badger_idle.webp',
@@ -22,6 +23,8 @@ const CORE = [
   './js/splash.js',
   './js/i18n.js',
   './js/art.js',
+  './js/scenes.js',
+  './js/icons.js',
   './js/game.js',
   './js/online.js',
   './js/adventure.js',
@@ -30,6 +33,7 @@ const CORE = [
   './js/shop.js',
   './js/pet-art.js',
   './js/pets.js',
+  './js/stage.js',
   './js/sound.js',
   './js/main.js',
   // Тексты миров 6+ — по файлу на язык: игра грузит свой, когда нужен, а в
@@ -54,7 +58,7 @@ const CORE = [
 // впервые покажут, — иначе установка тянула бы мегабайты сразу
 importScripts('./js/art.js');
 CORE.push(...[...ICON_ART].concat(NAMED_ART.filter(code => !/^adv-/.test(code) || +code.slice(4) <= 50))
-  .map(code => './' + iconFile(code)));
+  .map(code => './' + iconFile(code)), ...UI_ICONS.map(hex => './' + uiIconFile(hex)), './icons/ui/star.webp');
 
 self.addEventListener('install', event => {
   // addAll падает целиком, если хоть один файл не отдался, — кладём по одному
@@ -91,7 +95,7 @@ self.addEventListener('fetch', event => {
   // приезжало сразу, и только без сети показываем сохранённую копию. Стили и
   // скрипты — так же, как страница: иначе новая страница встретилась бы со
   // старым скриптом из кеша, и игра сломалась бы на несовпадении
-  const own = url.origin === self.location.origin && /\/(index\.html|styles\.css|js\/[^/]+\.js)$/.test(url.pathname);
+  const own = url.origin === self.location.origin && /\/(index\.html|styles\.css|game\.css|js\/[^/]+\.js)$/.test(url.pathname);
   if (req.mode === 'navigate' || own) {
     event.respondWith(
       // no-cache: спросить сервер, не изменился ли файл, а не брать из кеша браузера

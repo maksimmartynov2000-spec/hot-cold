@@ -1178,7 +1178,7 @@ function advRoundStart() {
     // Вспышки по очереди — каждая успевает показаться целиком
     queue.forEach(([kind, text, big], i) => setTimeout(() => { if (alive()) advShowFire(kind, text, big); },
                                                        (hi ? 1600 : 0) + i * (BONUS_FX_MS + 200)));
-  }, 650);
+  }, 650 + Math.max(0, bossIntroUntil - Date.now()));
 }
 function advAfterMove(m) {
   const R = advCtx();
@@ -1332,6 +1332,7 @@ async function advSync() {
       advRemember(r.done);
       advMergeStars(r.stars);
       advFillStars();
+      if (screen === 'mode') renderModeInfo();
       // Звёзды с телефона без входа — тоже монеты (миграция 061)
       if (typeof walletGot === 'function') walletGot(r.coins, r.gems);
       return;
@@ -1425,8 +1426,9 @@ function openAdventure() {
 // «В бой!», дальше — загадка «?». Боссы видны у всех миров заранее, но нажать
 // на будущего нельзя: кто ждёт внутри мира — узнаёте, когда дойдёте
 const ADV_PATH_DX = [0, 52, 84, 64, 14, -46, -82, -66, -24, 0];
-const ADV_PATH_STEP = 78, ADV_PATH_BOTTOM = 48, ADV_PATH_BOSS_GAP = 16;
-const ADV_PATH_H = ADV_PATH_BOTTOM + (ADV_PER_WORLD - 1) * ADV_PATH_STEP + ADV_PATH_BOSS_GAP + 74;
+// Сверху — небо мира и его шапка: босс стоит под ними
+const ADV_PATH_STEP = 84, ADV_PATH_BOTTOM = 62, ADV_PATH_BOSS_GAP = 20, ADV_PATH_TOP = 176;
+const ADV_PATH_H = ADV_PATH_BOTTOM + (ADV_PER_WORLD - 1) * ADV_PATH_STEP + ADV_PATH_BOSS_GAP + ADV_PATH_TOP;
 function advPathPoint(w, i) {
   return [ADV_PATH_DX[i] * (w % 2 ? -1 : 1), ADV_PATH_H - ADV_PATH_BOTTOM - i * ADV_PATH_STEP - (i === ADV_PER_WORLD - 1 ? ADV_PATH_BOSS_GAP : 0)];
 }
@@ -1457,8 +1459,10 @@ function advWorldPath(w, open) {
   const reach = open ? Math.min(ADV_PER_WORLD - 1, done - w * ADV_PER_WORLD) : -1;
   const start = 'M' + pts[0][0] + ' ' + pts[0][1];
   path.innerHTML = '<svg class="aw-line" viewBox="-150 0 300 ' + advPathHeight() + '" aria-hidden="true">' +
+    '<path class="edge" d="' + start + segs.join('') + '"/>' +
     '<path class="todo" d="' + start + segs.join('') + '"/>' +
-    (reach > 0 ? '<path class="done" d="' + start + segs.slice(0, reach).join('') + '"/>' : '') + '</svg>';
+    (reach > 0 ? '<path class="done" d="' + start + segs.slice(0, reach).join('') + '"/>' : '') +
+    '<path class="dash" d="' + start + segs.join('') + '"/></svg>';
   for (let i = 0; i < ADV_PER_WORLD; i++) {
     const n = w * ADV_PER_WORLD + i, c = advChar(n);
     const state = n < done ? 'done' : n === done && open ? 'next' : 'locked';
@@ -1470,8 +1474,10 @@ function advWorldPath(w, open) {
     b.style.setProperty('--y', pts[i][1]);
     const crown = c.boss ? '<span class="at-crown" aria-hidden="true">👑</span>' : '';
     if (state === 'locked') {
-      // Будущий: обычный — «?», босс — портрет под замком. Не нажимается
-      b.innerHTML = (c.boss ? advNodeArt(c.icon) + '<span class="at-mark">🔒</span>' : '<span class="at-q">?</span>') + crown;
+      // Будущий: в открытом мире — тёмный силуэт (кто бы это?), в закрытом — «?»,
+      // босс — портрет под замком. Не нажимается
+      b.innerHTML = (c.boss ? advNodeArt(c.icon) + '<span class="at-mark">🔒</span>'
+        : open ? '<span class="at-dark">' + advNodeArt(c.icon) + '</span>' : '<span class="at-q">?</span>') + crown;
       b.setAttribute('role', 'img');
       b.setAttribute('aria-label', c.boss ? A.bossTitle + ' · ' + advWorldName(w) : A.pathLocked);
       b.onclick = () => { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); };
@@ -1481,7 +1487,7 @@ function advWorldPath(w, open) {
       const quirk = c.boss && c.R.icon === '👑' ? '' : '<span class="at-quirk">' + c.R.icon + '</span>';
       b.innerHTML = advNodeArt(c.icon) + quirk + crown +
         (state === 'done' ? '<span class="at-stars s' + st + '">' + advStarRow(st) + '</span>'
-          : '<span class="at-go ' + (pts[i][0] > 0 ? 'l' : 'r') + '">' + escapeHtml(A.fight) + '</span>');
+          : '<span class="at-go ' + (pts[i][0] > 0 ? 'l' : 'r') + '">' + escapeHtml(A.fight) + '</span>' + advPetHtml(pts[i][0] > 0 ? 'r' : 'l'));
       b.setAttribute('aria-label', advName(n));
       b.onclick = () => openAdvCard(n);
     }
@@ -1490,6 +1496,30 @@ function advWorldPath(w, open) {
   return path;
 }
 
+// Свой питомец стоит на тропе рядом со следующим соперником
+function advPetHtml(side) {
+  const kind = typeof myPet === 'function' && runAuth() ? myPet() : null;
+  if (!kind) return '';
+  petWarm(kind);
+  return '<span class="at-pet ' + side + '" aria-hidden="true">' + myPetHtml(kind) + '</span>';
+}
+// Фон мира рисуется, когда до него почти долистали: пятьдесят сразу — это
+// полсекунды на старом телефоне. Ширина — настоящая, чтобы деревья не тянулись
+let advSceneWatch = null;
+function advPaintScenes() {
+  if (advSceneWatch) { advSceneWatch.disconnect(); advSceneWatch = null; }
+  const paint = sec => {
+    if (sec.dataset.bg) return;
+    sec.dataset.bg = '1';
+    const w = +sec.dataset.w, W = Math.max(320, Math.round(sec.clientWidth / 20) * 20) || 400;
+    const dots = Array.from({ length: ADV_PER_WORLD }, (_, i) => advPathPoint(w, i));
+    sec.querySelector('.aw-path').style.backgroundImage = sceneUrl(ADV_WORLDS[w].key, 'map', W, ADV_PATH_H, dots);
+  };
+  const all = document.querySelectorAll('#advMap .adv-world');
+  if (!window.IntersectionObserver) { all.forEach(paint); return; }
+  advSceneWatch = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { paint(e.target); advSceneWatch && advSceneWatch.unobserve(e.target); } }), { rootMargin: '700px 0px' });
+  all.forEach(s => advSceneWatch.observe(s));
+}
 function renderAdventure(scroll) {
   const A = t().adv;
   document.getElementById('tAdvTitle').innerHTML = artSpan('icons/m-adventure.webp', '🗺️') + ' ' + escapeHtml(A.title);
@@ -1526,9 +1556,10 @@ function renderAdventure(scroll) {
     goal.className = 'aw-goal' + (advWorldGold(w) ? ' got' : '') + (open ? '' : ' hidden');
     goal.textContent = advWorldGold(w) ? A.goldDone : A.goldGoal.replace('{n}', advWorldThree(w));
     head.querySelector('.aw-title').appendChild(goal);
-    // Снизу вверх: тропа, а шапка под ней — вход в мир
-    sec.appendChild(advWorldPath(w, open));
+    // Шапка — над тропой и едет вместе с экраном (sticky): видно, что за мир
+    sec.style.setProperty('--land', sceneOf(W.key).land[0]);
     sec.appendChild(head);
+    sec.appendChild(advWorldPath(w, open));
     return sec;
   });
   // Миры выходят партиями: сколько ещё впереди — над самым верхним
@@ -1541,6 +1572,7 @@ function renderAdventure(scroll) {
   // Мир 1 — внизу страницы, дальние миры — выше
   worlds.reverse();
   document.getElementById('advMap').replaceChildren(...worlds);
+  advPaintScenes();
   if (scroll) advScrollNext(true);
   else if (!advTouched) advScrollNext(false);
 }
@@ -1684,13 +1716,55 @@ function startAdventure(n) {
   D.round = 1;
   D.matchOver = false;
   D.starter = (c.R.first || c.world.rule === 'first') ? 1 : 0;
+  closeBossIntro();
+  if (c.boss) bossIntro(c);
   startRound();
   applyTranslations();
   showScreen('game');
   // «Привет» и правило соперник говорит сам — из advRoundStart
 }
+// Перед боссом — короткое «Вы против босса». Касание — сразу в бой; ход босса
+// и его реплики ждут, пока вступление не уйдёт
+let BOSS_INTRO_MS = 2600, bossIntroUntil = 0;
+// Ушли с боя, пока шло вступление, — оно не должно держать следующего соперника
+function closeBossIntro() {
+  bossIntroUntil = 0;
+  const el = document.getElementById('bossIntro');
+  if (el) el.remove();
+}
+function bossIntro(c) {
+  const S = t().stage;
+  if (!BOSS_INTRO_MS) return;
+  bossIntroUntil = Date.now() + BOSS_INTRO_MS;
+  const el = document.createElement('div');
+  el.id = 'bossIntro';
+  el.className = 'boss-intro';
+  el.style.setProperty('--wc', c.world.color);
+  el.style.backgroundImage = 'linear-gradient(rgba(16,8,44,.35), rgba(16,8,44,.72)), ' + sceneUrl(c.world.key, 'stage');
+  const kind = myPet();
+  el.innerHTML = '<div class="bi-title">' + escapeHtml(S.vs) + '</div><div class="bi-row">' +
+    '<div class="bi-side me">' + (kind ? '<span class="bi-pet">' + myPetHtml(kind) + '</span>' : '<span class="bi-face avatar" id="biMe"></span>') +
+      '<b>' + escapeHtml(myName() || S.vsYou) + '</b></div>' +
+    '<div class="bi-vs">VS</div>' +
+    '<div class="bi-side boss"><span class="bi-face" style="background:' + c.world.color + '">' + iconArt(c.icon, 0) + '</span><span class="bi-crown">👑</span>' +
+      '<b>' + escapeHtml(advName(c.n)) + '</b></div></div><div class="bi-skip">' + escapeHtml(S.skip) + '</div>';
+  document.body.appendChild(el);
+  const me = document.getElementById('biMe');
+  if (me) paintAvatar(me, myName() || S.vsYou);
+  if (typeof sfx === 'function') sfx('boss');
+  const close = () => {
+    if (!el.isConnected || el.classList.contains('out')) return;
+    bossIntroUntil = 0;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 260);
+    botTick();
+  };
+  el.addEventListener('click', close);
+  setTimeout(close, BOSS_INTRO_MS);
+}
 
 function endAdventureMode() {
+  closeBossIntro();
   if (!adv) return;
   bonusMode = adv.prev.bonusMode;
   bonusCountChoice = adv.prev.bonusCountChoice;
@@ -1710,6 +1784,7 @@ function advAward() {
   const was = advStarAt(c.n);
   advRemember(c.n + 1);
   advSetStar(c.n, k);
+  lossStreak(c.n, true);
   vsBot.advAward = { k: k, was: was, now: Math.max(was, k), gained: Math.max(0, k - was) };
   advReport(c.n, k);
   return vsBot.advAward;
@@ -1723,9 +1798,9 @@ function advResultLine() {
   if (advWon()) {
     const w = advAward();
     const parts = [];
-    const stars = '<span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>';
-    if (w.gained > 0) parts.push(escapeHtml(A.starsGot.replace('{n}', w.gained)).replace('{s}', stars));
-    else parts.push(escapeHtml(A.best) + ': ' + stars);
+    // Сами звёзды — крупно над заголовком (advStarsBig); здесь — сколько прибавилось
+    if (w.gained > 0) parts.push('<span class="adv-got s' + w.now + '">★ +' + w.gained + '</span>');
+    else parts.push(escapeHtml(A.best) + ': <span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>');
     if (w.now < 3) {
       parts.push('<small>' + escapeHtml(A.moreStars.replace('{d}', A.diff[Math.min(2, w.now)])) + '</small>');
     }
@@ -1738,8 +1813,29 @@ function advResultLine() {
     line.innerHTML = parts.map(x => '<div>' + x + '</div>').join('');
   } else {
     line.textContent = A.lose;
+    // Третий проигрыш подряд одному сопернику: один конкретный совет по своим
+    // же ходам и «Легко» — если играл не на нём
+    if (vsBot.lost === undefined) vsBot.lost = { k: lossStreak(c.n, false), tip: lossTip() };
+    if (vsBot.lost.k >= 3) {
+      const S = t().stage, tip = document.createElement('div');
+      tip.className = 'r-tip';
+      tip.innerHTML = '<b>' + escapeHtml(S.tipTitle) + '</b> ' + escapeHtml(vsBot.lost.tip) +
+        (vsBot.diff !== 'easy' ? '<button class="btn" onclick="advTryEasy(' + c.n + ')">' + escapeHtml(S.easy) + '</button>' : '');
+      line.appendChild(tip);
+    }
   }
   return line;
+}
+function advTryEasy(n) {
+  setAdvDiff('easy');
+  startAdventure(n);
+}
+// Звёзды за бой — крупно, вылетают по одной
+function advStarsBig() {
+  const w = advAward(), el = document.createElement('div');
+  el.className = 'r-stars';
+  el.innerHTML = [0, 1, 2].map(i => '<i class="' + (i < w.now ? 'on' : '') + '" style="--i:' + i + '"></i>').join('');
+  return el;
 }
 
 function advActionsHtml() {

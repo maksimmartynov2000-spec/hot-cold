@@ -84,6 +84,10 @@ const NAMED_ART = ['m-solo', 'm-duel', 'm-adventure', 'm-run', 'm-play', 'm-frie
   'b-extra', 'b-fog', 'b-blind', 'b-rush', 'b-skip', 'b-gift', 'b-memory', 'b-token']
   .concat(Array.from({ length: ADV_ART }, (_, i) => 'adv-' + String(i + 1).padStart(2, '0')))
   .concat(Array.from({ length: SHOP_ART }, (_, i) => 'shop-' + String(i + 1).padStart(2, '0')));
+// Значки интерфейса (icons/ui): код первого символа эмодзи. Подставляет их
+// js/icons.js, в кеш для игры без сети кладёт sw.js
+const UI_ICONS = '1f30b 1f30c 1f30d 1f310 1f319 1f31f 1f320 1f321 1f32a 1f32b 1f338 1f380 1f381 1f382 1f386 1f389 1f393 1f3a8 1f3ad 1f3ae 1f3af 1f3b2 1f3b5 1f3c1 1f3c3 1f3c5 1f3c6 1f3e0 1f43e 1f440 1f441 1f446 1f44b 1f451 1f464 1f465 1f4a1 1f4a5 1f4a7 1f4aa 1f4ab 1f4ac 1f4c5 1f4c8 1f4ca 1f4cb 1f4cf 1f4d6 1f4dd 1f4e1 1f4e2 1f4e4 1f501 1f504 1f507 1f50a 1f50d 1f511 1f512 1f513 1f514 1f515 1f517 1f51f 1f522 1f525 1f52e 1f550 1f5bc 1f5d3 1f5fa 1f648 1f6a9 1f6aa 1f6ab 1f6cd 1f6e1 1f916 1f91d 1f947 1f948 1f949 1f976 1f9ca 1f9e0 1f9e9 1f9ed 1f9f2 1fa7b 1fa9e 231b 23e9 23ed 23f1 23f3 2600 2694 2699 26a0 26a1 26cf 2705 2709 2728 2744 274c 2753 2764 2b50'.split(' ');
+function uiIconFile(hex) { return 'icons/ui/' + hex + '.webp'; }
 function isNamedArt(code) { return NAMED_ART.indexOf(code) >= 0; }
 
 function iconFile(code) {
@@ -117,4 +121,13 @@ function iconArt(code, size) {
   // остаётся тем же эмодзи, что и в базе
   return '<svg class="icon-art" viewBox="0 0 100 100"' + wh + ' role="img">' + (isNamedArt(code) ? '' : '<title>' + code + '</title>') +
     '<image href="' + iconFile(code) + '" width="100" height="100"/></svg>';
+}
+
+// ---------- монета и кристалл ----------
+// Системный 🪙 на iPhone серый, а на части телефонов его нет вовсе — рисуем свои
+function coinSvg(s) {
+  return '<svg class="cg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.5" fill="#c77a0a"/><circle cx="12" cy="11.5" r="10.5" fill="#ffc933"/><circle cx="12" cy="11.5" r="7.6" fill="#ffb01f" stroke="#ffe58a" stroke-width="1.2"/><path d="M12 6.6l1.5 3.2 3.4.4-2.5 2.4.7 3.4-3.1-1.7-3.1 1.7.7-3.4-2.5-2.4 3.4-.4z" fill="#fff3bf"/></svg>';
+}
+function gemSvg(s) {
+  return '<svg class="cg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l5 6-11 12L1 10z" fill="#2f9df4"/><path d="M6 4l-5 6h7zM18 4l5 6h-7z" fill="#7fd0ff"/><path d="M6 4h12l-2 6H8z" fill="#bfeaff"/><path d="M8 10h8l-4 12z" fill="#5bb8ff"/></svg>';
 }

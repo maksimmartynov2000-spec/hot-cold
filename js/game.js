@@ -550,8 +550,6 @@ function applyTranslations() {
 
   document.getElementById('tModeRun').textContent = L.run.mode;
   setTitle('tRunScreen', '🏆 ' + L.run.mode);
-  document.getElementById('tGroupOffline').textContent = L.groupOffline;
-  document.getElementById('tGroupOnline').textContent = L.groupOnline;
   renderTutorialMenu();
   renderQuestCard();
   // Значок — как у «🎮 Игры»: разделы экрана подписаны одинаково
@@ -663,6 +661,7 @@ function showScreen(name) {
   }
   // Питомец на доске появляется вместе с ней и уходит с неё
   if (typeof gamePetEnter === 'function') { if (name === 'game') gamePetEnter(); else gamePetSync(); }
+  if (name === 'game' && typeof renderStage === 'function') renderStage();
   // Ушёл с доски — праздник звёзд и салют закрываются: они про только что сыгранную партию
   if (name !== 'game') {
     closeVizPanel();
@@ -927,6 +926,7 @@ function flipSign(id) {
   el.value = v.charAt(0) === '-' ? v.slice(1) : '-' + v;
   renderSignBtn(id, id === 'guessInput' ? 'guessSign' : 'finalSign');
   el.focus();
+  renderPick();
 }
 
 function startFromSetup() {
@@ -1489,7 +1489,8 @@ function renderAll() {
   checkBonusFx();
   checkBonusCard();
   botTick();
-  if (typeof gamePetOnMove === 'function') { gamePetOnMove(currentMove()); gamePetPlace(); }
+  if (typeof gamePetOnMove === 'function') gamePetOnMove(currentMove());
+  if (typeof renderStage === 'function') renderStage();
 }
 
 function renderBonusLine() {
@@ -1598,8 +1599,9 @@ function renderFeedback() {
   const last = currentMove();
   const hide = !last || runStaged() || (mode === 'duel' ? D.roundOver : gameOverType === 'win' || gameOverType === 'lose');
   if (hide) { panel.classList.add('hidden'); return; }
-  panel.style.background = last.meta.bg;
-  panel.style.border = '1px solid ' + last.meta.color;
+  // Заливка цветом пояса, слово — белым: на пёстром фоне мира прозрачная
+  // карточка с цветным словом терялась
+  panel.style.background = 'linear-gradient(135deg, ' + fbFill(last.meta.color, 0) + ', ' + fbFill(last.meta.color, 0.16) + ')';
   panel.classList.remove('hidden');
   const label = document.getElementById('feedbackLabel');
   label.innerHTML = getFbHtml(last.meta);
@@ -1612,9 +1614,20 @@ function renderFeedback() {
   const showBand = distanceHint && !isHit(last) && !last.meta.custom;
   band.classList.toggle('hidden', !showBand);
   band.textContent = showBand ? t().fbBand.replace('{r}', last.meta.rangeSign) : '';
-  band.style.color = last.meta.color;
   panel.classList.toggle('with-band', showBand);
-  label.style.color = last.meta.color;
+}
+// Цвет пояса, притемнённый ровно настолько, чтобы белое слово на нём читалось
+const fbFills = {};
+function fbFill(hex, more) {
+  const key = hex + more;
+  if (fbFills[key]) return fbFills[key];
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  let k = 1;
+  const at = m => rgb.map(v => Math.round(v * m));
+  const contrast = c => 1.05 / (0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) + 0.05);
+  while (k > 0.3 && contrast(at(k)) < 3.6) k -= 0.03;
+  return (fbFills[key] = 'rgb(' + at(k * (1 - more)).join(',') + ')');
 }
 
 function renderThermo() {
@@ -1664,7 +1677,7 @@ function renderThermo() {
 // Значит из догадки g следует, что ответ лежит в [g−max; g−min] или [g+min; g+max].
 // Эти два участка и закрашиваем: ученик видит, что ответ бывает по обе стороны,
 // и что минус — не край мира, а такая же сторона прямой.
-const NL = { left: 6, right: 94, axisY: 25, baseY: 45 };
+const NL = { left: 6, right: 94, axisY: 29, baseY: 54 };
 
 function nlPos(v) {
   const span = Math.max(1, RANGE_MAX - RANGE_MIN);
@@ -1770,13 +1783,23 @@ function renderNumberLine() {
 
   // Сама прямая
   out += '<line x1="' + NL.left + '%" y1="' + NL.axisY + '" x2="' + NL.right + '%" y2="' + NL.axisY +
-         '" style="stroke:rgb(var(--ink) / 0.3)" stroke-width="2" stroke-linecap="round" />';
+         '" class="nl-bar" stroke="#3f3482" stroke-width="16" stroke-linecap="round" />';
+
+  // «Легко» в Приключении: где может быть число по последней подсказке
+  const hz = typeof hintZones === 'function' ? hintZones() : null;
+  if (hz) {
+    hz.zones.forEach(([a, b]) => {
+      const x1 = nlPos(a), x2 = nlPos(b);
+      out += '<rect class="nl-zone" x="' + (x1 - 0.7) + '%" y="' + (NL.axisY - 8) + '" width="' + (x2 - x1 + 1.4) +
+             '%" height="16" rx="5" fill="' + hz.color + '" opacity="0.75" />';
+    });
+  }
 
   // Подписей помещается столько, сколько позволяет ширина: считаем её по самому
   // длинному числу на прямой, иначе на узком телефоне они наедут друг на друга.
   // На телефоне шрифт крупнее: читать эти числа должен второклассник с рук
   const w = svg.clientWidth || 320;
-  const fs = w < 520 ? 12 : 11;
+  const fs = w < 520 ? 13 : 12;
   const labelPx = Math.max(formatNum(RANGE_MIN).length, formatNum(RANGE_MAX).length) * fs * 0.62 + 9;
   // Считаем по той длине, что прямая занимает на самом деле, а не по всей ширине
   const labelRoom = w * (NL.right - NL.left) / 100;
@@ -1785,7 +1808,7 @@ function renderNumberLine() {
 
   for (let v = Math.ceil(RANGE_MIN / tickStep) * tickStep; v <= RANGE_MAX; v += tickStep) {
     if (v === 0 && RANGE_MIN < 0) continue;       // ноль рисуется отдельно и ярче
-    out += nlTick(v, NL.axisY + 3, NL.axisY + 7, 'rgb(var(--ink) / 0.22)', 1.5);
+    out += nlTick(v, NL.axisY + 9, NL.axisY + 12, 'rgb(var(--ink) / 0.22)', 1.5);
   }
 
   for (let v = Math.ceil(RANGE_MIN / labelStep) * labelStep; v <= RANGE_MAX; v += labelStep) {
@@ -1797,20 +1820,20 @@ function renderNumberLine() {
     const txt = n => formatNum(n).length * fs * 0.62;
     const roomPx = (a, b) => (txt(a) + txt(b)) / 2 + 6;
     if (Math.abs(p - NL.left) * w / 100 < roomPx(v, RANGE_MIN) || Math.abs(p - NL.right) * w / 100 < roomPx(v, RANGE_MAX)) continue;
-    out += nlTick(v, NL.axisY + 3, NL.axisY + 9, 'rgb(var(--ink) / 0.35)', 1.5);
-    out += nlText(p, NL.baseY, 'middle', fs, 'rgb(var(--ink) / 0.5)', 400, formatNum(v));
+    out += nlTick(v, NL.axisY + 9, NL.axisY + 14, 'rgb(var(--ink) / 0.35)', 1.5);
+    out += nlText(p, NL.baseY, 'middle', fs, 'rgb(var(--ink) / 0.72)', 800, formatNum(v));
   }
 
   // Ноль отмечаем отдельно — ради него всё и затевалось
   if (RANGE_MIN < 0 && RANGE_MAX > 0) {
-    out += nlTick(0, NL.axisY - 7, NL.axisY + 9, 'rgb(var(--ink) / 0.55)', 1.5);
+    out += nlTick(0, NL.axisY - 8, NL.axisY + 14, 'rgb(var(--ink) / 0.55)', 1.5);
     out += nlText(nlPos(0), NL.baseY, 'middle', fs, 'rgb(var(--ink) / 0.75)', 700, '0');
   }
 
   // Границы диапазона. Их подписи тоже по центру деления, как у остальных:
   // так соседнее число не приходится выбрасывать из-за мнимого наложения
   [RANGE_MIN, RANGE_MAX].forEach(v => {
-    out += nlText(nlPos(v), NL.baseY, 'middle', fs, 'rgb(var(--ink) / 0.5)', 400, formatNum(v));
+    out += nlText(nlPos(v), NL.baseY, 'middle', fs, 'rgb(var(--ink) / 0.72)', 800, formatNum(v));
   });
 
   // Раунд кончился — число больше не тайна. Словами его и так называют, но на
@@ -1818,11 +1841,12 @@ function renderNumberLine() {
   // какой стороны. Ради этого прямая и нужна
   const revealed = roundOver();
 
-  // Прошлые догадки — полыми кружками, текущая — залитым. После раскрытия
+  // Прошлые догадки — кружками поменьше, текущая — крупным. После раскрытия
   // залитая точка снимается: ярким на прямой остаётся только ответ
   (revealed ? visible : rings).forEach(h => {
-    out += '<circle cx="' + nlPos(h.guess) + '%" cy="' + NL.axisY + '" r="2.5" fill="none" ' +
-           'style="stroke:rgb(var(--ink) / 0.4)" stroke-width="1.5" />';
+    // Прошлые — цветом своего ответа: видно, где было теплее
+    out += '<circle class="nl-past" cx="' + nlPos(h.guess) + '%" cy="' + NL.axisY + '" r="5" fill="' +
+           (isHit(h) ? BULLSEYE_TIER.color : h.meta.color) + '" stroke="#fff" stroke-width="1.5" />';
   });
 
   // Новый ход или нет — видно по ключу. Двигаем точку только на новом ходе:
@@ -1839,11 +1863,10 @@ function renderNumberLine() {
     // Ехать есть откуда только со второго хода: первому не от чего отталкиваться
     const from = (fresh && nlAnim.x !== null) ? nlAnim.x : null;
     const move = (from === null) ? '' : nlSlide('cx', from, p);
-    out += '<circle cx="' + p + '%" cy="' + NL.axisY + '" r="5" fill="#0f1430" style="fill:var(--bg)" stroke="' + color +
-           '" stroke-width="2.5">' + (move || (fresh ? nlFade() : '')) + '</circle>';
+    out += '<circle cx="' + p + '%" cy="' + NL.axisY + '" r="8" class="nl-last" fill="' + color + '" stroke="#fff" stroke-width="2.5">' + (move || (fresh ? nlFade() : '')) + '</circle>';
     // у самого края подпись разворачиваем внутрь, иначе она уезжает за карточку
     const anchor = p < 12 ? 'start' : (p > 88 ? 'end' : 'middle');
-    const label = nlText(p, 12, anchor, fs + 3, color, 700, formatNum(last.guess));
+    const label = nlText(p, 15, anchor, fs + 5, '#fff', 900, formatNum(last.guess)).replace('<text', '<text class="nl-last-label"');
     // Подпись едет вместе со своей точкой, иначе число отрывается от неё
     out += (from === null) ? label
                            : label.replace('</text>', nlSlide('x', from, p) + '</text>');
@@ -1854,8 +1877,8 @@ function renderNumberLine() {
   if (known && !revealed) {
     knownRuns(known).forEach(([a, b]) => {
       const x1 = nlPos(a), x2 = nlPos(b);
-      out += '<rect class="nl-known" x="' + (x1 - 0.6) + '%" y="' + (NL.axisY - 4) + '" width="' + Math.max(1.2, x2 - x1 + 1.2) +
-             '%" height="8" rx="4" />';
+      out += '<rect class="nl-known" x="' + (x1 - 0.6) + '%" y="' + (NL.axisY - 5) + '" width="' + Math.max(1.2, x2 - x1 + 1.2) +
+             '%" height="10" rx="5" />';
     });
   }
 
@@ -1885,11 +1908,11 @@ function renderNumberLine() {
   if (revealed) {
     const p = nlPos(secret);
     const color = BULLSEYE_TIER.color;
-    out += nlTick(secret, NL.axisY - 10, NL.axisY + 10, color, 2);
-    out += '<circle cx="' + p + '%" cy="' + NL.axisY + '" r="5" fill="' + color +
-           '" stroke="#0f1430" stroke-width="1.5">' + (fresh ? nlFade() : '') + '</circle>';
+    out += nlTick(secret, NL.axisY - 12, NL.axisY + 12, color, 2);
+    out += '<circle cx="' + p + '%" cy="' + NL.axisY + '" r="8" class="nl-secret" fill="' + color +
+           '" stroke="#fff" stroke-width="2.5">' + (fresh ? nlFade() : '') + '</circle>';
     const anchor = p < 12 ? 'start' : (p > 88 ? 'end' : 'middle');
-    out += nlText(p, 12, anchor, fs + 3, color, 700, formatNum(secret));
+    out += nlText(p, 14, anchor, fs + 5, color, 900, formatNum(secret));
   }
 
   if (animKey !== nlAnim.key) nlAnim = { key: animKey, x: dotX };
@@ -1978,7 +2001,8 @@ function renderStatus() {
   // «Число загадано ✓» ничего не сообщало: число загадано всегда. Место
   // остаётся пустым, если сказать нечего, — и строка не переносится
   if (duel) {
-    confirmed.textContent = '';
+    // В Приключении — где идёт бой
+    confirmed.textContent = vsBot && vsBot.adv ? advWorldName(vsBot.adv.w) : '';
     attempts.textContent = L.roundLabel + D.round;
     attempts.className = 'attempts';
     const hold = onlineHold();
@@ -2070,17 +2094,19 @@ function renderResult() {
   if (mode === 'duel') {
     if (!D.roundOver) { box.classList.add('hidden'); return; }
     const w = D.roundWinner;
-    box.className = 'result-box ' + (D.matchOver ? 'result-win' : 'result-round');
+    // Своя победа — «Вы выиграли», а не своё же имя в третьем лице
+    const meWon = online ? w === online.seat : (vsBot && w === 0);
+    // Проиграл сам — спокойный экран: зелёная рамка с кубком была похожа на победу
+    const meLost = (!!online || !!vsBot) && !meWon;
+    box.className = 'result-box ' + (meLost ? 'result-lose' : D.matchOver ? 'result-win' : 'result-round');
 
     const title = document.createElement('div');
     title.className = 'r-title';
-    title.style.color = D.matchOver ? P_COLORS[w] : '';
+    title.style.color = D.matchOver && !meLost ? P_COLORS[w] : '';
     const icon = document.createElement('span');
     icon.className = 'r-icon';
-    icon.textContent = D.matchOver ? '🏆' : '🎯';
-    title.appendChild(icon);
-    // Своя победа — «Вы выиграли», а не своё же имя в третьем лице
-    const meWon = online ? w === online.seat : (vsBot && w === 0);
+    icon.textContent = meLost ? '🎯' : D.matchOver ? '🏆' : '🎯';
+    if (!meLost) title.appendChild(icon);
     title.appendChild(document.createTextNode(meWon ? (D.matchOver ? L.youWinMatch : L.youWinRound)
       : D.names[w] + (D.matchOver ? L.matchWin : L.roundWin)));
 
@@ -2098,6 +2124,15 @@ function renderResult() {
     const secretLine = document.createElement('div');
     secretLine.className = 'r-secret';
     secretLine.textContent = L.secretWas + secret;
+
+    // «До числа оставалось 4»: проигрыш — это почти получилось, а не «не смог»
+    let closeLine = null;
+    const near = meLost ? closestOwn() : null;
+    if (near && near.d > 0 && !(online && online.forfeitBy !== null && online.forfeitBy !== undefined)) {
+      closeLine = document.createElement('div');
+      closeLine.className = 'r-close';
+      closeLine.innerHTML = escapeHtml(L.stage.closest).replace('{g}', '<b>' + formatNum(near.guess) + '</b>').replace('{d}', '<b>' + formatNum(near.d) + '</b>');
+    }
 
     // Точность обоих — и нажатие открывает разбор раунда
     // Онлайн разбор — после всей партии: ходы всех раундов база отдаёт
@@ -2173,7 +2208,10 @@ function renderResult() {
       sentLine.textContent = rematchText;
     }
 
+    const meGotStars = D.matchOver && meWon && vsBot && vsBot.adv ? advStarsBig() : null;
+    if (meGotStars) box.appendChild(meGotStars);
     box.appendChild(title);
+    if (closeLine) box.appendChild(closeLine);
     const advLine = (D.matchOver && vsBot && vsBot.adv) ? advResultLine() : null;
     if (advLine) box.appendChild(advLine);
     if (forfeitLine) box.appendChild(forfeitLine);
@@ -2194,6 +2232,13 @@ function renderResult() {
     title.className = 'r-title';
     title.textContent = gameOverType === 'win' ? L.resultWin : (L.resultLose + secret);
     box.appendChild(title);
+    const near = gameOverType === 'lose' ? closestOwn() : null;
+    if (near && near.d > 0) {
+      const c = document.createElement('div');
+      c.className = 'r-close';
+      c.innerHTML = escapeHtml(L.stage.closest).replace('{g}', '<b>' + formatNum(near.guess) + '</b>').replace('{d}', '<b>' + formatNum(near.d) + '</b>');
+      box.appendChild(c);
+    }
 
     if (gameOverType === 'win' && lastWinIsRecord) {
       const rec = document.createElement('div');
@@ -2254,12 +2299,14 @@ function renderPlayers() {
     }
     // Имя — своим блоком: длинное («Черепаха Путешественница») сокращается
     // многоточием и не сплющивает портрет рядом
+    card.classList.toggle('has-title', !!title);
     nameEl.innerHTML = mark + '<span class="p-nm">' + escapeHtml(D.names[p]) + '</span>' + title;
 
     // Счёт побед — числом «1/3» с кубком: кружочки ○○○ читались как непонятный узор
     const pipsEl = document.getElementById('ppips' + p);
     pipsEl.textContent = '🏆 ' + D.wins[p] + '/' + D.winsNeeded;
     pipsEl.style.color = P_COLORS[p];
+    pipsEl.dataset.tk = D.tokens[p] > 0 && !D.roundOver ? '⚡' + D.tokens[p] : '';
 
     const btn = document.getElementById('ptoken' + p);
     const isArmedByMe = D.armed && D.cur === p;
@@ -3398,6 +3445,7 @@ function botTick() {
   if (D.roundOver || D.matchOver || D.cur !== 1 || botTimer) return;
   const [lo, hi] = vsBot.bot.think;
   // Под вспышкой бонуса бот ждёт, пока её дочитают: его ход не прячется за ней
+  if (typeof bossIntroUntil !== 'undefined' && bossIntroUntil > Date.now()) return;   // спросят ещё раз, когда вступление уйдёт
   const wait = Math.max(0, bonusFxUntil - Date.now()) * Math.min(1, BOT_SPEED);
   botTimer = setTimeout(botMove, Math.max((lo + Math.random() * (hi - lo)) * 1000 * BOT_SPEED, wait ? wait + 300 : 0));
 }

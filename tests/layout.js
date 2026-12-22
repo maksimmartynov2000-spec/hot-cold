@@ -27,10 +27,13 @@ async function run() {
     const topRow = () => page.evaluate(() => {
       const row = document.querySelector('.top-controls');
       const kids = [...row.children].filter(el => !el.classList.contains('hidden'));
-      const tallest = Math.max(...kids.map(el => el.getBoundingClientRect().height));
+      const box = kids.map(el => el.getBoundingClientRect()).filter(r => r.height);
+      const tallest = Math.max(0, ...box.map(r => r.height));
+      // Высота того, что в строке: поля самой строки (место под сцену) не считаем
+      const used = box.length ? Math.max(...box.map(r => r.bottom)) - Math.min(...box.map(r => r.top)) : 0;
       const h1 = document.querySelector('.header h1');
       return {
-        height: +row.getBoundingClientRect().height.toFixed(1),
+        height: +used.toFixed(1),
         tallest: +tallest.toFixed(1),
         titleClipped: h1.scrollWidth > h1.clientWidth + 1,
         overflows: row.scrollWidth > row.clientWidth + 1
@@ -75,7 +78,35 @@ async function run() {
       document.documentElement.scrollWidth > window.innerWidth + 1);
     check(d.name + ': нет горизонтальной прокрутки', !overflowX);
 
-    // 2. Фон без шва. Прокручиваем страницу вниз и ищем резкий перепад яркости
+    // 2. Доска — во весь экран: сцена от самого верха, под кнопками до низа —
+    //    цвет панели, а не фон страницы полосой
+    const cover = await page.evaluate(() => {
+      const b = document.querySelector('.board').getBoundingClientRect(), g = document.getElementById('stageBg').getBoundingClientRect();
+      return { top: Math.round(g.top + window.scrollY), left: Math.round(g.left), bottom: Math.round(b.bottom + window.scrollY),
+        page: document.documentElement.scrollHeight, h: window.innerHeight, w: Math.round(b.width), iw: window.innerWidth,
+        pic: /data:image\/svg/.test(getComputedStyle(document.getElementById('stageBg')).backgroundImage) };
+    });
+    check(d.name + ': доска во весь экран, сцена от верха', cover.pic && cover.top <= 1 && cover.left <= 0 && cover.bottom >= cover.h - 1 &&
+      cover.bottom >= cover.page - 1 && cover.w >= cover.iw - 16, JSON.stringify(cover));
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // 3. Ключевые элементы на месте и в пределах экрана
+    const fits = await page.evaluate(() => {
+      const bad = [];
+      ['#thermoWrap', '#guessSection', '.info-bar'].forEach(sel => {
+        const el = document.querySelector(sel);
+        if (!el || el.classList.contains('hidden')) return;
+        const r = el.getBoundingClientRect();
+        if (r.left < -1 || r.right > window.innerWidth + 1) bad.push(sel);
+      });
+      return bad;
+    });
+    check(d.name + ': элементы не вылезают за края', fits.length === 0, fits.join(', '));
+
+    await page.evaluate(() => { quitToMenu(); openSetup('duel'); });
+    await page.waitForTimeout(250);
+    // 4. Фон страницы без шва — на экране настройки: на доске теперь картинка.
+    //    Прокручиваем страницу вниз и ищем резкий перепад яркости
     //    между соседними строками у левого края: градиент меняется плавно,
     //    а шов (когда ниже экрана начинается плоская заливка) даёт ступеньку.
     //    Полностраничный снимок для этого не годится — он сам клеит кадры по экрану.
@@ -86,9 +117,9 @@ async function run() {
     });
     await page.waitForTimeout(250);
     const shot = await page.screenshot();
-    // Поле ввода прибито к низу экрана своей подложкой — её край не шов фона
+    // Нижнее меню — своей подложкой: её край не шов фона
     const dockTop = await page.evaluate(() => {
-      const d = [...document.querySelectorAll('#guessSection, #finalBox, #forcedTurn')].find(e => e.getClientRects().length);
+      const d = document.querySelector('.tabbar');
       return d ? d.getBoundingClientRect().top / window.innerHeight : 1;
     });
     const seam = await page.evaluate(async ([src, dockTop]) => {
@@ -109,20 +140,6 @@ async function run() {
     }, ['data:image/png;base64,' + shot.toString('base64'), dockTop]);
     check(d.name + ': фон без тёмного шва', seam < 2,
       'перепад ' + seam + (scrolls ? '' : ' (страница помещается целиком)'));
-    await page.evaluate(() => window.scrollTo(0, 0));
-
-    // 3. Ключевые элементы на месте и в пределах экрана
-    const fits = await page.evaluate(() => {
-      const bad = [];
-      ['#thermoWrap', '#guessSection', '.info-bar'].forEach(sel => {
-        const el = document.querySelector(sel);
-        if (!el || el.classList.contains('hidden')) return;
-        const r = el.getBoundingClientRect();
-        if (r.left < -1 || r.right > window.innerWidth + 1) bad.push(sel);
-      });
-      return bad;
-    });
-    check(d.name + ': элементы не вылезают за края', fits.length === 0, fits.join(', '));
 
     await context.close();
   }

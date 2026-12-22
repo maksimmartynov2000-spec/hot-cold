@@ -1674,11 +1674,42 @@ function renderModeInfo() {
   run.classList.remove('hidden');
   document.getElementById('tSoloSub').textContent = M.solo;
   document.getElementById('tDuelSub').textContent = M.duel;
-  // Приключение: сколько соперников из 50 уже обыграно
-  const ad = document.getElementById('tAdvInfo');
-  const done = typeof advDone === 'function' ? advDone() : 0;
-  ad.textContent = done ? done + '/' + ADV_TOTAL : M.adv;
+  renderAdvMenu(M);
+  renderHero();
+}
+// Карточка Приключения: кто следующий и сколько пройдено в его мире. Новичку —
+// сколько там соперников, всё пройдено — общий счёт
+function renderAdvMenu(M) {
+  const ad = document.getElementById('tAdvInfo'), S = t().stage;
+  const done = advDone(), all = done >= ADV_TOTAL, n = Math.min(done, ADV_TOTAL - 1), c = advChar(n);
+  if (n >= 50 && !ADV_PACKS[currentLang]) advLoadPack().then(() => { if (screen === 'mode') renderAdvMenu(M); });
+  ad.textContent = all ? done + '/' + ADV_TOTAL : done ? S.menuNext.replace('{name}', advName(n)) : M.adv;
   ad.classList.remove('hidden');
+  const face = document.getElementById('advFace');
+  face.innerHTML = iconArt(c.icon, 0) || '🤖';
+  face.style.background = c.world.color;
+  const bar = document.getElementById('advBar'), meta = document.getElementById('tAdvMeta');
+  bar.classList.toggle('hidden', !done);
+  meta.classList.toggle('hidden', !done);
+  bar.firstElementChild.style.width = (all ? 100 : c.i * 10) + '%';
+  meta.textContent = S.menuMeta.replace('{w}', c.w + 1).replace('{n}', all ? 10 : c.i).replace('{s}', advStarTotal());
+}
+// Сцена меню: фон мира, где сейчас игрок; под Новый год — снежный лес с гирляндой
+let heroKey = '';
+function renderHero() {
+  const bg = document.getElementById('heroBg'), ny = newYearNow();
+  const key = ny ? 'xmas' : ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
+  const W = Math.round(window.innerWidth / cssZoom()), sig = key + (ny ? '|' + W : '');
+  if (sig !== heroKey) {
+    heroKey = sig;
+    bg.style.backgroundImage = sceneUrl(key, 'stage');
+    bg.innerHTML = nlCalm() ? '' : sceneAirHtml(sceneOf(key).air, ny ? 26 : 14);
+    if (ny) bg.insertAdjacentHTML('beforeend', garlandHtml(W));
+  }
+  // Без входа (или без сети) своего питомца не знаем — на поляне трое из магазина
+  const trio = document.getElementById('heroTrio'), guest = !runAuth() || (petLookAt > 0 && !petLook);
+  trio.classList.toggle('hidden', !guest);
+  if (guest && !trio.firstChild) trio.innerHTML = PET_CARD_TRIO.map(k => '<span class="pc-mini">' + petHtml(k) + '</span>').join('');
 }
 
 function openLessonGate() {

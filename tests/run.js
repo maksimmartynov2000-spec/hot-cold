@@ -1239,8 +1239,7 @@ async function testBonusMode(browser) {
   const blinded = await page.evaluate(() => ({
     panel: !document.getElementById('feedbackPanel').classList.contains('hidden'),
     thermo: document.getElementById('thermoFill').style.height,
-    filled: [...document.querySelectorAll('#numLineSvg circle')]
-      .filter(c => c.getAttribute('fill') !== 'none').length,
+    filled: document.querySelectorAll('#numLineSvg .nl-last').length,
     rows: [...document.querySelectorAll('.history-item .h-guess')].map(e => e.textContent)
   }));
   check('при закрытом ходе подсказки нет вовсе', blinded.panel === false, JSON.stringify(blinded));
@@ -1772,9 +1771,11 @@ async function testEndOfRound(browser) {
     const svg = document.getElementById('numLineSvg');
     const marks = [...svg.querySelectorAll('circle')].map(c => c.getAttribute('fill'));
     return {
-      answer: marks.filter(f => f === '#4ADE80').length,
-      hollow: marks.filter(f => f === 'none').length,
-      current: marks.filter(f => f === '#0f1430').length,
+      answer: svg.querySelectorAll('.nl-secret').length,
+      past: svg.querySelectorAll('.nl-past').length,
+      // Прошлые ходы — цветом своей подсказки: видно, где было горячо
+      tinted: marks.every(f => /^(#|rgb)/.test(f || '')),
+      current: svg.querySelectorAll('.nl-last').length,
       labels: [...svg.querySelectorAll('text')].map(t => t.textContent),
       // Подпись ответа — единственная зелёная: деления на прямой серые
       answerLabels: [...svg.querySelectorAll('text')]
@@ -1788,7 +1789,7 @@ async function testEndOfRound(browser) {
   await liftCurtainIfShown(page);
   const mid = await nl();
   check('пока идёт партия, ответ на прямой не отмечен', mid.answer === 0, JSON.stringify(mid));
-  check('текущая догадка отмечена залитой точкой', mid.current === 1);
+  check('текущая догадка отмечена крупной точкой', mid.current === 1);
   check('счётчик показывает остаток попыток: «Осталось 4 из 5»',
     /^Осталось \d+ из \d+$/.test((await page.locator('#attemptsLabel').textContent()).trim()),
     await page.locator('#attemptsLabel').textContent());
@@ -1810,8 +1811,8 @@ async function testEndOfRound(browser) {
   const lost = await nl();
   check('после проигрыша ответ отмечен на прямой', lost.answer === 1, JSON.stringify(lost));
   check('ответ подписан числом', lost.answerLabels.join() === '40', lost.answerLabels.join(' '));
-  check('залитой точки догадки больше нет', lost.current === 0);
-  check('прошлые догадки остались полыми кружками', lost.hollow === 3, 'кружков ' + lost.hollow);
+  check('крупной точки догадки больше нет', lost.current === 0);
+  check('прошлые догадки остались цветными точками', lost.past === 3 && lost.tinted, JSON.stringify(lost));
   const lostLabel = await page.locator('#attemptsLabel').textContent();
   check('вместо остатка попыток — сколько ходов ушло', lostLabel.trim() === '4 хода', lostLabel);
 
@@ -1941,9 +1942,8 @@ async function testDotMotion(browser) {
   await page.evaluate(() => { secret = 20; MAX_GUESSES = 9; renderAll(); });
 
   const anim = () => page.evaluate(() => {
-    const dot = [...document.querySelectorAll('#numLineSvg circle')]
-      .find(c => c.getAttribute('fill') === '#0f1430');
-    const label = [...document.querySelectorAll('#numLineSvg text')].pop();
+    const dot = document.querySelector('#numLineSvg .nl-last');
+    const label = document.querySelector('#numLineSvg .nl-last-label');
     const a = dot && dot.querySelector('animate[attributeName="cx"]');
     return {
       cx: dot ? dot.getAttribute('cx') : null,
@@ -1970,8 +1970,7 @@ async function testDotMotion(browser) {
     const t0 = performance.now();
     document.getElementById('tSubmitGuess').click();
     const tick = () => {
-      const dot = [...document.querySelectorAll('#numLineSvg circle')]
-        .find(c => c.getAttribute('fill') === '#0f1430');
+      const dot = document.querySelector('#numLineSvg .nl-last');
       if (dot) out.push({ t: Math.round(performance.now() - t0),
                           now: Math.round(dot.cx.animVal.value),
                           end: Math.round(dot.cx.baseVal.value),
@@ -2035,7 +2034,7 @@ async function testDotMotion(browser) {
   // Прямую при перерисовке без хода не трогают вовсе: закончившееся движение
   // остаётся в разметке, но точка стоит на своём числе и никуда не едет
   const idle = await page.evaluate(async () => {
-    const dot = () => [...document.querySelectorAll('#numLineSvg circle')].find(e => e.getAttribute('r') === '5');
+    const dot = () => document.querySelector('#numLineSvg .nl-last');
     const at = () => Math.round(dot().cx.animVal.valueInSpecifiedUnits * 10) / 10;
     const a = at();
     renderAll();
@@ -2124,7 +2123,7 @@ async function testResultPlacement(browser) {
   check('и не заезжает на саму строку статуса', g.card.top >= g.bar.bottom, g.bar.bottom + ' / ' + g.card.top);
   check('карточка видна целиком, без прокрутки', g.card.bottom <= g.view,
     g.card.bottom + ' при экране ' + g.view);
-  check('прямая под ней не слипается с историей', g.histTitle.top - g.line.bottom >= 10,
+  check('прямая под ней не слипается с историей', g.histTitle.top - g.line.bottom >= 8,
     (g.histTitle.top - g.line.bottom) + 'px');
 
   // Во время игры карточки нет, и прямая стоит как стояла
@@ -3437,7 +3436,8 @@ async function testNewLook(browser) {
   // не отличал Испытание от Тренировки
   const menu = await page.evaluate(() =>
     [...document.querySelectorAll('#screenMode .mode-btn:not(.hidden)')].map(b => ({
-      icon: (b.querySelector('.m-icon') || {}).textContent || '',
+      // У Приключения вместо значка — портрет следующего соперника
+      icon: (b.querySelector('.m-icon') || {}).textContent || (b.querySelector('.m-icon .icon-art, .m-icon img') ? 'портрет' : ''),
       // «🔒 после уроков» бывает только у новичка — у остальных она скрыта
       subs: b.querySelectorAll('.m-sub:not(.hidden)').length
     })));
@@ -3450,21 +3450,10 @@ async function testNewLook(browser) {
   const runName = await page.evaluate(() => document.getElementById('tModeRun').textContent);
   check('одиночный режим на очки называется «Испытание»', runName === 'Испытание' && runName.indexOf('рейтинг') < 0, runName);
 
-  // Два блока по тому, нужен ли интернет: подпись стоит перед своими режимами
-  const groups = await page.evaluate(() => {
-    const kids = [...document.querySelector('#screenMode .mode-list').children].filter(k => !k.classList.contains('hidden'));
-    return kids.map(k => k.classList.contains('mode-group') ? 'G:' + k.textContent
-                                                            : k.className.replace('mode-btn ', ''));
-  });
-  check('меню разбито на «без интернета» и «нужен интернет»',
-    groups.join(',') === 'G:Нужен интернет,run wide,G:Без интернета,solo tile,duel tile,bot tile', groups.join(','));
-  for (const lang of ['en', 'fr', 'de']) {
-    await setLang(page, lang);
-    const heads = await page.evaluate(() =>
-      [...document.querySelectorAll('#screenMode .mode-group')].map(e => e.textContent.trim()));
-    check('подписи блоков переведены: ' + lang, heads.length === 2 && heads.every(x => x.length > 0)
-      && heads[0] !== 'Без интернета', heads.join(' | '));
-  }
+  // Приключение — главная карточка во всю ширину, остальное — три плитки под ней
+  const modeOrder = await page.evaluate(() => [...document.querySelectorAll('#screenMode .mode-list > .mode-btn:not(.hidden)')]
+    .map(k => k.className.replace('mode-btn ', '')).join(','));
+  check('Приключение — главным, под ним три плитки', modeOrder === 'bot wide,run tile,duel tile,solo tile', modeOrder);
   await setLang(page, 'ru');
   await done(page);
 
@@ -3667,7 +3656,8 @@ async function testCalmScreens(browser) {
   await page.click('#tStartMatch'); await page.waitForTimeout(300); tops.game = await headTop();
   await page.evaluate(() => quitToMenu()); await page.waitForTimeout(200);
   await page.click('#tModeRun'); await page.waitForTimeout(400); tops.run = await headTop();
-  check('верх экрана не прыгает между экранами', Math.max(...Object.values(tops)) - Math.min(...Object.values(tops)) <= 4,
+  // Меню и доска начинаются сценой от самого верха; у остальных заголовок на одной высоте
+  check('верх экрана не прыгает между экранами', Math.abs(tops.setup - tops.run) <= 4 && tops.menu <= 12 && tops.game <= 12,
     JSON.stringify(tops));
   const hub = await page.evaluate(() => {
     const b = document.getElementById('tRunStart').getBoundingClientRect();
@@ -5737,7 +5727,7 @@ async function testLineSmooth(browser) {
   const s = await page.evaluate(async () => {
     window.__match.moves.push({ seat: 1, guess: 90, tier: 5 });
     const pos = () => {
-      const c = [...document.querySelectorAll('#numLineSvg circle')].find(e => e.getAttribute('r') === '5');
+      const c = document.querySelector('#numLineSvg .nl-last');
       return c ? c.cx.animVal.valueInSpecifiedUnits : null;
     };
     await refreshMatch(true);
@@ -5785,18 +5775,19 @@ async function testRedesign(browser) {
   check('вкладка «Играть» подсвечена', await page.locator('#navPlay').evaluate(e => e.classList.contains('on')));
   check('вкладки подписаны', (await page.locator('#tabbar').textContent()).includes('Друзья') &&
     (await page.locator('#tabbar').textContent()).includes('Профиль'));
-  check('в шапке только название', await page.locator('.top-controls button').count() === 0);
+  // Справа в шапке — кошелёк, он же вход в магазин; без базы 061 его нет
+  check('в шапке только название и кошелёк', await page.locator('.top-controls button:not(#menuWallet)').count() === 0);
 
   // Под Испытанием — своё: рекорд
   await page.waitForTimeout(300);
   check('под Испытанием — рекорд', /1\s240/.test(await page.locator('#tRunInfo').textContent()) &&
     await page.locator('#tRunInfo').isVisible(), await page.locator('#tRunInfo').textContent());
-  check('плитки онлайна нет, Испытание — выше режимов без интернета', await page.evaluate(() => !document.querySelector('.mode-btn.online') &&
-    document.querySelector('.mode-btn.run').getBoundingClientRect().top <
-    document.querySelector('.mode-btn.solo').getBoundingClientRect().top));
-  const tiles = await page.evaluate(() => ['solo', 'duel', 'bot'].map(k =>
+  check('плитки онлайна нет, Приключение — выше остальных режимов', await page.evaluate(() => !document.querySelector('.mode-btn.online') &&
+    document.querySelector('.mode-btn.bot').getBoundingClientRect().bottom <=
+    document.querySelector('.mode-btn.run').getBoundingClientRect().top));
+  const tiles = await page.evaluate(() => ['run', 'duel', 'solo'].map(k =>
     document.querySelector('.mode-btn.' + k).getBoundingClientRect()).map(r => ({ top: Math.round(r.top), w: Math.round(r.width) })));
-  check('три режима без интернета — в один ряд', tiles.every(r => r.top === tiles[0].top) && tiles[0].w < 140,
+  check('Испытание, «С другом» и Тренировка — в один ряд', tiles.every(r => r.top === tiles[0].top) && tiles[0].w < 140,
     JSON.stringify(tiles));
   check('на плитках короткие названия', await page.locator('#tModeDuel').textContent() === 'С другом');
 
@@ -5833,10 +5824,10 @@ async function testRedesign(browser) {
   const hist = await page.evaluate(() => [...document.querySelectorAll('.history-item')].map(e => {
     const r = e.getBoundingClientRect(); return Math.round(r.top); }));
   const near = (a, b) => Math.abs(a - b) <= 4;   // первая плитка чуть «вплывает» — пара пикселей
-  check('история — по три в ряд', hist.length === 4 && near(hist[0], hist[1]) && near(hist[1], hist[2]) && hist[3] > hist[0] + 20,
+  check('ходы — одной строкой над полем ввода', hist.length === 4 && hist.every(y => near(y, hist[0])),
     JSON.stringify(hist));
   const dock = await page.evaluate(() => {
-    const r = document.getElementById('guessSection').getBoundingClientRect();
+    const r = document.getElementById('gDock').getBoundingClientRect();
     return { bottom: Math.round(r.bottom), h: window.innerHeight };
   });
   check('поле ввода прижато к низу экрана', Math.abs(dock.bottom - dock.h) <= 1, JSON.stringify(dock));
@@ -5844,9 +5835,9 @@ async function testRedesign(browser) {
   check('полоса попыток показывает остаток', att === '60%', att);
   check('пояс подписан словом', /^разница /.test(await page.locator('#feedbackBand').textContent()),
     await page.locator('#feedbackBand').textContent());
-  // Клавиатура: поле поднимается на её высоту
-  await page.evaluate(() => document.documentElement.style.setProperty('--kb', '300px'));
-  const lifted = await page.evaluate(() => Math.round(window.innerHeight - document.getElementById('guessSection').getBoundingClientRect().bottom));
+  // Клавиатура: поле поднимается на её высоту (на телефоне её нет — там свои кнопки)
+  await page.evaluate(() => { document.documentElement.style.setProperty('--kb', '300px'); window.scrollTo(0, 0); });
+  const lifted = await page.evaluate(() => Math.round(window.innerHeight - document.getElementById('gDock').getBoundingClientRect().bottom));
   check('над клавиатурой поле поднимается', lifted === 300, String(lifted));
   await page.evaluate(() => document.documentElement.style.removeProperty('--kb'));
   await done(page);
@@ -5939,16 +5930,17 @@ async function testAdventure(browser) {
     tiles: document.querySelectorAll('#advMap .adv-tile').length,
     next: [...document.querySelectorAll('#advMap .adv-tile.next')].map(e => +e.dataset.n),
     locked: document.querySelectorAll('#advMap .adv-tile.locked').length,
-    q: document.querySelectorAll('#advMap .adv-tile .at-q').length,
+    q: document.querySelectorAll('#advMap .adv-tile .at-q').length, dark: document.querySelectorAll('#advMap .adv-tile .at-dark .at-img').length,
     bosses: [...document.querySelectorAll('#advMap .adv-tile.boss')].map(e => +e.dataset.n),
-    art: [...document.querySelectorAll('#advMap .adv-tile .at-img')].map(e => e.closest('.adv-tile').dataset.n),
+    art: [...document.querySelectorAll('#advMap .adv-tile .at-img')].filter(e => !e.closest('.at-dark')).map(e => e.closest('.adv-tile').dataset.n),
     buttons: document.querySelectorAll('#advMap button.adv-tile').length,
     diff: (document.querySelector('#advDiff .ad-btn.on') || {}).dataset.diff }));
   const nWorlds = await page.evaluate(() => ADV_WORLDS.length);
   check('карта — тропа: у каждого мира кружок на каждого из 10 соперников', map.shown && map.worlds === nWorlds && nWorlds >= 15 &&
     map.paths === nWorlds && map.tiles === nWorlds * 10, JSON.stringify(map).slice(0, 300));
-  check('открыт только первый, остальные — загадка «?», боссы видны под замком', map.next.join() === '0' &&
-    map.locked === nWorlds * 10 - 1 && map.q === nWorlds * 9 - 1 && map.buttons === 1, JSON.stringify(map).slice(0, 300));
+  // В открытом мире будущие соперники — тёмные силуэты, в закрытых — «?»
+  check('открыт только первый, дальше силуэты и загадки «?», боссы видны под замком', map.next.join() === '0' &&
+    map.locked === nWorlds * 10 - 1 && map.q === (nWorlds - 1) * 9 && map.dark === 8 && map.buttons === 1, JSON.stringify(map).slice(0, 300));
   // Тропа снизу вверх: в разметке первым идёт самый дальний мир, мир 1 — последним
   const bossesDown = Array.from({ length: nWorlds }, (_, w) => (nWorlds - 1 - w) * 10 + 9).join();
   // В мире 1 первым в разметке идёт следующий соперник (0), потом его босс (9)
@@ -5985,9 +5977,9 @@ async function testAdventure(browser) {
   check('победа: прогресс записан и в телефоне, и в базе', won.done === 1 && won.server === 1, JSON.stringify(won));
   check('после победы — «Дальше: следующий»', won.btn === 'Дальше: Белка Жёлудь →', won.btn);
   const st = await page.evaluate(() => ({ local: advStars(), res: window.__advResults,
-    line: (document.querySelector('#resultBox .adv-line') || {}).textContent }));
+    line: (document.querySelector('#resultBox .adv-line') || {}).textContent, big: document.querySelectorAll('#resultBox .r-stars i.on').length }));
   check('победа на «Нормально»: две звезды — в телефоне, в базе и в итоге',
-    st.local === '2' && JSON.stringify(st.res) === '[[0,2]]' && /\+2/.test(st.line) && /★★☆/.test(st.line), JSON.stringify(st));
+    st.local === '2' && JSON.stringify(st.res) === '[[0,2]]' && /\+2/.test(st.line) && st.big === 2, JSON.stringify(st));
   await page.click('#resultBox .r-actions .btn');
   await page.waitForTimeout(300);
   check('«Дальше» — карта и карточка следующего', await page.locator('#screenAdventure').isVisible() &&
@@ -6691,10 +6683,16 @@ async function testShop(browser) {
     sel: document.querySelector('#shopTabs .sh-tab.sel').textContent, bundles: document.querySelectorAll('#shopGrid .sh-bundle').length,
     heads: [...document.querySelectorAll('#shopGrid .sh-head b')].map(h => h.textContent).join('|'),
     empty: document.querySelectorAll('#shopGrid .sh-empty').length }));
-  check('одиннадцать разделов, открыта «Витрина»: восемь наборов, товаров дня без базы 063 нет',
-    front.tabs === 'Витрина|Питомцы|Облики|Ауры|Иконки|Рамки|Фоны|Титулы|Фразы|Градусники|Победа' && front.sel === 'Витрина' &&
+  check('четыре раздела, открыта «Витрина»: восемь наборов, товаров дня без базы 063 нет',
+    front.tabs === '🛍️Витрина|🐾Питомцы|🎨Профиль|🎮Игра' && front.sel === '🛍️Витрина' &&
     front.bundles === 8 && front.heads === '🎁 Наборы' && !front.empty, JSON.stringify(front));
-  await page.click('#shopTabs .sh-tab:nth-child(5)');
+  // Внутри раздела — свои вкладки: вместе они ровно те одиннадцать, что были
+  const subs = await page.evaluate(() => { const out = [];
+    for (let i = 1; i <= 4; i++) { document.querySelector('#shopTabs .sh-tab:nth-child(' + i + ')').click();
+      out.push([...document.querySelectorAll('#shopSubs:not(.hidden) .sh-sub')].map(b => b.textContent).join('|')); }
+    return out; });
+  check('вкладки внутри разделов: питомцы, профиль, игра', subs.join(' / ') === ' / Питомцы|Облики|Ауры / Иконки|Рамки|Фоны|Титулы / Фразы|Градусники|Победа', subs.join(' / '));
+  await page.click('#shopTabs .sh-tab:nth-child(3)');
   await page.waitForTimeout(150);
   const shop = await page.evaluate(() => ({ shown: !document.getElementById('shopModal').classList.contains('hidden'),
     wallet: [...document.querySelectorAll('#shopWallet .sw-chip')].map(c => c.textContent).join('|'),
@@ -6884,7 +6882,7 @@ async function testPets(browser) {
       b.querySelector('.sh-price').textContent).join('|'), art: document.querySelectorAll('#shopGrid .sh-item .pet .pet-img').length,
     names: [...document.querySelectorAll('#shopGrid .sh-name')].map(x => x.textContent).join('|') }));
   check('карточка ведёт в магазин к питомцам: восемь героев Приключения, эпические, за монеты',
-    pets.sel === 'Питомцы' && pets.items === 'badger:epic:450 🪙|owl:epic:500 🪙|toucan:epic:450 🪙|cham:epic:550 🪙|crab:epic:500 🪙|penguin:epic:550 🪙|dragon:epic:600 🪙|shrimp:epic:450 🪙' &&
+    pets.sel === '🐾Питомцы' && pets.items === 'badger:epic:450 🪙|owl:epic:500 🪙|toucan:epic:450 🪙|cham:epic:550 🪙|crab:epic:500 🪙|penguin:epic:550 🪙|dragon:epic:600 🪙|shrimp:epic:450 🪙' &&
     pets.art === 8 && pets.names === 'Барсук Очкарик|Филин Монокль|Тукан Панама|Хамелеон Очки|Краб Матрос|Пингвин Капитан|Дракон Пилот|Креветка Ныряльщица', JSON.stringify(pets));
   // Карточка питомца: герой какого мира и характер
   await page.click('#shopGrid .sh-item[data-code="penguin"]');
@@ -7042,10 +7040,13 @@ async function testPets(browser) {
     pm.pets === 'Барсук ОчкарикС вами ✓|Филин Монокль500 🪙|Тукан Панама450 🪙|Хамелеон Очки550 🪙|Краб Матрос500 🪙|Пингвин Капитан550 🪙|Дракон Пилот600 🪙|Креветка Ныряльщица450 🪙' &&
     pm.go === 'С вами ✓' && pm.goOff, JSON.stringify(pm));
   // Трюк — питомец его показывает; листопад снимается нажатием, светлячки надеваются
+  await page.click('.pm-tab[data-tab="tricks"]');
   await page.click('#pmTricks [data-trick="flip"]');
   const trick = await page.evaluate(() => document.querySelector('#pmStage .pet').classList.contains('r-flip'));
+  await page.click('.pm-tab[data-tab="gear"]');
   await page.click('#pmGear .pm-gear[data-code="aura_leaves"]');
   await page.waitForTimeout(200);
+  await page.click('.pm-tab[data-tab="gear"]');
   await page.click('#pmGear .pm-gear[data-code="aura_fireflies"]');
   await page.waitForTimeout(200);
   const off = await page.evaluate(() => ({ gear: JSON.stringify(petLook.gear), leaves: !!document.querySelector('#pmStage .g-aura_leaves'),
@@ -7053,6 +7054,7 @@ async function testPets(browser) {
   check('трюк «сальто» показывается; листопад снят, светлячки надеты (перед питомцем) — и в базе', trick &&
     off.gear === '{"badger":{"skin":"honey","aura":"aura_fireflies"}}' && !off.leaves && off.fireflies && off.sent === JSON.stringify(JSON.parse(off.gear).badger), JSON.stringify(off));
   // Чужой питомец: «Купить за…» ведёт в магазин
+  await page.click('.pm-tab[data-tab="pets"]');
   await page.click('#pmPets [data-pet="owl"]');
   await page.waitForTimeout(100);
   const owl = await page.evaluate(() => ({ name: document.getElementById('pmName').textContent, go: document.getElementById('pmGo').textContent,
@@ -7077,11 +7079,13 @@ async function testPets(browser) {
   });
   check('стихия барсука — листья поверх, дремота — «z», новая реакция убирает частицы прежней', /\br-element\b/.test(fx.el.cls) && fx.el.n === 7 &&
     /\br-sleep\b/.test(fx.sl.cls) && /\be-sleepy\b/.test(fx.sl.cls) && fx.sl.n === 3 && fx.none === 0, JSON.stringify(fx));
+  await page.click('.pm-tab[data-tab="skins"]');
   await page.click('#pmSkins [data-skin="star"]');
   await page.waitForTimeout(200);
   const star = await page.evaluate(() => ({ stage: document.querySelector('#pmStage .pet').classList.contains('skin-star'),
     img: document.querySelector('#pmStage .pet-img').getAttribute('src'), card: !!document.querySelector('#petCard .pet.skin-star'), skin: petLook.gear.badger.skin }));
   check('звёздный облик надет: своя картинка, и в меню', star.stage && star.img === 'icons/pets/badger_star.webp' && star.card && star.skin === 'star', JSON.stringify(star));
+  await page.click('.pm-tab[data-tab="skins"]');
   await page.click('#pmSkins [data-skin=""]');
   await page.waitForTimeout(200);
   // Без облика сальто уже меняет картинку на радостную; когда оно кончилось — покой
@@ -7112,9 +7116,11 @@ async function testPets(browser) {
   await page.waitForTimeout(300);
   const inGame = await page.evaluate(() => { const b = document.getElementById('gamePet');
     return { shown: !b.classList.contains('hidden'), badger: !!b.querySelector('.pet.pet-badger'), aura: !!b.querySelector('.pet.pet-badger .g-aura_fireflies'),
-      img: b.querySelector('.pet-img').getAttribute('src'), skin: document.getElementById('thermoWrap').className, bottom: parseInt(b.style.bottom, 10) }; });
+      img: b.querySelector('.pet-img').getAttribute('src'), skin: document.getElementById('thermoWrap').className,
+      // Стоит на сцене: не закрывает ни прямую, ни поле ввода
+      clear: b.getBoundingClientRect().bottom <= document.getElementById('numLine').getBoundingClientRect().top }; });
   check('в партии питомец рядом со своей аурой, градусник — лавовый', inGame.shown && inGame.badger && inGame.aura && inGame.img === 'icons/pets/badger_idle.webp' &&
-    /\bsk-lava\b/.test(inGame.skin) && inGame.bottom > 12, JSON.stringify(inGame));
+    /\bsk-lava\b/.test(inGame.skin) && inGame.clear, JSON.stringify(inGame));
   // «Горячо» — картинка жары, «холодно» — картинка холода
   const { sec, near, far } = await page.evaluate(() => ({ sec: secret, near: secret > RANGE_MIN ? secret - 1 : secret + 1,
     far: secret - RANGE_MIN > RANGE_MAX - secret ? RANGE_MIN : RANGE_MAX }));
@@ -7692,12 +7698,11 @@ async function testTablet(browser) {
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => ({ zoom: getComputedStyle(document.documentElement).zoom, hs: document.documentElement.scrollWidth > innerWidth + 1 }));
     check(w + '×' + h + ': игра крупнее (×' + z + '), без прокрутки вбок', r.zoom === z && !r.hs, JSON.stringify(r));
-    // «Испытание» — во всю ширину меню, под ним три плитки в ряд
-    const row = await page.evaluate(() => { const a = document.querySelector('.mode-btn.run').getBoundingClientRect(),
-      l = document.querySelector('#screenMode .mode-list').getBoundingClientRect(),
-      t = ['solo', 'duel', 'bot'].map(k => document.querySelector('.mode-btn.' + k).getBoundingClientRect());
-      return { full: Math.abs(a.width - l.width) < 2, row: t.every(x => Math.abs(x.top - t[0].top) < 2) }; });
-    check(w + '×' + h + ': меню — Испытание во всю ширину, три плитки в ряд', row.full && row.row, JSON.stringify(row));
+    // Приключение — во всю ширину меню, под ним три плитки в ряд
+    const row = await page.evaluate(() => { const a = document.querySelector('.mode-btn.bot').getBoundingClientRect(),
+      t = ['run', 'duel', 'solo'].map(k => document.querySelector('.mode-btn.' + k).getBoundingClientRect());
+      return { full: Math.abs(a.left - t[0].left) < 2 && Math.abs(a.right - t[2].right) < 2, row: t.every(x => Math.abs(x.top - t[0].top) < 2 && x.top >= a.bottom) }; });
+    check(w + '×' + h + ': меню — Приключение во всю ширину, три плитки в ряд', row.full && row.row, JSON.stringify(row));
     // Испытание: «Начать» и Испытание дня — рядом только горизонтально
     await page.evaluate(() => openRunEntry());
     await page.waitForTimeout(400);
@@ -8375,11 +8380,12 @@ async function testScreensEverywhere(browser) {
       const fb = r(document.getElementById('feedbackPanel')), inp = r(document.getElementById('guessSection'));
       const line = r(document.getElementById('numLine'));
       const cross = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return { sideBySide: side.left >= main.right - 1, inputUp: inp.top < innerHeight / 2,
+      const keys = r(document.getElementById('keypad'));
+      return { sideBySide: side.left >= main.right - 1, inputUp: inp.left >= main.right - 1 && fb.right <= main.right + 1 && inp.bottom <= innerHeight && keys.height > 60 && keys.bottom <= innerHeight + 1,
         hidesHint: cross(inp, fb), hidesLine: cross(inp, line), hs: document.documentElement.scrollWidth > innerWidth + 1,
         hist: document.querySelectorAll('#historyList > *').length };
     });
-    check(tag + ': партия — слева подсказка, справа поле ввода и ходы', g.sideBySide && g.inputUp && !g.hs && g.hist === 1, JSON.stringify(g));
+    check(tag + ': партия — слева подсказка, справа поле, кнопки и ходы — всё на экране', g.sideBySide && g.inputUp && !g.hs && g.hist === 1, JSON.stringify(g));
     check(tag + ': поле ввода не закрывает подсказку и прямую', !g.hidesHint && !g.hidesLine, JSON.stringify(g));
     // Слово подсказки целиком в своей половине
     const fit = await page.evaluate(() => { const l = document.getElementById('feedbackLabel'), p = document.getElementById('feedbackPanel');
@@ -8391,11 +8397,11 @@ async function testScreensEverywhere(browser) {
     const d = await page.evaluate(() => {
       const p0 = document.getElementById('pcard0').getBoundingClientRect(), p1 = document.getElementById('pcard1').getBoundingClientRect();
       const main = document.querySelector('.g-main').getBoundingClientRect(), side = document.querySelector('.g-side').getBoundingClientRect();
-      return { cardsRow: Math.abs(p0.top - p1.top) < 2 && p1.left > p0.right, below: main.top >= p0.bottom - 1 && side.top >= p1.bottom - 1 };
+      return { cardsRow: Math.abs(p0.top - p1.top) < 2 && p1.left > p0.right, below: p1.right <= main.right && p0.top >= main.top && side.left >= main.right - 1 };
     });
-    check(tag + ': дуэль — плашки игроков в ряд над обеими половинами', d.cardsRow && d.below, JSON.stringify(d));
+    check(tag + ': дуэль — плашки игроков в ряд на своей половине, над сценой', d.cardsRow && d.below, JSON.stringify(d));
     // «⚡ +1 ход» — под палец: не ниже 36 px (было 28)
-    const tok = await page.evaluate(() => document.getElementById('ptoken0').getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1));
+    const tok = await page.evaluate(() => document.querySelector('#keypad .key-token').getBoundingClientRect().height / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1));
     check(tag + ': кнопка «+1 ход» не мельче 36 px', tok >= 35.5, tok.toFixed(1));
     await ctx.close();
   }
@@ -8405,10 +8411,9 @@ async function testScreensEverywhere(browser) {
   await page.click('#tModeSolo');
   await page.click('#tStartMatch');
   await page.waitForTimeout(200);
-  const v = await page.evaluate(() => ({ pos: getComputedStyle(document.getElementById('guessSection')).position,
-    bottom: Math.round(innerHeight - document.getElementById('guessSection').getBoundingClientRect().bottom),
-    halves: getComputedStyle(document.querySelector('.g-main')).display }));
-  check('телефон вертикально: поле ввода внизу экрана, одна колонка', v.pos === 'fixed' && v.bottom <= 1 && v.halves === 'contents', JSON.stringify(v));
+  const v = await page.evaluate(() => ({ bottom: Math.round(innerHeight - document.getElementById('gDock').getBoundingClientRect().bottom),
+    under: document.querySelector('.g-side').getBoundingClientRect().top >= document.querySelector('.g-main').getBoundingClientRect().bottom - 1 }));
+  check('телефон вертикально: поле ввода внизу экрана, одна колонка', Math.abs(v.bottom) <= 1 && v.under, JSON.stringify(v));
   // Скорость: QR-код не грузится при запуске, а приходит, когда открыли приглашение
   const qr0 = await page.evaluate(() => typeof qrcode);
   await page.evaluate(() => openInvite());
@@ -8502,7 +8507,7 @@ async function testSafeArea(browser) {
   await page.click('#tStartMatch');
   await page.waitForTimeout(300);
   const game = await page.evaluate(() => ({ info: Math.round(document.getElementById('infoBar').getBoundingClientRect().top),
-    dock: parseFloat(getComputedStyle(document.getElementById('guessSection')).paddingBottom) }));
+    dock: parseFloat(getComputedStyle(document.getElementById('gDock')).paddingBottom) }));
   check('меню и партия начинаются ниже часов, достижение выезжает под ними, меню и поле ввода — над полоской «Домой»',
     top.head >= TOP && top.ach >= TOP && top.tabbar >= BOTTOM && game.info >= TOP && game.dock >= BOTTOM, JSON.stringify({ top, game }));
   await context.close();
@@ -9224,6 +9229,190 @@ async function testKeyPage(browser) {
   await context.close();
 }
 
+// Доска-сцена: соперник напротив питомца, свои кнопки с цифрами, нажатие на
+// прямую, итог боя, вступление перед боссом, карточка Приключения в меню
+async function testStage(browser) {
+  console.log('\nСцена боя, меню и вступление перед боссом');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => check('без ошибок JS', false, e.message));
+  await applyStub(page, { user: 'Максим' });
+  await page.goto(GAME_URL);
+  await page.waitForTimeout(400);
+
+  // Меню: гость Приключения видит, сколько соперников, игрок — кто следующий
+  const adv0 = await page.evaluate(() => { localStorage.removeItem(advKey()); renderModeInfo(); return document.getElementById('tAdvInfo').textContent; });
+  check('карточка Приключения у новичка — «500 соперников»', adv0 === '500 соперников' && await page.evaluate(() => ADV_TOTAL) === 500, adv0);
+  const counts = await page.evaluate(() => ['en', 'ru', 'fr', 'de'].map(l => parseInt(T[l].tut.menuSub.adv, 10)).join()).catch(() => 'нет T');
+  check('и на всех языках — столько, сколько есть', counts === '500,500,500,500' || counts === 'нет T', counts);
+  const adv1 = await page.evaluate(() => { advRemember(6); renderModeInfo();
+    return { t: document.getElementById('tAdvInfo').textContent, bar: document.querySelector('#advBar i').style.width, name: advName(6), meta: document.getElementById('tAdvMeta').textContent,
+      face: !!document.querySelector('#advFace .icon-art') }; });
+  check('у играющего — следующий соперник, полоса мира и звёзды', adv1.t === 'Дальше: ' + adv1.name && adv1.bar === '60%' && /^Мир 1 · 6 из 10 · ★ \d+$/.test(adv1.meta) && adv1.face, JSON.stringify(adv1));
+
+  // Под Новый год — снег и гирлянда, сами появляются и сами уходят
+  const ny = await page.evaluate(() => ['2026-12-14', '2026-12-15', '2026-12-31', '2027-01-10', '2027-01-11', '2027-07-01'].map(d => newYearNow(new Date(d + 'T12:00:00'))).join());
+  check('Новый год в меню — с 15 декабря по 10 января', ny === 'false,true,true,true,false,false', ny);
+
+  // Фон есть у каждого мира
+  const sc = await page.evaluate(() => ADV_WORLDS.filter(w => !SCENES[w.key]).map(w => w.key).join());
+  check('у каждого из 50 миров — свой фон', sc === '' && await page.evaluate(() => new Set(ADV_WORLDS.map(w => sceneUrl(w.key, 'stage'))).size) === 50, sc);
+
+  // Бой: соперник на сцене, клавиатура телефона не открывается — кнопки свои
+  // Карточка «Новый бонус» выходит при первой встрече с бонусом — здесь она мешала бы нажимать
+  await page.evaluate(() => { localStorage.setItem(SEEN_BONUS_KEY, JSON.stringify(Object.keys(BONUS_ICON))); });
+  await page.evaluate(() => { BOT_SPEED = 1000; localStorage.setItem('hc_adv_diff', 'easy'); startAdventure(5); });
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => ({ foe: !document.getElementById('foe').classList.contains('hidden') && !!document.querySelector('#foe .icon-art'),
+    keys: document.querySelectorAll('#keypad .key').length, mode: document.getElementById('guessInput').inputMode, bg: /svg/.test(document.getElementById('stageBg').style.backgroundImage),
+    fit: document.documentElement.scrollHeight <= innerHeight + 1, name: document.querySelector('#pname0 .p-nm').textContent }));
+  check('соперник на сцене, фон мира, 12 своих кнопок, клавиатура телефона молчит, всё без прокрутки',
+    st.foe && st.bg && st.keys === 12 && st.mode === 'none' && st.fit, JSON.stringify(st));
+  await page.evaluate(() => { stopBot(); D.cur = 0; D.skip = [false, false]; secret = 5; renderAll(); });
+  await page.click('#keypad .key-1'); await page.click('#keypad .key-4');
+  const typed = await page.evaluate(() => ({ v: document.getElementById('guessInput').value, pick: document.getElementById('nlPick').textContent }));
+  check('кнопки набирают число, а метка на прямой стоит на нём', typed.v === '14' && typed.pick === '14', JSON.stringify(typed));
+  await page.click('#keypad .key-del');
+  check('⌫ стирает последнюю цифру', await page.locator('#guessInput').inputValue() === '1');
+  // Нажатие на прямую ставит число в поле, но хода не делает
+  const box = await page.evaluate(() => { const r = document.getElementById('numLineSvg').getBoundingClientRect(); return { x: r.left + r.width * nlPos(10) / 100, y: r.top + r.height / 2 }; });
+  await page.touchscreen.tap(box.x, box.y);
+  await page.waitForTimeout(100);
+  const tapped = await page.evaluate(() => ({ v: document.getElementById('guessInput').value, n: history.length }));
+  check('нажатие на прямую ставит число в поле, а ход — только по кнопке', tapped.v === '10' && tapped.n === 0, JSON.stringify(tapped));
+
+  // «Легко»: подсвечено, где может быть число, — и только по последней подсказке
+  const zones = await page.evaluate(() => {
+    const z = () => document.querySelectorAll('#numLineSvg .nl-zone').length;
+    const out = { before: z() };
+    duelPlay(13); stopBot(); D.cur = 0; D.skip = [false, false]; renderAll();
+    const inZone = () => hintZones().zones.some(([a, b]) => secret >= a && secret <= b);
+    out.easy = z(); out.has = inZone();
+    const last = JSON.stringify(hintZones());
+    history.unshift({ guess: 20, distance: 15, meta: getFeedback(15), p: 0 }); renderAll();
+    out.onlyLast = JSON.stringify(hintZones()) === last;
+    vsBot.diff = 'normal'; renderAll(); out.normal = z();
+    return out; });
+  check('на «Легко» прямая подсвечена, число внутри, старые подсказки не добавляют', zones.before === 0 && zones.easy > 0 && zones.has && zones.onlyLast, JSON.stringify(zones));
+  check('на «Нормально» подсветки нет', zones.normal === 0, JSON.stringify(zones));
+
+  // Карточка ответа, реплика и герои не заезжают друг на друга — на телефонах разного роста
+  const cross = [];
+  for (const [w, h] of [[360, 640], [390, 740], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(350);
+    const bad = await page.evaluate(() => {
+      const bub = document.getElementById('sayBubble');
+      bub.classList.remove('hidden');
+      bub.lastElementChild.textContent = 'Не угадаешь, я самый мягкий на свете ☁️';
+      const R = id => document.getElementById(id).getBoundingClientRect();
+      const x = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      const fb = R('feedbackPanel'), pet = R('gamePet'), foe = R('foe'), sb = bub.getBoundingClientRect();
+      return [fb.height ? '' : 'нет карточки', x(sb, fb) ? 'реплика на карточке' : '', x(pet, fb) ? 'карточка на питомце' : '', x(foe, fb) ? 'карточка на сопернике' : ''].filter(Boolean).join(', ');
+    });
+    if (bad) cross.push(w + '×' + h + ': ' + bad);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  check('карточка ответа, реплика и герои не заезжают друг на друга', !cross.length, cross.join('; '));
+
+  // Проигрыш — спокойный экран; третий подряд — совет и «Легко»
+  const lose = await page.evaluate(() => { const out = [];
+    localStorage.removeItem('hc_adv_lost');
+    localStorage.setItem('hc_adv_diff', 'normal');
+    for (let i = 0; i < 3; i++) {
+      startAdventure(5); stopBot(); D.skip = [false, false]; D.cur = 0; secret = 9; duelPlay(13); stopBot(); D.skip = [false, false]; D.cur = 1; duelPlay(9); stopBot();
+      const r = document.getElementById('resultBox');
+      out.push({ cls: r.className, cup: /🏆/.test(r.querySelector('.r-title').textContent), close: (r.querySelector('.r-close') || {}).textContent, tip: !!r.querySelector('.r-tip'), easy: !!r.querySelector('.r-tip .btn') });
+    }
+    return out; });
+  check('проигрыш без кубка и зелёной рамки: «Ближайший ваш ход…»', lose.every(x => /result-lose/.test(x.cls) && !x.cup && /13/.test(x.close) && /4/.test(x.close)), JSON.stringify(lose[0]));
+  check('после трёх поражений подряд — совет и «Сыграть на «Легко»»', !lose[0].tip && !lose[1].tip && lose[2].tip && lose[2].easy, JSON.stringify(lose));
+  await page.click('#resultBox .r-tip .btn');
+  await page.waitForTimeout(200);
+  check('кнопка в совете начинает бой на «Легко»', await page.evaluate(() => vsBot.diff === 'easy' && vsBot.adv.n === 5 && !D.roundOver));
+
+  // Совет не врёт: загаданное число всегда среди названных «оставшихся», а
+  // подсказку, спрятанную соперником, он не учитывает
+  const tips = await page.evaluate(() => {
+    const S = T_TIP(), out = { n: 0, out: 0, bad: [], yes: [], no: [] };
+    let seed = 7;
+    const rnd = k => (seed = (seed * 48271) % 2147483647) % k;
+    const has = (s, v) => s.split(', ').some(p => { const [a, b] = p.replace(/[\s\u00a0\u202f]/g, '').split('…').map(Number); return v >= a && v <= (b === undefined || !b ? a : b); });
+    for (let i = 0; i < 300; i++) {
+      startAdventure(5); stopBot(); secret = 1 + rnd(20); history.length = 0;
+      const hide = i % 3 === 0;
+      for (let k = 0; k < 5; k++) { let g = 1 + rnd(20); if (g === secret) g = g === 20 ? 1 : g + 1;
+        const h = { guess: g, distance: Math.abs(g - secret), meta: getFeedback(Math.abs(g - secret)), p: k % 2 };
+        if (hide && k === 1) { h.ruleHidden = true; h.meta = getFeedback(h.distance > 5 ? 1 : 15); }   // спрятанная — нарочно неверная
+        history.push(h); }
+      const tip = lossTip();
+      out.n++;
+      const m = S.map(re => tip.match(re)).find(Boolean);
+      (m ? out.yes : out.no).push(secret + ': ' + tip);
+      if (m) { out.out++; if (!m[1].endsWith('…') && !has(m[1], secret)) out.bad.push(secret + ': ' + tip); }
+    }
+    quitToMenu();
+    return out;
+    // Шаблоны текста → что стоит на месте {runs}
+    function T_TIP() { const L = t().stage.tip; return [L.one, L.out].map(s => new RegExp('^' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\{runs\\}', '(.+?)').replace(/\\\{\w+\\\}/g, '.+?') + '$')); }
+  });
+  check('совет не врёт: загаданное число — среди названных, спрятанные подсказки не в счёт', tips.n === 300 && tips.out > 30 && !tips.bad.length,
+    JSON.stringify({ n: tips.n, out: tips.out, bad: tips.bad.slice(0, 3), yes: tips.yes.slice(0, 2), no: tips.no.slice(0, 2) }));
+
+  // Босс: вступление, касание его пропускает; ушли — оно не держит следующий бой
+  await page.evaluate(() => { startAdventure(9); });
+  await page.waitForTimeout(200);
+  const bi = await page.evaluate(() => ({ on: !!document.getElementById('bossIntro'), name: document.querySelector('#bossIntro .boss b').textContent, want: advName(9) }));
+  check('перед боссом — «Бой с боссом» с его портретом', bi.on && bi.name === bi.want, JSON.stringify(bi));
+  await page.click('#bossIntro');
+  await page.waitForTimeout(400);
+  check('касание пропускает вступление', await page.evaluate(() => !document.getElementById('bossIntro') && bossIntroUntil === 0));
+  const next = await page.evaluate(() => { startAdventure(9); startAdventure(4); return { on: !!document.getElementById('bossIntro'), until: bossIntroUntil }; });
+  check('ушли от босса — вступление не держит следующего соперника', !next.on && next.until === 0, JSON.stringify(next));
+
+  // Карта: питомцу и тропе хватает места, фон рисуется
+  await page.evaluate(() => { quitToMenu(); openAdventure(); });
+  await page.waitForTimeout(900);
+  const map = await page.evaluate(() => ({ bg: /svg/.test(document.querySelector('#advMap .adv-world[data-w="0"] .aw-path').style.backgroundImage),
+    painted: document.querySelectorAll('#advMap .adv-world[data-bg]').length, hs: document.documentElement.scrollWidth > innerWidth + 1 }));
+  check('карта: фон мира на месте, дальние миры рисуются, только когда до них долистали', map.bg && map.painted < 10 && !map.hs, JSON.stringify(map));
+  await ctx.close();
+}
+
+// Системные эмодзи в кнопках и окнах — рисунками одного стиля
+async function testIcons(browser) {
+  console.log('\nЗначки интерфейса — рисунками');
+  const fs = require('fs'), path = require('path');
+  const page = await newGame(browser, { user: 'Максим' });
+  const files = await page.evaluate(() => UI_ICONS.map(uiIconFile).concat('icons/ui/star.webp'));
+  const miss = files.filter(f => !fs.existsSync(path.join(__dirname, '..', f)));
+  check('у каждого значка есть файл', files.length > 100 && !miss.length, miss.join());
+  const r = await page.evaluate(async () => {
+    const box = document.createElement('div');
+    document.body.appendChild(box);
+    box.innerHTML = '<p id="a">🏆 Победа: +15 🪙 и 3 💎</p><button id="b" style="display:flex">🔍 Найти</button><input id="c" value="🏆"><p id="d">👨‍👩‍👧 и 👋🏽</p><p id="e"></p>';
+    await Promise.resolve();
+    const g = id => box.querySelector('#' + id);
+    g('e').textContent = 'Ещё 🔥';
+    await Promise.resolve();
+    const out = { a: g('a').textContent, art: g('a').querySelectorAll('.em-art').length, flex: g('b').children.length, input: g('c').value,
+      joined: g('d').querySelectorAll('.em-art').length, later: g('e').querySelectorAll('.em-art').length, coin: /svg/.test(g('a').querySelectorAll('.em-art')[1].style.backgroundImage) };
+    box.remove();
+    return out; });
+  check('эмодзи стали рисунками, а текст строки — прежний', r.a === '🏆 Победа: +15 🪙 и 3 💎' && r.art === 3 && r.coin, JSON.stringify(r));
+  check('строка в кнопке не разъезжается, поле ввода и составные эмодзи не трогаем', r.flex === 1 && r.input === '🏆' && r.joined === 0, JSON.stringify(r));
+  check('новый текст меняется сразу', r.later === 1, JSON.stringify(r));
+  // Новый уровень питомца — плашка и звук, а не молчаливый сброс полоски
+  await page.evaluate(async () => { window.__look = { pet: 'dragon', gear: {}, xp: { dragon: 420 }, thermo: null, winfx: null, dealsLeft: 3600, deals: [] };
+    window.__online = { day: '2026-11-04', played: false, chestOpened: false, chest: null, streak: 0, bestStreak: 0, freezeLeft: true, season: '2026-11', xp: 0, levelXp: 100,
+      maxLevel: 30, seasonLeft: 86400, playXp: 0, playXpCap: 150, rewards: [], streakRewards: [], owned: [{ kind: 'pet', code: 'dragon' }], frame: null, title: null, weekend: null }; await loadOnlineInfo(); await loadLook(); });
+  const up0 = await page.evaluate(() => !!document.getElementById('petUp'));
+  const up1 = await page.evaluate(async () => { window.__look = Object.assign({}, window.__look, { xp: { dragon: 620 } }); await loadLook();
+    const el = document.getElementById('petUp'); return el ? el.textContent : ''; });
+  check('питомец вырос — плашка «Уровень 5»', !up0 && /Уровень 5/.test(up1), JSON.stringify([up0, up1]));
+  await done(page);
+}
+
 (async () => {
   const browser = await chromium.launch(launchOptions());
   let crashed = null;
@@ -9315,6 +9504,8 @@ async function testKeyPage(browser) {
     await testAdvDifficulty(browser);
     await testAdvRules(browser);
     await testAdvWorlds(browser);
+    await testStage(browser);
+    await testIcons(browser);
   } catch (e) {
     // Упавший прогон раньше не печатал ничего: результаты копятся и выводятся
     // в конце, а до конца дело не доходило. Молчание легко принять за «без

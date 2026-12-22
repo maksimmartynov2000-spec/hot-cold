@@ -797,28 +797,7 @@ select.field option { background: var(--surface); color: var(--text); }
 .setup-row { display: flex; gap: 8px; margin-top: 4px; }
 
 /* ---------- Игровое поле ---------- */
-/* minmax(0, 1fr), а не просто 1fr: колонка иначе не уже самого длинного
-   слова внутри, и «Дополнительный» на кнопке выталкивало поле дуэли за
-   правый край карточки на телефоне */
-.board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "p0 p1" "center center";
-  gap: 12px;
-  align-items: start;
-}
-.board.solo { grid-template-columns: 1fr; grid-template-areas: "center"; }
-.board .pc0 { grid-area: p0; }
-.board .pc1 { grid-area: p1; }
-.board .center { grid-area: center; min-width: 0; }
-
 @media (min-width: 860px) {
-  .board.duel {
-    grid-template-columns: 1fr 2fr 1fr;
-    grid-template-areas: "p0 center p1";
-    gap: 20px;
-    align-items: start;
-  }
   .thermo-wrap { margin: 10px 0 22px; }
   .thermo-tube {
     width: 24px;
@@ -1100,7 +1079,6 @@ select.field option { background: var(--surface); color: var(--text); }
    полэкрана и отступы. Подсказку «холодно/горячо» не трогаем: её смотрят
    двое с одного телефона, ей нужно быть крупной */
 @media (max-width: 859px) {
-  .card.wide .board { gap: 10px; }
   .card.wide .pcard { padding: 10px; }
   /* Увеличенная карточка у края вылезала за рамку — хватает цвета рамки */
   .card.wide .pcard.active { transform: none; }
@@ -1722,16 +1700,6 @@ body.on-game .tabbar { display: none; }
 .feedback-panel .fb-band { font-size: 16px !important; opacity: 0.85; align-self: start; }
 .feedback-panel:not(.with-band) .fb-label { align-self: center; grid-row: 1 / span 2; }
 
-/* Поле ввода — внизу экрана, под большим пальцем. Над клавиатурой его держит
-   --kb: сколько экрана она заняла (см. watchKeyboard) */
-body.on-game :is(#guessSection, #finalBox, #forcedTurn) { position: fixed; z-index: 40; left: 0; right: 0;
-  bottom: var(--kb, 0px); margin: 0 auto; max-width: 560px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bar);
-  border-top: 1px solid rgb(var(--ink) / 0.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-body.kb-open.on-game :is(#guessSection, #finalBox, #forcedTurn) { padding-bottom: 12px; }
-body.on-game .card { padding-bottom: 130px; }
-body.on-game #guessInput, body.on-game #tSubmitGuess { min-height: 56px; }
-
 /* История — плитками по три: число крупно, ответ под ним */
 .history-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .history-item { flex-direction: column; justify-content: center; gap: 0;
@@ -1742,7 +1710,6 @@ body.on-game #guessInput, body.on-game #tSubmitGuess { min-height: 56px; }
 .history-item .h-label { font-size: 12px; font-weight: 800; text-align: center; line-height: 1.2; max-width: 100%; }
 
 /* Дуэль: чей ход — видно по плашке с ярлыком, отдельная полоса не нужна */
-.board.duel { gap: 10px; }
 .pcard { position: relative; }
 .board.duel .pcard { padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 4px; }
 .board.duel .pcard .p-name { grid-column: 1 / -1; margin-bottom: 0; font-size: 16px; }
@@ -2374,9 +2341,6 @@ select.field.chipped { position: absolute; width: 1px; height: 1px; opacity: 0; 
 .feedback-panel .fb-label { white-space: nowrap; }
 .feedback-panel .fb-label.long { font-size: clamp(21px, 6.4vw, 28px) !important; }
 /* Карточки игроков одной высоты; длинное имя — в одну строку, мельче */
-/* Только когда карточки стоят рядом над доской; на широком экране (три колонки)
-   они по бокам — растягивать их на всю высоту доски незачем */
-@media (max-width: 859px) { .board.duel { align-items: stretch; } }
 .board.duel .pcard .p-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(13px, 3.9vw, 16px); }
 /* Кнопки в полосе над доской — под палец: не меньше 38×34 */
 .info-bar .mini-toggle, .info-bar #tMenu { min-width: 38px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
@@ -2436,37 +2400,9 @@ select.field.chipped { position: absolute; width: 1px; height: 1px; opacity: 0; 
    и при запуске на iPad */
 .card { transition: none; }
 
-/* Половины партии: на телефоне вертикально их как будто нет — одна колонка */
-.g-main, .g-side { display: contents; }
-
 /* «⚡ +1 ход» и кнопки в списке друзей — под палец ребёнка: были 28–29 px */
 .board.duel .pcard .token-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 .friend-row .fr-btn { min-height: 36px; padding: 7px 12px; font-size: 13.5px; }
-
-/* ---- Партия горизонтально: телефон набок и iPad ----
-   Поле ввода, закреплённое внизу, на низком экране закрывало подсказку и
-   прямую, а ходы уезжали за край. Теперь слева — плашки игроков, ход,
-   подсказка и шкала, справа — поле ввода, прямая и ходы. Поле ввода сверху
-   правой половины и не уезжает при прокрутке: клавиатура его не закрывает */
-@media (orientation: landscape) and (pointer: coarse) and (min-width: 640px) {
-  body.on-game .card { max-width: 1040px; padding-bottom: 16px; }
-  body.on-game .board.solo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "main side"; gap: 0 18px; }
-  body.on-game .board.duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "p0 p1" "main side"; gap: 10px 18px; align-items: start; }
-  body.on-game .board .center { display: contents; }
-  body.on-game .g-main { display: block; grid-area: main; min-width: 0; }
-  body.on-game .g-side { display: flex; flex-direction: column; grid-area: side; min-width: 0; }
-  body.on-game .g-side > :is(#guessSection, #finalBox, #forcedTurn) { order: -1; position: sticky; top: 8px; bottom: auto; left: auto; right: auto;
-    z-index: 5; max-width: none; margin: 0 0 12px; padding: 10px; border: none; border-radius: 18px; }
-  body.on-game .g-side .numline { margin-top: 4px; }
-  /* Слева подсказка встаёт сразу под строкой хода: отступы — как в телефонной дуэли */
-  body.on-game .g-main .feedback-panel { margin-top: 10px; }
-  /* Половина уже экрана: слово подсказки — по её ширине, а не по ширине экрана,
-     и «от 1 до 1 000» в поле ввода помещается целиком */
-  body.on-game .feedback-panel .fb-label { font-size: clamp(22px, 3.2vw, 32px) !important; }
-  body.on-game .feedback-panel .fb-label.long { font-size: clamp(20px, 2.7vw, 28px) !important; }
-  body.on-game .g-side #guessInput { min-width: 0; padding-left: 6px; padding-right: 6px; font-size: 19px; }
-  body.on-game .g-side #tSubmitGuess { padding-left: 16px; padding-right: 16px; }
-}
 
 /* ---- Телефон набок: низкий экран ----
    Нижнее меню — в одну строку (значок рядом с подписью): по высоте вдвое
@@ -2895,12 +2831,6 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 .pm-pick-art { width: 64px; height: 64px; }
 .pm-pick-art .pet { width: 100%; height: 100%; }
 #pmClose { margin-top: 8px; }
-
-/* ---- Питомец в партии: над полем ввода справа ---- */
-.game-pet { position: fixed; right: max(6px, env(safe-area-inset-right)); bottom: 96px; z-index: 39; width: 86px; height: 86px;
-  pointer-events: none; }
-.game-pet .pet { width: 100%; height: 100%; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
-body.kb-open .game-pet { display: none; }
 
 /* ---- Магазин: редкость, товары дня, наборы ---- */
 .sh-item.rar-common { --rar: #c9cfdd; } .sh-item.rar-rare { --rar: #4fa8ff; } .sh-item.rar-epic { --rar: #b07cff; } .sh-item.rar-legend { --rar: #ff9f1c; }
