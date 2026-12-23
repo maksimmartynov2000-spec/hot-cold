@@ -296,8 +296,8 @@ const PetLive = (function () {
       a.small = r.width < 90;
       live.add(el);
     });
-    // Соперник напротив, портреты в заставке босса: оживает рисунок внутри кружка
-    document.querySelectorAll('.foe-face, .bi-face, .ac-face-live').forEach(el => {
+    // Соперник напротив, в заставке босса, в своей карточке и на кнопке Приключения: оживает рисунок внутри кружка
+    document.querySelectorAll('.foe-face, .bi-face, #acFace, .adv-face').forEach(el => {
       const im = el.querySelector(':scope > .icon-art > image'), pic = im && im.getAttribute('href'), r = pic && el.getBoundingClientRect();
       if (!pic || r.width < 24 || seen.size >= 16) return;
       if (el.checkVisibility && !el.checkVisibility()) return;

@@ -92,8 +92,9 @@ body.has-keys .pcard .p-pips[data-tk]:not([data-tk=""])::after { content: attr(d
 .foe-crown { position: absolute; top: calc(var(--fs) * -0.24); font-size: calc(var(--fs) * 0.34); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .foe-name { display: none; }
 /* Живой портрет: холст поверх рисунка, рисунок под ним спрятан (js/petlive.js) */
-.foe-face, .bi-face { position: relative; }
+.foe-face, .bi-face, #acFace, .adv-face { position: relative; }
 .face-cv { position: absolute; left: 50%; top: 50%; width: 108.1%; height: 108.1%; transform: translate(-50%, -50%); pointer-events: none; }
+.bi-face .face-cv, #acFace .face-cv, .adv-face .face-cv { width: 115%; height: 115%; }
 .live > .icon-art { visibility: hidden; }
 .foe-face::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 6px 10px rgba(255, 255, 255, 0.28), inset 0 -10px 16px rgba(0, 0, 0, 0.22); }
 .foe-fx { position: absolute; left: 50%; bottom: 40%; width: var(--fs); height: var(--fs); transform: translateX(-50%); pointer-events: none; z-index: 2; }

@@ -52,7 +52,7 @@
       ['Ein Abend am Lagerfeuer', 'Alle acht Freunde sind da', 'Funken fliegen zu den Sternen', 'Sterne bilden eine Zahl', 'Zeit zu spielen!']] },
   };
   // Что угадывают в сценах 1 и 5: загаданное, ходы, секунда попадания, номер пояса подсказки
-  const SNOW = { secret: 37, moves: [[90, 3.5, 1, 0], [60, 5.1, 2, 1], [45, 7.1, 4, 0], [37, 9.7, 8, 1]] };
+  const SNOW = { secret: 37, moves: [[90, 3.3, 1, 0], [60, 4.9, 2, 1], [45, 6.5, 4, 0], [37, 9.4, 8, 1]] };
   const CHAM = { secret: 72, moves: [[10, 0, 0], [45, 3.1, 2], [60, 6.1, 3], [71, 9.1, 7], [72, 12.1, 8]] };
 
   // ---------- запуск: сцена, язык, длительность ----------
@@ -528,11 +528,11 @@
       const ln = seg(t, 9 + i * .1, 9.35 + i * .1); if (q2[2] && ln > 0) { const a = P[i - 1]; c.globalAlpha = .75; c.lineWidth = 2.6; c.lineCap = 'round'; c.strokeStyle = '#ffe9a8'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(mix(a[0], q2[0], ln), mix(a[1], q2[1], ln)); c.stroke(); c.globalAlpha = 1; }
       glow(x, y, 16 + 4 * sin(t * 3 + i), '#ffd98a', .9); star(c, x, y, 7 + 2 * sin(t * 4 + i * 2), '#fffbe6', 1, t * .4 + i); });
     if (t > 11.4) glow(cxx, cy0 + ch / 2, 200, '#ffc46a', .25 * seg(t, 11.4, 12) * (1 + .2 * sin(t * 3)));
-    // Питомцы приходят по одному; к пятой секунде все восемь на месте
+    // Питомцы приходят по одному; к третьей секунде, когда подпись о восьми друзьях, все на месте
     const fl = .9 + .07 * sin(t * 13) + .05 * sin(t * 23 + 1), gap = port ? min(62, (hw - 30) / 2.7) : 92, bs = port ? 128 : 128, by = port ? -28 : -14;
     const all = [['toucan', -2.5, 0, 1.2], ['badger', -1.5, .3, .3], ['dragon', -.5, 0, 0], ['penguin', .5, 0, .6], ['cham', 1.5, .25, .9], ['owl', 2.5, 0, 1.6]];
     glow(0, fxY - 30, 230 + 14 * sin(t * 11), '#ff8a2e', .42 * fl);
-    const one = (p, x, y, s, d, i) => { const e = seg(t, .1 + d * 1.6, .75 + d * 1.6), w2 = t > 12.2 ? abs(sin((t - 12.2) * 4.2 + i * .9)) * 13 * cl(17 - t, .5, 1) : 0, far = 1 - out(e); pet('s6' + p, p, null, 'idle', t + i * 1.7, x + (x < 0 ? -1 : 1) * far * 190, y - sin(e * PI * 3) * 9 * (e < 1 ? 1 : 0) - abs(sin(e * PI)) * 10 - w2, s, { ground: y, a: cl(e * 3), light: .8 + .24 * fl, rot: sin(t * 1.35) * .035 * (1 - far) }); };
+    const one = (p, x, y, s, d, i) => { const e = seg(t, d * .9, d * .9 + .6), w2 = t > 12.2 ? abs(sin((t - 12.2) * 4.2 + i * .9)) * 13 * cl(17 - t, .5, 1) : 0, far = 1 - out(e); pet('s6' + p, p, null, 'idle', t + i * 1.7, x + (x < 0 ? -1 : 1) * far * 190, y - sin(e * PI * 3) * 9 * (e < 1 ? 1 : 0) - abs(sin(e * PI)) * 10 - w2, s, { ground: y, a: cl(e * 3), light: .8 + .24 * fl, rot: sin(t * 1.35) * .035 * (1 - far) }); };
     all.slice().sort((a, b) => abs(b[1]) - abs(a[1])).forEach((p, i) => one(p[0], p[1] * gap, by + abs(p[1]) * (port ? 7 : 5), bs, p[3], i));
     // Костёр
     c.save(); c.translate(0, fxY); for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; ell(c, cos(a) * 46, 10 + sin(a) * 12, 11, 8, lin(c, 0, 0, 0, 20, ['#9a90b0', '#4a4468'])); }
@@ -549,7 +549,8 @@
   size(); addEventListener('resize', size);
   let raf = 0, was = 0, sum = 0, cnt = 0;
   function frame() {
-    if (!el.isConnected) { removeEventListener('resize', size); return; }
+    // Ушла — отдаём память холстов сразу: Safari сам делает это не скоро
+    if (!el.isConnected) { removeEventListener('resize', size); Object.keys(cache).forEach(n => { cache[n].width = 0; delete cache[n]; }); cv.width = 0; return; }
     raf = requestAnimationFrame(frame);
     if (cv.width < 2) return;
     const t = (window.__SPLASH.at !== undefined ? window.__SPLASH.at : (performance.now() / ms)) * 15;
