@@ -12,6 +12,7 @@
 const PetLive = (function () {
   'use strict';
   const S = 480, FOOT = 465, GRID = 40, BONES = 8;
+  const PAD = 36, V = S + PAD * 2;   // поля вокруг картинки: взмах крыла не должен упереться в край холста
 
   // ---------- кости ----------
   // Кость: линия по середине части (точки через запятую), толщина, точка
@@ -49,7 +50,7 @@ const PetLive = (function () {
   }
   // Глаза в покое: по два эллипса (x, y, rx, ry) и точка, откуда взять цвет века
   const EYES = {
-    badger: [[191, 179, 25, 20, 186, 150], [286, 179, 23, 20, 293, 150]], owl: [[193, 191, 29, 29, 193, 156], [298, 190, 30, 30, 193, 156]],
+    badger: [[191, 179, 25, 20, 172, 120], [286, 179, 23, 20, 308, 120]], owl: [[193, 191, 29, 29, 193, 156], [298, 190, 30, 30, 193, 156]],
     toucan: [[203, 202, 23, 23, 203, 171]], cham: [[147, 205, 31, 22, 147, 172], [262, 205, 31, 22, 262, 172]],
     crab: [[194, 206, 27, 27, 289, 174], [289, 206, 27, 27, 289, 174]], penguin: [[193, 221, 22, 21, 168, 224], [285, 221, 21, 21, 312, 224]],
     dragon: [[162, 189, 17, 21, 200, 172], [249, 189, 22, 21, 200, 172]], shrimp: [[186, 220, 18, 19, 212, 198], [258, 221, 21, 21, 212, 198]],
@@ -74,7 +75,7 @@ const PetLive = (function () {
     'float h=clamp((' + FOOT + '.-p.y)/380.,0.,1.);p.x+=(p.x-240.)*R.x*.022*exp(-pow((p.y-R.y)/78.,2.));p.y-=R.x*5.*h*h;' +
     // Весь питомец: наклон, сжатие, сдвиг — от ступней
     'vec2 d=vec2(p.x-240.,p.y-' + FOOT + '.);d=vec2(d.x*G.y,d.y*G.z);float c=cos(G.x),s=sin(G.x);p=vec2(240.+d.x*c-d.y*s+R.z,' + FOOT + '.+d.x*s+d.y*c+G.w);' +
-    'gl_Position=vec4(p.x/240.-1.,1.-p.y/240.,0.,1.);}';
+    'gl_Position=vec4((p.x-240.)/' + V / 2 + '.,(240.-p.y)/' + V / 2 + '.,0.,1.);}';
   const FS = 'precision highp float;varying vec2 v;uniform sampler2D A,C;uniform float M,T,L;uniform vec4 E0,E1,F;uniform vec4 K;uniform float D;' +
     'float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}' +
     'float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}' +
@@ -82,17 +83,17 @@ const PetLive = (function () {
     'float gl(vec2 p,float c,float n,float t){vec2 i=floor(p/c);float h=hs(i),k=pow(max(0.,sin(t*(.9+h)+h*40.)),14.)*step(n,hs(i+7.));vec2 d=abs(p-(i+.3+.4*vec2(hs(i+3.),hs(i+5.)))*c);' +
     'return k*(exp(-d.x*.32-d.y*1.5)+exp(-d.y*.32-d.x*1.5)+exp(-dot(d,d)*.12));}' +
     // Веко: опускается по кругу глаза, по краю — ресницы
-    'vec3 lid(vec3 c,vec4 e,vec2 k){if(e.z<1.)return c;vec2 q=(v-e.xy)/e.zw;float r=length(q);if(r>1.12)return c;vec3 s=texture2D(A,k/480.,3.).rgb;' +
+    'vec3 lid(vec3 c,vec4 e,vec2 k){if(e.z<1.)return c;vec2 q=(v-e.xy)/e.zw;float r=length(q);if(r>1.12)return c;vec4 z=texture2D(A,k/480.,2.5);vec3 s=z.rgb/max(z.a,.01);' +
     'float w=sqrt(max(0.,1.-q.x*q.x)),y=w*mix(-1.08,.62,L),a=smoothstep(1.1,1.02,r);float on=smoothstep(.06,-.02,q.y-y);on=max(on,smoothstep(.8,.97,L));' +
     's*=1.04-.13*r*r+.05*(-q.y);float ln=smoothstep(.16,.05,abs(q.y-y))*smoothstep(1.02,.86,abs(q.x));s=mix(s,s*.26,ln);return mix(c,s,on*a*step(.01,L));}' +
-    'void main(){vec2 u=v/480.;vec4 a=texture2D(A,u);if(M>0.)a=mix(a,texture2D(C,u),M);if(a.a<.004)discard;vec3 c=a.rgb/a.a;if(L>.01){c=lid(c,E0,K.xy);c=lid(c,E1,K.zw);}' +
+    'void main(){vec2 u=v/480.;vec4 a=texture2D(A,u);if(M>0.)a=mix(a,texture2D(C,u),M);if(a.a<.06)discard;vec3 c=a.rgb/a.a;if(L>.01){c=lid(c,E0,K.xy);c=lid(c,E1,K.zw);}' +
     'float l=dot(c,vec3(.3,.59,.11));vec3 f=F.yzw;' +
     'if(F.x>5.5){vec2 p=v*.034;float n=ns(p+vec2(T*.35,T*.2)),m=ns(p*1.3-vec2(T*.25,-T*.3)+9.);float w=pow(1.-abs(n-m)*1.6,9.);c+=f*w*.34*(.35+l)*smoothstep(460.,120.,v.y);c+=f*gl(v,64.,.6,T)*.5;}' +
     'else if(F.x>4.5){float b=v.x*.8+v.y*.6-mod(T*150.,1500.)+260.;c+=f*exp(-b*b/1400.)*.16;c+=f*gl(v,46.,.45,T*1.3)*.95;}' +
-    'else if(F.x>3.5){float m=smoothstep(.62,.25,l);c+=f*gl(v,38.,.25,T*1.1)*(.25+m);c+=f*smoothstep(.62,.9,l)*step(c.r,c.b)*.18*sin(T*2.2+v.x*.05+v.y*.03);}' +
+    'else if(F.x>3.5){float m=smoothstep(.62,.25,l);c+=f*gl(v,38.,.25,T*1.1)*(.25+m);c*=1.+.1*smoothstep(.1,.3,c.b-c.r)*sin(T*1.8+v.x*.02+v.y*.014);}' +
     'else if(F.x>2.5){float s=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)),w=.5+.5*sin(v.y*.022-T*3.2);c*=1.+s*(.12+.3*w*w);c+=f*s*pow(w,6.)*.2;}' +
     'else if(F.x>1.5){float h=smoothstep(.25,.6,c.r-c.b)*smoothstep(.35,.62,c.r);float n=ns(v*.028+vec2(sin(T*.3)*.6,T*.42)),m=ns(v*.06+vec2(3.,T*.75));float w=n*.65+m*.35;' +
-    'c=mix(c,c*(.62+w*.95)+f*pow(w,3.)*.85,h);c+=f*(1.-h)*pow(w,4.)*.16;}' +
+    'c=mix(c,c*(.7+w*.62)+f*pow(w,3.)*.42,h);c+=f*(1.-h)*pow(w,4.)*.12;}' +
     'else if(F.x>.5){float b=v.x*.82+v.y*.57-mod(T*210.,1050.)+230.;c+=f*(exp(-b*b/900.)*.42+exp(-(b-46.)*(b-46.)/160.)*.24)*(.35+l);c+=f*gl(v,60.,.62,T)*.8;}' +
     'c*=D;gl_FragColor=vec4(clamp(c,0.,1.)*a.a,a.a);}';
   let gl = null, glc = null, prog = null, loc = null, bad = false, quad = null, idx = null, idxN = 0, npot = false;
@@ -102,7 +103,7 @@ const PetLive = (function () {
     if (gl || bad) return !bad;
     if (location.protocol === 'file:' || typeof document === 'undefined') { bad = true; return false; }
     try {
-      glc = document.createElement('canvas'); glc.width = glc.height = 512;
+      glc = document.createElement('canvas'); glc.width = glc.height = V;
       const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' };
       gl = glc.getContext('webgl2', o); npot = !!gl; if (!gl) gl = glc.getContext('webgl', o);
       if (!gl) throw 0;
@@ -138,10 +139,13 @@ const PetLive = (function () {
   function pose(name) {
     if (poses[name]) return poses[name];
     const p = POSE[name] || POSE[name.split('_')[0]], n = GRID + 1, W = new Float32Array(n * n * 8), list = p.b.slice(0, p.head ? BONES - 1 : BONES);
+    const own = list.map(b => p.head && Math.hypot((b.pivot[0] - p.head[0]) / p.head[2], (b.pivot[1] - p.head[1]) / p.head[3]) < .92);
     for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k += 8) {
       const X = x * S / GRID, Y = y * S / GRID;
-      list.forEach((b, i) => { W[k + i] = smooth(b.r + 15, b.r - 3, segDist(X, Y, b.line)); });
-      if (p.head) { const h = p.head, r = Math.hypot((X - h[0]) / h[2], (Y - h[1]) / h[3]); W[k + list.length] = smooth(1.34, .84, r) * smooth(h[5] + 26, h[5] - 34, Y); }
+      const h = p.head, r = h ? Math.hypot((X - h[0]) / h[2], (Y - h[1]) / h[3]) : 9;
+      // Лапы и крылья не тянут за собой щёки: что внутри головы, двигает только голова и то, что на ней растёт
+      list.forEach((b, i) => { W[k + i] = smooth(b.r + 15, b.r - 3, segDist(X, Y, b.line)) * (h && !own[i] ? smooth(.96, 1.14, r) : 1); });
+      if (h) { W[k + list.length] = smooth(1.34, .84, r) * smooth(h[5] + 26, h[5] - 34, Y); }
     }
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, W, gl.STATIC_DRAW);
     return (poses[name] = { buf, list, head: p.head, swim: p.swim, lie: p.lie });
@@ -151,7 +155,7 @@ const PetLive = (function () {
   function file(kind, skin, state) { return 'icons/pets/' + kind + (skin ? '_' + skin : '') + (skin && state === 'idle' ? '' : '_' + state) + '.webp'; }
   const imgs = {};
   function image(src) {
-    if (!imgs[src]) { const im = new Image(); imgs[src] = im; im.decoding = 'async'; im.src = src; im.onload = () => { im._ok = true; if (im.decode) im.decode().then(() => { im._ok = true; }, () => {}); }; im.onerror = () => { im._bad = true; delete imgs[src]; }; }
+    if (!imgs[src]) { const im = new Image(); imgs[src] = im; im.decoding = 'async'; im.src = src; im.onload = () => { im._ok = true; if (im.decode) im.decode().then(() => { im._ok = true; }, () => {}); }; im.onerror = () => { setTimeout(() => { delete imgs[src]; }, 8000); }; }
     return imgs[src];
   }
   // Готовая текстура или null, пока картинка в пути
@@ -215,7 +219,6 @@ const PetLive = (function () {
       else if (d > 0) lid = d < .07 ? d / .07 : d < .11 ? 1 : Math.max(0, 1 - (d - .11) / .09);
       if (o.lid !== undefined) lid = o.lid;
     }
-    if (px > glc.width) { glc.width = glc.height = Math.min(1024, px); }
     gl.viewport(0, glc.height - px, px, px);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tNow || tPrev); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mix > 0 ? tPrev : (tNow || tPrev));
@@ -234,10 +237,20 @@ const PetLive = (function () {
   // Питомец в чужой холст (заставка): x, y — середина ступней, w — ширина картинки, o.flip — смотрит влево, o.turn — поворот всего
   function draw(ctx, a, now, x, y, w, o) {
     o = o || {};
-    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0 }, px = Math.max(64, Math.min(480, Math.ceil(w * Math.hypot(m.a, m.b) / 32) * 32));
-    if (!render(a, now, px, o)) return false;
+    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0 }, px = Math.max(64, Math.min(V, Math.ceil(w * V / S * Math.hypot(m.a, m.b) / 32) * 32));
+    // every: перерисовывать не каждый кадр — толпе питомцев и слабому телефону так легче
+    let src = glc;
+    if (o.every > 1) {
+      const b = a.buf || (a.buf = document.createElement('canvas')); a.tk = a.tk === undefined ? Math.floor(a.seed * 7) : a.tk + 1;
+      if (!a.bufOk || b.width !== px || a.tk % o.every === 0) {
+        if (!render(a, now, px, o)) return false;
+        if (b.width !== px) b.width = b.height = px;
+        const g = b.getContext('2d'); g.clearRect(0, 0, px, px); g.drawImage(glc, 0, 0, px, px, 0, 0, px, px); a.bufOk = true;
+      }
+      src = b;
+    } else if (!render(a, now, px, o)) return false;
     ctx.save(); ctx.translate(x, y); if (o.turn) { ctx.translate(0, -w * .42); ctx.rotate(o.turn); ctx.translate(0, w * .42); } if (o.flip) ctx.scale(-1, 1);
-    ctx.drawImage(glc, 0, 0, px, px, -w / 2, -w * FOOT / S, w, w);
+    const q = w / S; ctx.drawImage(src, 0, 0, px, px, -V / 2 * q, -(FOOT + PAD) * q, V * q, V * q);
     ctx.restore(); return true;
   }
 
@@ -248,7 +261,7 @@ const PetLive = (function () {
   let raf = 0, last = 0, tick = 0;
   function off(el) { const a = el._live; el.classList.remove('live'); if (a && a.cv) a.cv.remove(); el._live = null; live.delete(el); }
   function scan() {
-    if (bad || document.hidden || still()) { live.forEach(off); return; }
+    if (bad || document.hidden || still() || document.documentElement.classList.contains('spl-on')) { live.forEach(off); return; }
     const W = innerWidth, H = innerHeight, seen = new Set();
     document.querySelectorAll('.pet[data-pet]').forEach(el => {
       if (seen.size >= 14) return;
@@ -258,7 +271,7 @@ const PetLive = (function () {
       seen.add(el);
       let a = el._live;
       if (!a) { if (!init()) return; a = el._live = actor(el.dataset.pet, el.dataset.skin || null, el.dataset.state || 'idle'); a.cv = null; }
-      a.px = Math.min(480, Math.max(64, Math.round(r.width * Math.min(2, devicePixelRatio || 1) / 16) * 16));
+      a.px = Math.min(V, Math.max(64, Math.round(r.width * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16));
       a.small = r.width < 90;
       live.add(el);
     });

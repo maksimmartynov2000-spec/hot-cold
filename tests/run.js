@@ -7261,12 +7261,16 @@ async function testSplash(browser) {
   let page = await open('?splash=4000&scene=2');
   await page.waitForTimeout(600);
   const early = await page.evaluate(() => { const sp = document.getElementById('splash');
-    const shown = [...sp.querySelectorAll('.spl-sc')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.dataset.sc);
-    return { sc: sp.dataset.sc, shown, title: sp.querySelector('.spl-title').textContent, eye: document.getElementById('splEye').textContent,
+    const cv = document.getElementById('splCv');
+    return { sc: sp.dataset.sc, full: cv.getBoundingClientRect().height >= innerHeight && cv.getBoundingClientRect().width >= innerWidth, title: sp.querySelector('.spl-title').textContent, eye: document.getElementById('splEye').textContent,
       steps: [...document.querySelectorAll('#splSteps span')].map(x => x.textContent), ready: sp.classList.contains('ready'), on: document.documentElement.classList.contains('spl-on'),
       bg: getComputedStyle(sp).backgroundImage !== 'none', fill: getComputedStyle(sp).position === 'fixed' && sp.getBoundingClientRect().bottom >= innerHeight }; });
-  check('заставка: выбранная сцена, название, подписи на языке игры', early.sc === '2' && early.shown.join() === '2' && early.title === 'Hot or Cold' &&
-    early.eye === 'Игра в числа' && early.steps.length === 5 && early.steps[0] === 'Загадываем число' && early.on && early.bg && early.fill, JSON.stringify(early));
+  check('заставка: выбранная сцена, название, подписи на языке игры', early.sc === '2' && early.full && early.title === 'Hot or Cold' &&
+    early.eye === 'Игра в числа' && early.steps.length === 5 && early.steps[0] === 'Число 64 вмёрзло в лёд' && early.on && early.bg && early.fill, JSON.stringify(early));
+  // Холст рисует: кадр подробный (пустой градиент сжался бы в пару килобайт) и меняется
+  const f1 = await page.screenshot({ clip: { x: 0, y: 240, width: 390, height: 340 } }); await page.waitForTimeout(350);
+  const f2 = await page.screenshot({ clip: { x: 0, y: 240, width: 390, height: 340 } });
+  check('сцена нарисована и движется', f1.length > 25000 && !f1.equals(f2), f1.length + ' байт');
   check('сразу коснуться нельзя', !early.ready);
   await page.mouse.click(195, 400);
   await page.waitForTimeout(200);
@@ -7288,12 +7292,16 @@ async function testSplash(browser) {
   await page.waitForTimeout(900);
   check('касание сразу открывает игру', await page.evaluate(() => !document.getElementById('splash') && !document.getElementById('screenMode').classList.contains('hidden')));
   // Следующий запуск — другая сцена, не та, что в прошлый раз
+  // (Chromium у страницы с диска иногда теряет localStorage при быстрой перезагрузке —
+  // сверяем с тем, что страница прочла на самом деле)
+  await page.addInitScript(() => { window.__before = localStorage.getItem('hc_splash_scene'); });
   const scenes = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(150);
     await page.goto(GAME_URL + '?splash=3000');
-    scenes.push(await page.evaluate(() => document.getElementById('splash').dataset.sc));
+    scenes.push(await page.evaluate(() => [window.__before, document.getElementById('splash').dataset.sc]));
   }
-  check('каждый запуск — другая сцена, чем в прошлый раз', scenes.every((x, i) => i === 0 || x !== scenes[i - 1]) && scenes.every(x => /^[1-6]$/.test(x)), scenes.join());
+  check('каждый запуск — другая сцена, чем в прошлый раз', scenes.some(x => x[0] !== null) && scenes.every(x => /^[1-6]$/.test(x[1]) && (x[0] === null || +x[0] + 1 !== +x[1])), scenes.map(x => (x[0] === null ? '—' : +x[0] + 1) + '→' + x[1]).join(' '));
   await page.context().close();
   // После перезагрузки от обновления — без заставки; в автотестах без ?splash — тоже
   page = await open('?splash=15000', () => { try { sessionStorage.setItem('hc_upd', '1'); } catch (e) {} });
@@ -7308,9 +7316,30 @@ async function testSplash(browser) {
   await applyStub(page, { user: 'Максим' });
   await page.goto(GAME_URL + '?splash=15000&scene=1');
   await page.waitForTimeout(400);
-  const calm = await page.evaluate(() => ({ anim: getComputedStyle(document.querySelector('.spl-sc[data-sc="1"] .s1-merc')).animationName,
+  const calm = await page.evaluate(() => ({ anim: getComputedStyle(document.querySelector('.spl-title')).animationName, at: window.__SPLASH.at,
     title: getComputedStyle(document.querySelector('.spl-title')).opacity, step: [...document.querySelectorAll('#splSteps span')].map(x => getComputedStyle(x).opacity).join() }));
-  check('при уменьшении движения — без анимации: сцена и название на месте, одна подпись', calm.anim === 'none' && calm.title === '1' && calm.step === '0,0,0,0,1', JSON.stringify(calm));
+  check('при уменьшении движения — без анимации: сцена и название на месте, одна подпись', calm.anim === 'none' && calm.at === .93 && calm.title === '1' && calm.step === '0,0,0,0,1', JSON.stringify(calm));
+  // Всё, что сцены говорят про игру, — правда: пояса подсказок 1–100, их
+  // названия и цвета, названия миров и их число
+  const lies = await page.evaluate(() => {
+    const F = window.__SPLASH.facts, bad = [], meta = buildFeedbackMeta(100);
+    ['SNOW', 'CHAM'].forEach(n => F[n].moves.forEach(mv => { const d = Math.abs(F[n].secret - mv[0]), b = meta.find(r => d >= r.min && d <= r.max).labelIndex; if (b !== mv[2]) bad.push(n + ' ' + mv[0] + ': пояс ' + b + ', а в сцене ' + mv[2]); }));
+    meta.forEach((r, i) => { if (r.color.toLowerCase() !== F.COL[i]) bad.push('цвет ' + i); });
+    ['ru', 'en', 'fr', 'de'].forEach(l => {
+      const W = i18n[l], clean = x => x.replace(/^[^\p{L}]+/u, '');
+      W.labels.forEach((x, i) => { if (clean(x) !== F.BANDS[l][i]) bad.push(l + ': ' + clean(x) + ' ≠ ' + F.BANDS[l][i]); });
+      const st = F.T[l].steps; st[3].slice(0, 4).forEach((x, i) => { if (x !== W.adv.worlds[i]) bad.push(l + ': мир «' + x + '» ≠ «' + W.adv.worlds[i] + '»'); });
+      if (!st[3][4].includes(String(ADV_WORLD_MAX))) bad.push(l + ': число миров');
+      const low = st.map(a => a.map(x => x.toLowerCase())), has = (sc, i, mv) => { if (!low[sc][i].includes(String(mv[0])) || !low[sc][i].includes(F.BANDS[l][mv[2]].toLowerCase().replace(/ ?!$/, ''))) bad.push(l + ': подпись «' + st[sc][i] + '»'); };
+      const S = F.SNOW.moves, C = F.CHAM.moves; has(0, 1, S[0]); has(0, 1, S[1]); has(0, 2, S[2]); has(0, 3, S[3]); C.forEach((mv, i) => has(4, i, mv));
+      st.forEach((a, i) => { if (a.length !== 5) bad.push(l + ': сцена ' + (i + 1)); });
+    });
+    // Ход виден именно тогда, когда подпись о нём
+    F.CHAM.moves.forEach((mv, i) => { if (Math.floor(mv[1] / 3) !== i) bad.push('хамелеон ' + mv[0] + ' не под своей подписью'); });
+    [1, 1, 2, 3].forEach((s, i) => { if (Math.floor(F.SNOW.moves[i][1] / 3) !== s) bad.push('снежок ' + F.SNOW.moves[i][0] + ' не под своей подписью'); });
+    return bad;
+  });
+  check('всё, что говорят сцены, — как в игре: пояса, цвета, миры, на 4 языках', lies.length === 0, lies.join('; '));
   await ctx.close();
 }
 
