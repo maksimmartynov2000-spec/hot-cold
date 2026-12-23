@@ -6,7 +6,7 @@
    анимаций нет, сцена стоит с развязкой, название и подпись на месте. */
 html.spl-on, html.spl-on body { background: #140f33; }
 html.spl-on body { overflow: hidden; }
-#splash { position: fixed; inset: 0; z-index: 9999; overflow: hidden; color: #fff; font-family: 'Nunito', system-ui, sans-serif;
+#splash { position: fixed; inset: 0 0 calc(-1 * var(--gap, 0px)); z-index: 9999; overflow: hidden; color: #fff; font-family: 'Nunito', system-ui, sans-serif;
   background: linear-gradient(#141650, #3a2a8c 60%, #140f33); transition: opacity .7s ease, transform .7s ease;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* Уходит, как занавес: чуть приближается и тает, под ним — уже готовое меню */
@@ -18,7 +18,7 @@ html.spl-on body { overflow: hidden; }
   background: linear-gradient(90deg, #ff6a3c, #ffb63d 32%, #fff1b8 50%, #7fe0ff 68%, #7d9bff); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 rgba(20, 10, 70, .65)) drop-shadow(0 6px 18px rgba(10, 6, 60, .65)); animation: splTitle 1.1s cubic-bezier(.2, .9, .3, 1.35) calc(var(--dur, 15s) * .39) both; }
 @keyframes splTitle { from { opacity: 0; transform: scale(.5) translateY(-30px) rotate(-5deg); } to { opacity: 1; transform: none; } }
-.spl-low { position: absolute; left: 0; right: 0; bottom: 0; padding: 46px 0 calc(env(safe-area-inset-bottom, 0px) + max(20px, 3.4vh)); display: grid; justify-items: center; gap: 12px;
+.spl-low { position: absolute; left: 0; right: 0; bottom: 0; padding: 46px 0 calc(var(--sab, 0px) + var(--gap, 0px) + max(20px, 3.4vh)); display: grid; justify-items: center; gap: 12px;
   background: linear-gradient(rgba(9, 6, 40, 0), rgba(9, 6, 40, .62) 55%, rgba(9, 6, 40, .82)); }
 /* Подписи сцены: пять по очереди, каждая — ровно про своё действие; последняя остаётся */
 .spl-steps { position: relative; height: 28px; width: 100%; font-weight: 900; font-size: 19px; line-height: 28px; text-align: center; text-shadow: 0 2px 8px rgba(6, 4, 40, .75); }
@@ -43,7 +43,7 @@ html.spl-on body { overflow: hidden; }
 @media (orientation: landscape) and (max-height: 520px) {
   .spl-top { top: calc(env(safe-area-inset-top, 0px) + 8px); }
   .spl-eyebrow { font-size: 10px; } .spl-title { margin-top: 2px; font-size: 44px; }
-  .spl-low { padding: 26px 0 calc(env(safe-area-inset-bottom, 0px) + 8px); gap: 5px; }
+  .spl-low { padding: 26px 0 calc(var(--sab, 0px) + var(--gap, 0px) + 8px); gap: 5px; }
   .spl-steps { font-size: 16px; height: 22px; line-height: 22px; } .spl-bar { height: 6px; }
   .spl-tap { padding: 5px 20px; font-size: 14px; min-height: 0; }
 }

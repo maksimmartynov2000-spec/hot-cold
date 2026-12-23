@@ -105,6 +105,49 @@ function serve() {
     await page.context().close();
   })());
 
+  // ---------- картинка не легла в видеопамять (так было на iPhone: чёрный квадрат) ----------
+  tasks.push((async () => {
+    // Краб не грузится никогда, креветка — первые два раза, остальные — как обычно
+    const page = await open({}, () => {
+      const P = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, C = CanvasRenderingContext2D.prototype, up = P.texImage2D, dr = C.drawImage; let n = 0;
+      C.drawImage = function (im) { if (im && im.src) this.canvas._src = im.src; return dr.apply(this, arguments); };
+      P.texImage2D = function () { const s = arguments[arguments.length - 1], u = (s && (s.src || s._src)) || ''; if (/crab_idle/.test(u) || (/shrimp_idle/.test(u) && ++n <= 2)) return; return up.apply(this, arguments); };
+      // Самый тёмный кадр: доля чёрных непрозрачных точек в холстах питомцев
+      window.__black = () => Math.max(0, ...[...document.querySelectorAll('.pet-cv, .face-cv')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let b = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] < 6) b++; return b * 4 / d.length; }));
+    });
+    await page.evaluate(() => openShop('pet'));
+    let worst = 0; for (let i = 0; i < 10; i++) { await page.waitForTimeout(250); worst = Math.max(worst, await page.evaluate(() => __black())); }
+    const st = () => page.evaluate(() => Object.fromEntries(['crab', 'shrimp', 'owl'].map(k => { const e = document.querySelector('#shopGrid .pet[data-pet="' + k + '"]'); return [k, e.classList.contains('live') + ' ' + getComputedStyle(e.querySelector('img.pet-img')).visibility]; })));
+    const r = await st();
+    check('картинка не легла в видеопамять — чёрного квадрата нет ни в одном кадре', worst < .05, 'доля чёрного: ' + worst);
+    check('…совсем не грузится — обычная картинка, со второго-третьего раза — живой', r.crab === 'false visible' && r.shrimp === 'true hidden' && r.owl === 'true hidden', JSON.stringify(r));
+    // Свернули игру, память очистили, вернулись: на холстах по-прежнему питомцы
+    const back = await page.evaluate(async () => {
+      const gl = PetLive.canvas().getContext('webgl2'), bind = gl.bindTexture, seen = new Set();
+      gl.bindTexture = function (a, t) { if (t) seen.add(t); return bind.call(this, a, t); };
+      await new Promise(f => setTimeout(f, 300)); gl.bindTexture = bind;
+      seen.forEach(t => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16).map((v, i) => i % 4 === 3 ? 255 : 0)); });
+      document.dispatchEvent(new Event('visibilitychange'));
+      let w = 0; for (let i = 0; i < 12; i++) { await new Promise(f => setTimeout(f, 120)); w = Math.max(w, __black()); }
+      return { textures: seen.size, black: w, live: PetLive.live() };
+    });
+    check('вернулись в игру, а память стёрта — картинки загрузились заново', back.textures >= 5 && back.black < .05 && back.live >= 5, JSON.stringify(back));
+    await page.context().close();
+  })());
+
+  // ---------- полоса внизу на iPhone ----------
+  tasks.push((async () => {
+    const page = await open({}, () => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(window.screen, 'height', { value: 844 + 59 }); Object.defineProperty(window.screen, 'width', { value: 390 }); });
+    const r = await page.evaluate(() => {
+      dispatchEvent(new Event('resize'));
+      const b = s => Math.round(document.querySelector(s).getBoundingClientRect().bottom), o = { bar: b('.tabbar'), tab: b('.tabbar .tab') };
+      openShop('pet'); o.dim = b('#shopModal'); o.card = b('#shopModal .modal-card'); o.bg = getComputedStyle(document.documentElement).backgroundColor; closeShop();
+      return o;
+    });
+    check('игра с иконки на iPhone: меню и затемнение доходят до края экрана, кнопки не ниже окна', r.bar === 903 && r.dim === 903 && r.tab <= 844 && r.card <= 844 && r.bg === 'rgb(9, 10, 28)', JSON.stringify(r));
+    await page.context().close();
+  })());
+
   // ---------- меньше движения ----------
   tasks.push((async () => {
     const page = await open({ reducedMotion: 'reduce' });
