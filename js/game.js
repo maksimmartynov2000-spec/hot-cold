@@ -622,6 +622,7 @@ function applyTranslations() {
 
 // ================= НАВИГАЦИЯ =================
 function showScreen(name) {
+  const from = screen;
   screen = name;
   document.getElementById('screenMode').classList.toggle('hidden', name !== 'mode');
   document.getElementById('screenSetup').classList.toggle('hidden', name !== 'setup');
@@ -662,10 +663,14 @@ function showScreen(name) {
   // Питомец на доске появляется вместе с ней и уходит с неё
   if (typeof gamePetEnter === 'function') { if (name === 'game') gamePetEnter(); else gamePetSync(); }
   if (name === 'game' && typeof renderStage === 'function') renderStage();
+  // Вход в бой и на карту — занавес цвета мира раскрывается кругом
+  if (from !== name && typeof Fx !== 'undefined' && (name === 'game' || (name === 'adventure' && from === 'mode')))
+    Fx.iris(name === 'game' && typeof stageSceneKey === 'function' ? sceneOf(stageSceneKey()).sky[0] : '#1c3a4a');
   // Ушёл с доски — праздник звёзд и салют закрываются: они про только что сыгранную партию
   if (name !== 'game') {
     closeVizPanel();
     document.querySelectorAll('.confetti').forEach(el => el.remove());
+    if (typeof Fx !== 'undefined') Fx.close();
   }
 }
 
@@ -3592,6 +3597,12 @@ function playTone(freq, seconds, delay, type, slideTo) {
   } catch (e) {}
 }
 
+// Звуковой движок просыпается не мгновенно — будим его первым же касанием, а не первым ходом
+window.addEventListener('pointerup', () => {
+  if (!soundOn || audioCtx) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+}, { once: true, capture: true });
+
 function buzz(pattern) {
   if (!soundOn) return;
   // На iPhone вибрации нет — Safari не поддерживает этот API, на Android работает
@@ -3732,7 +3743,15 @@ function celebrate(key, icons, big) {
   } catch (e) {}
   const layer = document.createElement('div');
   layer.className = 'confetti';
-  const n = big ? 26 : 14;
+  // Салют рисует js/fx.js; эмодзи-осколки — только если его нет
+  const has = typeof Fx !== 'undefined';
+  if (has) {
+    const at = screen === 'game' ? document.querySelector('#gamePet:not(.hidden)') || document.getElementById('resultBox') : document.querySelector('.modal-backdrop:not(.hidden) .modal-card');
+    if (icons.indexOf('🪙') >= 0) Fx.got(at, ['coin', 'star', 'gem', 'coin']);
+    else if (screen === 'game') Fx.win(at, big);
+    else Fx.got(at, ['star', 'paper', 'spark']);
+  }
+  const n = has ? 0 : big ? 26 : 14;
   for (let i = 0; i < n; i++) {
     const bit = document.createElement('span');
     bit.textContent = icons[i % icons.length];

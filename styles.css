@@ -2668,6 +2668,15 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 @keyframes petBreath { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.018, 0.978); } }
 @keyframes petSway { 0%, 100% { transform: perspective(600px) rotateY(-9deg) rotateZ(-1deg); } 50% { transform: perspective(600px) rotateY(9deg) rotateZ(1deg); } }
 @keyframes petShadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(1.05); opacity: 0.9; } }
+/* Живой питомец (js/petlive.js): поверх картинки — холст с полями, чтобы взмах
+   крыла не обрезался; дышит и качается он сам, а прыжки и сальто — отсюда */
+.pet-img.pet-cv { inset: auto; left: -7.5%; top: -7.5%; width: 115%; height: 115%; transform-origin: 50% 88.3%; pointer-events: none; }
+.pet.live img.pet-img { visibility: hidden; animation: none; }
+.pet.live .pet-img { filter: none; }
+.pet.live:not([class*=" r-"]):not([class*=" f-"]) .pet-cv { animation: none; }
+.pet.live:not([class*=" r-"]):not([class*=" f-"]) .pet-body { animation-name: petSwayLive; }
+@keyframes petSwayLive { 0%, 100% { transform: perspective(600px) rotateY(-5deg); } 50% { transform: perspective(600px) rotateY(5deg); } }
+.pet.live.r-flip .pet-cv { transform-origin: 50% 57%; }
 /* Звёздный облик (10-й уровень) чуть светится */
 .pet.skin-star .pet-img { animation: petBreath 3.2s ease-in-out infinite, petStarGlow 3s ease-in-out infinite; }
 @keyframes petStarGlow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(170, 190, 255, 0.35)); } 50% { filter: drop-shadow(0 0 9px rgba(170, 190, 255, 0.85)); } }

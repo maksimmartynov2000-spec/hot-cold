@@ -58,6 +58,26 @@ function foeFace() {
   }
   return null;
 }
+// Настроение портрета (его показывает js/petlive.js): ms — ненадолго, потом обратно
+let foeBase = 'idle', foeUntil = 0, foeTimer = null;
+function foeMood(state, ms) {
+  const put = s => { const f = document.querySelector('#foe .foe-face'); if (f && f.dataset.state !== s) f.dataset.state = s; };
+  if (ms) { foeUntil = Date.now() + ms; clearTimeout(foeTimer); foeTimer = setTimeout(() => { foeUntil = 0; put(foeBase); }, ms); put(state); return; }
+  if (foeBase !== state && (state === 'happy' || state === 'sad')) { foeUntil = 0; if (state === 'happy') foeFx('won'); }
+  foeBase = state;
+  if (Date.now() >= foeUntil) put(state);
+}
+// Пар на «горячо», снежинки на «холодно», звёзды от победы — вокруг его кружка
+function foeFx(kind) {
+  const box = document.getElementById('foe');
+  if (nlCalm() || box.classList.contains('hidden')) return;
+  const old = box.querySelector('.foe-fx'); if (old) old.remove();
+  const el = document.createElement('span');
+  el.className = 'foe-fx ' + kind; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = Array.from({ length: 7 }, (_, i) => '<i style="--i:' + i + ';--x:' + (i * 15 - 45 + (i % 2) * 8) + '%;--d:' + (i * .13).toFixed(2) + 's"></i>').join('');
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 2300);
+}
 function renderFoe() {
   const box = document.getElementById('foe'), stage = document.getElementById('stage');
   // В уроках напротив — учитель: он и говорит подсказки сверху
@@ -83,10 +103,11 @@ function renderFoe() {
     if (f.avatar) paintAvatar(box.querySelector('.foe-face'), f.avatar);
   }
   box.style.setProperty('--pc', P_COLORS[seat]);
-  if (teacher) { box.classList.remove('think', 'won', 'lost'); return; }
+  if (teacher) { box.classList.remove('think', 'won', 'lost'); foeMood('idle'); return; }
   box.classList.toggle('think', D.cur === seat && !D.roundOver && !(online && onlineHold()));
   box.classList.toggle('won', D.roundOver && D.roundWinner === seat);
   box.classList.toggle('lost', D.roundOver && D.roundWinner !== seat);
+  foeMood(D.roundOver ? (D.roundWinner === seat ? 'happy' : 'sad') : box.classList.contains('think') ? 'think' : 'idle');
   // Ответ на его ход: один раз на ход
   const mv = currentMove();
   if (mv && mv !== foeMove) {
@@ -94,7 +115,7 @@ function renderFoe() {
     if (mv.p === seat && mv.meta && !mv.meta.custom && !isHit(mv)) {
       const k = mv.meta.labelIndex, cls = k >= 5 ? 'r-hot' : k <= 1 ? 'r-cold' : '';
       box.classList.remove('r-hot', 'r-cold');
-      if (cls) { void box.offsetWidth; box.classList.add(cls); }
+      if (cls) { void box.offsetWidth; box.classList.add(cls); foeMood(k >= 5 ? 'hot' : 'cold', 1900); foeFx(k >= 5 ? 'hot' : 'cold'); }
     }
   }
 }

@@ -3,9 +3,10 @@
 // Тукан Панама и Хамелеон Очки из Джунглей, Краб Матрос и Пингвин Капитан из
 // Морской глубины. Питомец — картинка (icons/pets/<питомец>_<вид>.webp,
 // нарезка листов нейросети, миграция 065): шесть эмоций и шесть обликов у
-// каждого. Реакция — картинка эмоции плюс движение классом r-<имя> и
-// частицы поверх; в облике картинка одна, и реакция — только движение и
-// частицы. Ауры — SVG из js/pet-art.js (собирает tools/pets/pets.py) позади
+// каждого, а у облика — свои пять эмоций (их перекрашивает по паре картинок
+// tools/pets/skins.py). Реакция — картинка эмоции плюс движение классом
+// r-<имя> и частицы поверх. Живым — дыхание, моргание, хвост, лава — его
+// делает js/petlive.js поверх этой же картинки. Ауры — SVG из js/pet-art.js (собирает tools/pets/pets.py) позади
 // и перед картинкой, анимации — в styles.css.
 // Что у игрока (питомец, наряд каждого питомца, опыт, градусник, эффект победы,
 // товары дня) — из базы одним запросом my_look. Питомцев, облики и ауры
@@ -31,7 +32,9 @@ const PET_SKINS = {
 const PET_STAR = 'star';
 // Картинки эмоций: покой и пять настроений
 const PET_STATES = ['idle', 'happy', 'sad', 'cold', 'hot', 'sleepy'];
-function petImg(kind, state) { return 'icons/pets/' + kind + '_' + state + '.webp'; }
+// petImg('owl', 'sad') — обычный, petImg('owl', 'sad', 'moon') — в облике;
+// облик в покое лежит без приставки: owl_moon.webp
+function petImg(kind, state, skin) { return 'icons/pets/' + kind + (skin ? '_' + skin : '') + (skin && state === 'idle' ? '' : '_' + state) + '.webp'; }
 // Аура подходит питомцу: общая или его
 function petAuraFits(code, kind) { const a = PET_AURAS[code]; return !!a && !!a.art[kind]; }
 // Чья аура или облик: код питомца или null, если всем
@@ -66,21 +69,23 @@ function petHtml(kind, opts) {
   const svg = (s, cls) => s ? '<svg class="pet-aura ' + cls + '" viewBox="0 0 240 240" aria-hidden="true">' + s + '</svg>' : '';
   return '<span class="pet pet-' + kind + (skin ? ' skin-' + skin : '') + '" data-pet="' + kind + '"' + (skin ? ' data-skin="' + skin + '"' : '') + '>' +
     '<span class="pet-shadow" aria-hidden="true"></span>' + svg(back, 'pa-back') +
-    '<span class="pet-body"><img class="pet-img" src="' + petImg(kind, skin || 'idle') + '" alt="" draggable="false"></span>' +
+    '<span class="pet-body"><img class="pet-img" src="' + petImg(kind, 'idle', skin) + '" alt="" draggable="false"></span>' +
     svg(front, 'pa-front') + '<span class="pet-fx" aria-hidden="true"></span></span>';
 }
 // Картинки эмоций своего питомца — заранее в кеш, чтобы первая реакция не
 // ждала сети (дальше их держит service worker)
 const petWarmed = {};
-function petWarm(kind) {
-  if (!kind || petWarmed[kind] || typeof Image === 'undefined') return;
-  petWarmed[kind] = true;
-  PET_STATES.forEach(s => { const im = new Image(); im.src = petImg(kind, s); });
+function petWarm(kind, skin) {
+  if (skin === undefined && kind) skin = petSkinOn(kind);
+  const key = kind + '/' + (skin || '');
+  if (!kind || petWarmed[key] || typeof Image === 'undefined') return;
+  petWarmed[key] = true;
+  PET_STATES.forEach(s => { const im = new Image(); im.src = petImg(kind, s, skin); });
 }
 
 // Реакция = картинка эмоции (img), движение классом r-<имя> и частицы (fx) на
-// время; новая сменяет прежнюю. В облике картинка не меняется: движение и
-// частицы те же. Класс e-<эмоция> остаётся для стилей
+// время; новая сменяет прежнюю. data-state читает js/petlive.js: он меняет
+// эмоцию плавно. Класс e-<эмоция> остаётся для стилей
 const PET_REACT = {
   flip: { ms: 1450, img: 'happy' },
   win: { ms: 2700, img: 'happy', fx: 'sparks' },
@@ -147,7 +152,8 @@ function petClearReact(pet) {
   PET_FIDGETS.forEach(f => pet.classList.remove(f));
   PET_STATES.forEach(e => pet.classList.remove('e-' + e));
   const img = pet.querySelector('.pet-img');
-  if (img) { const want = petImg(petKindOf(pet), pet.dataset.skin || 'idle'); if (img.getAttribute('src') !== want) img.src = want; }
+  delete pet.dataset.state;
+  if (img) { const want = petImg(petKindOf(pet), 'idle', pet.dataset.skin); if (img.getAttribute('src') !== want) img.src = want; }
   const fx = pet.querySelector('.pet-fx');
   if (fx) fx.innerHTML = '';
 }
@@ -160,7 +166,8 @@ function petReact(el, name) {
   void pet.getBoundingClientRect();
   const kind = petKindOf(pet);
   const img = pet.querySelector('.pet-img');
-  if (img && !pet.dataset.skin) img.src = petImg(kind, R.img);
+  if (img) img.src = petImg(kind, R.img, pet.dataset.skin);
+  pet.dataset.state = R.img;
   pet.classList.add('r-' + name, 'e-' + R.img);
   const fx = pet.querySelector('.pet-fx');
   if (fx && R.fx) fx.innerHTML = petFxHtml(kind, R.fx);
@@ -185,6 +192,7 @@ setInterval(() => {
     setTimeout(() => pet.classList.remove(f), 1100);
   });
 }, 1600);
+if (typeof PetLive !== 'undefined') PetLive.start();
 
 // Уровень по опыту: 1–10. Следующий уровень — на 60 опыта дороже прошлого
 function petLevel(xp) {
@@ -216,6 +224,8 @@ function petLevelUp(was) {
   el.onclick = () => { el.remove(); openPetModal(kind); };
   document.body.appendChild(el);
   petReact(el.querySelector('.pu-pet'), 'win');
+  // Вспышка — когда карточка уже выехала
+  if (typeof Fx !== 'undefined') setTimeout(() => { if (el.isConnected) Fx.got(el, ['star', 'spark', 'star', 'paper']); }, 330);
   if (typeof sfx === 'function') sfx('level');
   setTimeout(() => el.classList.add('out'), 3400);
   setTimeout(() => el.remove(), 3800);

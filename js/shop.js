@@ -615,8 +615,10 @@ async function shopAfterBuy() {
   note.className = 'si-note good';
   note.textContent = t().shop.bought;
   if (typeof sfx === 'function') sfx('buy');
-  if (typeof confettiBurst === 'function') confettiBurst();
-  else if (typeof celebrate === 'function') celebrate('buy:' + Date.now(), ['✨', '⭐', '🎉'], false);
+  // Купленное подпрыгивает, из него летят звёзды
+  const art = document.getElementById('siArt');
+  art.classList.remove('got'); void art.offsetWidth; art.classList.add('got');
+  if (typeof Fx !== 'undefined') Fx.got(art);
 }
 async function shopBuy(kind, code) {
   const btn = document.getElementById('siBuy');

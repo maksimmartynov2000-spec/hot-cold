@@ -4,7 +4,7 @@
 
 // Версию поднимаем, когда меняется что-то из CORE: старый кеш отдаётся сразу,
 // и без смены имени телефон продолжил бы брать прежний manifest
-const CACHE = 'hot-cold-v65';
+const CACHE = 'hot-cold-v66';
 
 // Своё, что нужно для запуска
 const CORE = [
@@ -15,11 +15,29 @@ const CORE = [
   './splash.css',
   // Питомцы из сцены заставки — она видна и без сети
   './icons/pets/badger_idle.webp',
-  './icons/pets/badger_happy.webp',
   './icons/pets/penguin_idle.webp',
+  './icons/pets/badger_happy.webp',
   './icons/pets/penguin_happy.webp',
+  './icons/pets/badger_cold.webp',
+  './icons/pets/penguin_cold.webp',
+  './icons/pets/badger_hot.webp',
   './icons/pets/dragon_idle.webp',
   './icons/pets/dragon_happy.webp',
+  './icons/pets/crab_happy.webp',
+  './icons/pets/shrimp_idle.webp',
+  './icons/pets/shrimp_happy.webp',
+  './icons/pets/crab_idle.webp',
+  './icons/pets/toucan_happy.webp',
+  './icons/pets/owl_happy.webp',
+  './icons/pets/cham_cold.webp',
+  './icons/pets/cham_ocean.webp',
+  './icons/pets/cham_lemon.webp',
+  './icons/pets/cham_lava.webp',
+  './icons/pets/cham_happy.webp',
+  './icons/pets/cham_idle.webp',
+  './icons/pets/toucan_idle.webp',
+  './icons/pets/owl_idle.webp',
+  './js/petlive.js',
   './js/splash.js',
   './js/i18n.js',
   './js/art.js',
@@ -33,6 +51,7 @@ const CORE = [
   './js/shop.js',
   './js/pet-art.js',
   './js/pets.js',
+  './js/fx.js',
   './js/stage.js',
   './js/sound.js',
   './js/main.js',
