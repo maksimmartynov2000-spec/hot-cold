@@ -99,7 +99,9 @@ function serve() {
   // ---------- видеокарта молча не рисует ----------
   tasks.push((async () => {
     const page = await open({}, () => { ['WebGLRenderingContext', 'WebGL2RenderingContext'].forEach(n => { if (window[n]) window[n].prototype.drawElements = () => {}; }); });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(700);
+    check('…и пока игра пробует ещё раз, пустого холста поверх нет', await page.evaluate(() => !document.querySelector('.pet-cv, .face-cv')));
+    await page.waitForFunction(() => PetLive.live() === 0, null, { timeout: 15000 }).catch(() => {});
     const r = await page.evaluate(() => ({ live: PetLive.live(), cvs: document.querySelectorAll('.pet-cv, .face-cv').length, img: getComputedStyle(document.querySelector('#screenMode .pet img.pet-img')).visibility }));
     check('видеокарта рисует пустоту — питомец остаётся обычной картинкой', r.live === 0 && r.cvs === 0 && r.img === 'visible', JSON.stringify(r));
     await page.context().close();

@@ -177,7 +177,7 @@ const PetLive = (function () {
   // углу и считаем точки — у питомца есть и пустые поля, и сам питомец. Не прошла —
   // загружаем заново; три раза подряд — у этого питомца остаётся обычная картинка
   const TRY = 64, dots = new Uint8Array(TRY * TRY * 4), ZERO = new Float32Array(BONES * 8), fails = {}, later = {};
-  let failed = 0, pad = null, clock = 0;
+  let failed = 0, pad = null, clock = 0, looked = 0;
   function sound(t) {
     const p = pose('face');
     gl.viewport(0, 0, TRY, TRY); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -205,8 +205,9 @@ const PetLive = (function () {
     if (fails[src] > 2 || !gl || gl.isContextLost()) return null;
     let t = texs[src];
     const now = Date.now();
-    // Память могли отобрать и потом (игру свернули): то, что на экране, перепроверяем раз в несколько секунд
-    if (t && now - t.seen < 6000) { t.at = ++clock; return t.t; }
+    // Память могли отобрать и потом (игру свернули): то, что на экране, перепроверяем раз в
+    // несколько секунд, по одной за раз — чтобы витрина не дёргалась; после возврата — всё сразу
+    if (t && (now - t.seen < 6000 || (t.seen && now - looked < 200))) { t.at = ++clock; return t.t; }
     if (later[src] > now) return null;
     try {
       if (!t) {
@@ -223,6 +224,7 @@ const PetLive = (function () {
         t = texs[src] = { t: h, at: ++clock, seen: 0 }; order.push(src);
         if (order.length > 32) forget(order.slice().sort((a, b) => texs[a].at - texs[b].at)[0]);
       }
+      looked = now;
       if (!sound(t.t)) {
         if (gl.isContextLost()) return null;
         const was = t.ok;
