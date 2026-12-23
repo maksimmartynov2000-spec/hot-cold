@@ -224,6 +224,8 @@ function petLevelUp(was) {
   el.onclick = () => { el.remove(); openPetModal(kind); };
   document.body.appendChild(el);
   petReact(el.querySelector('.pu-pet'), 'win');
+  // Вспышка — когда карточка уже выехала
+  if (typeof Fx !== 'undefined') setTimeout(() => { if (el.isConnected) Fx.got(el, ['star', 'spark', 'star', 'paper']); }, 330);
   if (typeof sfx === 'function') sfx('level');
   setTimeout(() => el.classList.add('out'), 3400);
   setTimeout(() => el.remove(), 3800);

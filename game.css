@@ -83,12 +83,27 @@ body.has-keys .pcard .p-pips[data-tk]:not([data-tk=""])::after { content: attr(d
 .g-main > .result-box, .g-main > .run-stage { order: 6; }
 .game-pet { position: relative; flex: none; width: min(calc(var(--sh) * 0.98), 32%, 150px); aspect-ratio: 1; margin-left: -6px; cursor: pointer; }
 .game-pet .pet { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.4)); }
+/* Живой питомец меняется каждый кадр — тень-фильтр пересчитывалась бы вместе с ним; под ним есть своя */
+.game-pet .pet.live { filter: none; }
 .foe { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 6px; }
 .foe-face { width: var(--fs); height: var(--fs); box-sizing: border-box; border-radius: 50%; border: 4px solid #fff; overflow: hidden; display: flex; align-items: center; justify-content: center;
   font-size: calc(var(--fs) * 0.5); font-weight: 900; box-shadow: 0 8px 14px rgba(0, 0, 0, 0.4), 0 0 0 0 var(--pc, #fff); transition: box-shadow 0.25s; }
 .foe-face .icon-art { width: 94%; height: 94%; }
 .foe-crown { position: absolute; top: calc(var(--fs) * -0.24); font-size: calc(var(--fs) * 0.34); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .foe-name { display: none; }
+/* Живой портрет: холст поверх рисунка, рисунок под ним спрятан (js/petlive.js) */
+.foe-face, .bi-face { position: relative; }
+.face-cv { position: absolute; left: 50%; top: 50%; width: 108.1%; height: 108.1%; transform: translate(-50%, -50%); pointer-events: none; }
+.live > .icon-art { visibility: hidden; }
+.foe-face::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 6px 10px rgba(255, 255, 255, 0.28), inset 0 -10px 16px rgba(0, 0, 0, 0.22); }
+.foe-fx { position: absolute; left: 50%; bottom: 40%; width: var(--fs); height: var(--fs); transform: translateX(-50%); pointer-events: none; z-index: 2; }
+.foe-fx i { position: absolute; left: calc(50% + var(--x)); bottom: 45%; width: 15%; aspect-ratio: 1; opacity: 0; animation: foePuff 1.3s ease-out var(--d) both; }
+.foe-fx.hot i { border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(255, 214, 180, 0.5) 55%, rgba(255, 180, 120, 0) 72%); }
+.foe-fx.cold i { animation-name: foeFlake; animation-duration: 1.5s; background: conic-gradient(from 0deg, #fff, #bfe6ff, #fff, #bfe6ff, #fff, #bfe6ff, #fff); clip-path: polygon(46% 0, 54% 0, 54% 30%, 78% 14%, 84% 22%, 62% 46%, 100% 46%, 100% 54%, 62% 54%, 84% 78%, 78% 86%, 54% 70%, 54% 100%, 46% 100%, 46% 70%, 22% 86%, 16% 78%, 38% 54%, 0 54%, 0 46%, 38% 46%, 16% 22%, 22% 14%, 46% 30%); }
+.foe-fx.won i { animation-name: foeStar; background: linear-gradient(#fff3a8, #ffb52e); clip-path: polygon(50% 0, 63% 35%, 100% 38%, 71% 61%, 81% 98%, 50% 77%, 19% 98%, 29% 61%, 0 38%, 37% 35%); width: 18%; }
+@keyframes foePuff { 0% { opacity: 0; transform: translateY(20%) scale(0.5); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-260%) scale(1.9); } }
+@keyframes foeFlake { 0% { opacity: 0; transform: translateY(-120%) rotate(0) scale(0.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc((var(--i) - 3) * 12%), 330%) rotate(200deg) scale(1); } }
+@keyframes foeStar { 0% { opacity: 0; transform: scale(0.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc((var(--i) - 3) * 70%), -300%) rotate(140deg) scale(1.1); } }
 .foe.think .foe-face { box-shadow: 0 8px 14px rgba(0, 0, 0, 0.4), 0 0 0 5px var(--pc, #fff); animation: foeThink 1.4s ease-in-out infinite; }
 @keyframes foeThink { 50% { transform: translateY(-5px) rotate(-3deg); } }
 .foe.r-hot .foe-face { animation: foeHot 0.7s ease; }
@@ -404,7 +419,7 @@ body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(
 .at-dark { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
 .at-dark .at-img { filter: brightness(0) opacity(0.62); }
 .at-q { color: rgba(255, 255, 255, 0.6); }
-.at-pet { position: absolute; bottom: -10px; width: 76px; height: 76px; pointer-events: none; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.4)); }
+.at-pet { position: absolute; bottom: -10px; width: 76px; height: 76px; pointer-events: none; }
 .at-pet.l { right: calc(100% + 6px); } .at-pet.r { left: calc(100% + 6px); }
 @media (max-width: 420px) { .at-pet { width: 64px; height: 64px; } .at-pet.l { right: calc(100% - 7px); } .at-pet.r { left: calc(100% - 7px); } }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -470,6 +485,12 @@ body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(
 .pet-up b { font-size: 15px; font-weight: 800; opacity: 0.9; } .pet-up b + span { font-size: 22px; font-weight: 1000; color: #ffe27a; }
 @keyframes puIn { from { transform: translate(-50%, -120%); } }
 @media (prefers-reduced-motion: reduce) { .pet-up { animation: none; } }
+
+/* ---------- эффекты поверх игры (js/fx.js) ---------- */
+.fx-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 130; pointer-events: none; }
+.si-art.got > * { animation: siGot 0.75s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes siGot { 0% { transform: scale(0.7) rotate(-6deg); } 40% { transform: scale(1.18) rotate(4deg); } 70% { transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .si-art.got > * { animation: none; } }
 
 /* ================= ЧАТ =================
    Переписка на весь экран: список прокручивается сам, поле — всегда внизу */

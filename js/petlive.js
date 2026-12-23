@@ -42,8 +42,12 @@ const PetLive = (function () {
     shrimp: { swim: 1, head: [232, 212, 100, 90, 262, 300], b: [B([150, 215, 108, 175, 112, 115, 190, 82, 300, 92, 360, 120], 22, [162, 222], 5, 2.8, 0), B([238, 312, 176, 334], 17, [246, 304], 10, 1.7, 0), B([292, 300, 272, 350], 17, [296, 292], 8, 1.7, 0.25), B([200, 420, 150, 420], 46, [246, 408], 10, 1.5, 0)] },
     shrimp_happy: { swim: 1, head: [220, 212, 96, 88, 250, 300], b: [B([145, 205, 112, 150, 125, 90, 200, 70, 255, 85], 22, [150, 218], 8, 0.9, 0), B([180, 288, 115, 250], 34, [192, 300], 14, 0.45, 0), B([300, 288, 362, 246], 36, [288, 300], -14, 0.45, 0.1), B([190, 410, 130, 415], 46, [230, 398], 13, 0.6, 0)] },
   };
+  // Портрет соперника: рисунков сотни и все разные, поэтому кость одна — верх качается
+  // над низом, плечи дышат; настроение — движением и цветом (MOOD)
+  POSE.face = { face: 1, head: [240, 170, 260, 230, 240, 400], b: [] };
   const UP = { crab: { sand: 1, sunny: 1, deep: 1, star: 1 } };   // у этих обликов краба клешни подняты и в покое
   function poseOf(kind, skin, state) {
+    if (kind === 'face') return 'face';
     if (state === 'happy') return kind + '_happy';
     if (kind === 'crab') return state === 'hot' || state === 'sleepy' || (state === 'idle' && UP.crab[skin]) ? 'crab_up' : 'crab';
     return kind;
@@ -76,7 +80,7 @@ const PetLive = (function () {
     // Весь питомец: наклон, сжатие, сдвиг — от ступней
     'vec2 d=vec2(p.x-240.,p.y-' + FOOT + '.);d=vec2(d.x*G.y,d.y*G.z);float c=cos(G.x),s=sin(G.x);p=vec2(240.+d.x*c-d.y*s+R.z,' + FOOT + '.+d.x*s+d.y*c+G.w);' +
     'gl_Position=vec4((p.x-240.)/' + V / 2 + '.,(240.-p.y)/' + V / 2 + '.,0.,1.);}';
-  const FS = 'precision highp float;varying vec2 v;uniform sampler2D A,C;uniform float M,T,L;uniform vec4 E0,E1,F;uniform vec4 K;uniform float D;' +
+  const FS = 'precision highp float;varying vec2 v;uniform sampler2D A,C;uniform float M,T,L;uniform vec4 E0,E1,F;uniform vec4 K;uniform float D;uniform vec4 N;' +
     'float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}' +
     'float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}' +
     // Искорка о четырёх лучах: в каждой клетке своя, вспыхивает в своё время
@@ -95,7 +99,7 @@ const PetLive = (function () {
     'else if(F.x>1.5){float h=smoothstep(.25,.6,c.r-c.b)*smoothstep(.35,.62,c.r);float n=ns(v*.028+vec2(sin(T*.3)*.6,T*.42)),m=ns(v*.06+vec2(3.,T*.75));float w=n*.65+m*.35;' +
     'c=mix(c,c*(.7+w*.62)+f*pow(w,3.)*.42,h);c+=f*(1.-h)*pow(w,4.)*.12;}' +
     'else if(F.x>.5){float b=v.x*.82+v.y*.57-mod(T*210.,1050.)+230.;c+=f*(exp(-b*b/900.)*.42+exp(-(b-46.)*(b-46.)/160.)*.24)*(.35+l);c+=f*gl(v,60.,.62,T)*.8;}' +
-    'c*=D;gl_FragColor=vec4(clamp(c,0.,1.)*a.a,a.a);}';
+    'c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),N.w)*N.xyz;c*=D;gl_FragColor=vec4(clamp(c,0.,1.)*a.a,a.a);}';
   let gl = null, glc = null, prog = null, loc = null, bad = false, quad = null, idx = null, idxN = 0, npot = false;
   const poses = {}, texs = {}, order = [];
   const still = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
@@ -111,7 +115,7 @@ const PetLive = (function () {
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
       gl.bindAttribLocation(prog, 0, 'P'); gl.bindAttribLocation(prog, 1, 'W0'); gl.bindAttribLocation(prog, 2, 'W1');
       gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
-      gl.useProgram(prog); loc = {}; ['U', 'R', 'G', 'A', 'C', 'M', 'T', 'L', 'E0', 'E1', 'F', 'K', 'D'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
+      gl.useProgram(prog); loc = {}; ['U', 'R', 'G', 'A', 'C', 'M', 'T', 'L', 'E0', 'E1', 'F', 'K', 'D', 'N'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
       const n = GRID + 1, P = new Float32Array(n * n * 2), I = new Uint16Array(GRID * GRID * 6);
       for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++) { P[k++] = x * S / GRID; P[k++] = y * S / GRID; }
       for (let y = 0, k = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const a = y * n + x; I[k++] = a; I[k++] = a + 1; I[k++] = a + n; I[k++] = a + 1; I[k++] = a + n + 1; I[k++] = a + n; }
@@ -124,7 +128,7 @@ const PetLive = (function () {
     return !bad;
   }
   // Телефон отобрал видеопамять: забываем всё, картинки показываем обычные; попробуем ещё раз позже
-  function drop() { gl = null; prog = null; Object.keys(texs).forEach(k => delete texs[k]); order.length = 0; Object.keys(poses).forEach(k => delete poses[k]); document.querySelectorAll('.pet.live').forEach(off); }
+  function drop() { gl = null; prog = null; Object.keys(texs).forEach(k => delete texs[k]); order.length = 0; Object.keys(poses).forEach(k => delete poses[k]); live.forEach(off); }
 
   function segDist(x, y, L) {
     let best = 1e9;
@@ -148,8 +152,12 @@ const PetLive = (function () {
       if (h) { W[k + list.length] = smooth(1.34, .84, r) * smooth(h[5] + 26, h[5] - 34, Y); }
     }
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, W, gl.STATIC_DRAW);
-    return (poses[name] = { buf, list, head: p.head, swim: p.swim, lie: p.lie });
+    return (poses[name] = { buf, list, head: p.head, swim: p.swim, lie: p.lie, face: p.face });
   }
+
+  // Настроение портрета: оттенок (r, g, b) и выцветание
+  const MOOD = { idle: [1, 1, 1, 0], think: [1, 1, 1, 0], happy: [1.07, 1.05, 1, 0], hot: [1.2, .93, .8, 0], cold: [.8, .98, 1.22, .12], sad: [.72, .74, .86, .45] };
+  const src = (a, state) => a.src || file(a.kind, a.skin, state);
 
   // ---------- картинки ----------
   function file(kind, skin, state) { return 'icons/pets/' + kind + (skin ? '_' + skin : '') + (skin && state === 'idle' ? '' : '_' + state) + '.webp'; }
@@ -181,14 +189,15 @@ const PetLive = (function () {
   // ---------- кадр ----------
   // Состояние одного живого питомца: что показываем, что сменяем, когда моргнёт
   function actor(kind, skin, state) { return { kind, skin: skin || null, state: state || 'idle', prev: null, from: -9, seed: Math.random() * 60, blink: 1 + Math.random() * 3, twice: false, twitch: 0 }; }
-  function setState(a, state, now) { if (a.state === state) return; a.prev = a.state; a.state = state; a.from = now; }
+  function setState(a, state, now) { if (a.state === state) return; a.was = a.state; a.prev = a.src ? null : a.state; a.state = state; a.from = now; }
+  const NONE = [[0, 0, 0, 0, 0, 0]];
   const U = new Float32Array(BONES * 8), RAD = Math.PI / 180;
   // Рисует питомца в общий холст размером px×px (левый верхний угол). true — нарисовал
   function render(a, now, px, o) {
     if (!init()) return false;
     o = o || {};
-    const tNow = tex(file(a.kind, a.skin, a.state));
-    const tPrev = a.prev ? tex(file(a.kind, a.skin, a.prev)) : null;
+    const tNow = tex(src(a, a.state));
+    const tPrev = a.prev ? tex(src(a, a.prev)) : null;
     let shown = a.state, mix = 0;
     if (!tNow) { if (!tPrev) return false; shown = a.prev; a.from = now; }           // новая эмоция ещё грузится — держим прежнюю
     else if (tPrev) { mix = 1 - Math.min(1, (now - a.from) / .16); if (mix <= 0) { a.prev = null; mix = 0; } }
@@ -210,9 +219,20 @@ const PetLive = (function () {
       U[i * 8] = h[4]; U[i * 8 + 1] = h[5]; U[i * 8 + 2] = (sw * k + (o.head || 0)) * RAD; U[i * 8 + 5] = -br * 1.6 * k + (sleepy ? 3 : 0);
     }
     let rot = Math.sin(t * .8) * (p.swim ? 3 : p.lie ? 1.4 : .7) * RAD * k, dy = p.swim ? Math.sin(t * 1.7) * 6 * k - 6 : 0, dx = cold ? Math.sin(t * 46) * 2.2 : p.lie ? Math.sin(t * .8) * 2.5 : 0;
+    let sx = 1, sy = 1, N = MOOD.idle;
+    if (p.face) {
+      const s = a.state, q2 = Math.min(1, Math.max(0, (now - a.from) / .3)), A = MOOD[s] || N, P = MOOD[a.was] || N; N = A.map((v, i) => P[i] + (v - P[i]) * q2);
+      // Наклон головы и характер: думает — медленно склоняет голову, радуется — пританцовывает, проиграл — сник
+      const tilt = s === 'think' ? Math.sin(t * 1.7) * 6 + Math.sin(t * .6) * 3 : s === 'happy' ? Math.sin(t * 9) * 7 : s === 'sad' ? 9 + Math.sin(t * 1.2) : s === 'hot' ? Math.sin(t * 6) * 3 : Math.sin(t * 1.1) * 3.2 + Math.sin(t * .43) * 2;
+      U[2] = tilt * RAD * k; U[4] = 0; U[5] = -br * 3.4 * k + (s === 'sad' ? 16 * q2 : 0);
+      rot = s === 'happy' ? Math.sin(t * 4.5) * .06 : Math.sin(t * .8) * .012; dy = s === 'happy' ? -Math.abs(Math.sin(t * 6)) * 20 : 0; dx = s === 'cold' ? Math.sin(t * 46) * 4 : 0;
+      // Раз в несколько секунд — живой жест: кивок с приседанием
+      const c = (t / 6.3) % 1; if ((s === 'idle' || s === 'think') && c < .09) { const w = Math.sin(c / .09 * Math.PI); sy = 1 - w * .05; sx = 1 + w * .035; U[5] += w * 9; }
+      if (s === 'sad') { sy = 1 - .05 * q2; sx = 1 + .03 * q2; }
+    }
     // Моргание
-    let lid = 0; const ek = EYES[a.kind + '_' + a.skin] || EYES[a.kind];
-    if (shown === 'idle') {
+    let lid = 0; const ek = EYES[a.kind + '_' + a.skin] || EYES[a.kind] || NONE;
+    if (shown === 'idle' && ek !== NONE) {
       const d = now - a.blink;
       if (a.blink > now + 9) a.blink = now + 1;
       if (d > .2) { a.twice = !a.twice && Math.random() < .22; a.blink = now + (a.twice ? .12 : 2 + Math.random() * 3.6); }
@@ -227,7 +247,8 @@ const PetLive = (function () {
     gl.bindBuffer(gl.ARRAY_BUFFER, p.buf); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
     gl.uniform4fv(loc.U, U);
     gl.uniform4f(loc.R, br * (hot ? 1.5 : sleepy ? 1.7 : 1) * k, p.lie ? 330 : 345, dx, 0);
-    gl.uniform4f(loc.G, rot + (o.rot || 0), (1 + sq) * (o.sx || 1), (1 - sq) * (o.sy || 1), dy);
+    gl.uniform4f(loc.G, rot + (o.rot || 0), (1 + sq) * sx * (o.sx || 1), (1 - sq) * sy * (o.sy || 1), dy);
+    gl.uniform4f(loc.N, N[0], N[1], N[2], N[3]);
     gl.uniform1f(loc.M, mix); gl.uniform1f(loc.T, t); gl.uniform1f(loc.L, lid); gl.uniform1f(loc.D, o.light === undefined ? 1 : o.light);
     const e0 = ek[0], e1 = ek[1] || [0, 0, 0, 0, 0, 0], f = fxOf(a.kind, a.skin) || [0, 0, 0, 0];
     gl.uniform4f(loc.E0, e0[0], e0[1], e0[2], e0[3]); gl.uniform4f(loc.E1, e1[0], e1[1], e1[2], e1[3]); gl.uniform4f(loc.K, e0[4], e0[5], e1[4], e1[5]); gl.uniform4f(loc.F, f[0], f[1], f[2], f[3]);
@@ -258,7 +279,7 @@ const PetLive = (function () {
   // Каждый .pet на экране получает холст поверх своей картинки. У холста тот же
   // класс pet-img, поэтому прыжки и сальто из styles.css двигают и его
   const live = new Set();
-  let raf = 0, last = 0, tick = 0;
+  let raf = 0, last = 0, tick = 0, slow = 0, prevMs = 0, gapSum = 0, gapN = 0;
   function off(el) { const a = el._live; el.classList.remove('live'); if (a && a.cv) a.cv.remove(); el._live = null; live.delete(el); }
   function scan() {
     if (bad || document.hidden || still() || document.documentElement.classList.contains('spl-on')) { live.forEach(off); return; }
@@ -271,11 +292,31 @@ const PetLive = (function () {
       seen.add(el);
       let a = el._live;
       if (!a) { if (!init()) return; a = el._live = actor(el.dataset.pet, el.dataset.skin || null, el.dataset.state || 'idle'); a.cv = null; }
-      a.px = Math.min(V, Math.max(64, Math.round(r.width * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16));
+      a.px = Math.min(V, Math.max(64, Math.round(r.width * V / S * Math.min(2 - slow * .4, devicePixelRatio || 1) / 16) * 16));
       a.small = r.width < 90;
       live.add(el);
     });
+    // Соперник напротив, портреты в заставке босса: оживает рисунок внутри кружка
+    document.querySelectorAll('.foe-face, .bi-face, .ac-face-live').forEach(el => {
+      const im = el.querySelector(':scope > .icon-art > image'), pic = im && im.getAttribute('href'), r = pic && el.getBoundingClientRect();
+      if (!pic || r.width < 24 || seen.size >= 16) return;
+      if (el.checkVisibility && !el.checkVisibility()) return;
+      seen.add(el);
+      let a = el._live;
+      if (a && (a.src !== pic || (a.cv && a.cv.parentNode !== el))) { off(el); a = null; }
+      if (!a) { if (!init()) return; a = el._live = actor('face', null, el.dataset.state || 'idle'); a.src = pic; a.cv = null; }
+      a.px = Math.min(V, Math.max(64, Math.round(r.width * .94 * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16));
+      live.add(el);
+    });
     live.forEach(el => { if (!seen.has(el)) off(el); });
+    // Эмоции крупного питомца — в видеопамять заранее, по одной за раз: первая
+    // реакция в бою не должна подтормаживать
+    if (gl && live.size && live.size < 5) for (const el of live) {
+      const a = el._live; if (a.src || a.small) continue;
+      const s = ['hot', 'cold', 'happy', 'sad', 'sleepy'].find(x => !texs[file(a.kind, a.skin, x)]);
+      if (s) tex(file(a.kind, a.skin, s));
+      break;
+    }
     if (live.size && !raf) raf = requestAnimationFrame(frame);
   }
   function frame(ms) {
@@ -284,7 +325,10 @@ const PetLive = (function () {
     raf = requestAnimationFrame(frame);
     // Много питомцев сразу (витрина) — через кадр: глазу хватает, телефон не греется
     tick++;
-    if (ms - last < (live.size > 2 ? 30 : 15)) return;
+    // Телефон не успевает (кадры реже 35 в секунду) — питомцы обновляются реже и мельче, игра важнее
+    if (ms - prevMs < 300) { gapSum += ms - prevMs; if (++gapN === 45) { if (gapSum / gapN > 28 && slow < 2) slow++; gapSum = gapN = 0; } }
+    prevMs = ms;
+    if (ms - last < (live.size > 2 ? 30 : 15) + slow * 14) return;
     last = ms;
     const now = ms / 1000;
     live.forEach(el => {
@@ -294,8 +338,8 @@ const PetLive = (function () {
       setState(a, el.dataset.state || 'idle', now);
       if (!render(a, now, a.px)) return;
       if (!a.cv) {
-        const body = el.querySelector('.pet-body'); if (!body) return;
-        a.cv = document.createElement('canvas'); a.cv.className = 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
+        const body = a.src ? el : el.querySelector('.pet-body'); if (!body) return;
+        a.cv = document.createElement('canvas'); a.cv.className = a.src ? 'face-cv' : 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
       }
       if (a.cv.width !== a.px) a.cv.width = a.cv.height = a.px; else a.ctx.clearRect(0, 0, a.px, a.px);
       a.ctx.drawImage(glc, 0, 0, a.px, a.px, 0, 0, a.px, a.px);

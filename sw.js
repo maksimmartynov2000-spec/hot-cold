@@ -51,6 +51,7 @@ const CORE = [
   './js/shop.js',
   './js/pet-art.js',
   './js/pets.js',
+  './js/fx.js',
   './js/stage.js',
   './js/sound.js',
   './js/main.js',

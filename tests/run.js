@@ -6094,6 +6094,8 @@ async function testAdventureBonus(browser) {
     const n = [...Array(50).keys()].find(i => advChar(i).rule === 'penguin');
     BOT_SPEED = 0.05;
     startAdventure(n);
+    // Бонус «ещё ход» под его первым числом оставил бы ход за ним — проверяем не это
+    D.bonuses = [];
     const planned = !!botTimer;
     const t0 = Date.now();
     while (history.length === 0 && Date.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20));
@@ -7010,13 +7012,13 @@ async function testPets(browser) {
     return { text: c.textContent, pet: !!c.querySelector('.pc-pet .pet.pet-badger'), bar: c.querySelector('.pc-bar i').style.width }; });
   check('в меню — Барсук Очкарик, уровень 1, «Ур. 3: Стихия»', card.pet && /Барсук Очкарик/.test(card.text) && /Уровень 1/.test(card.text) &&
     /Ур\. 3: Стихия/.test(card.text) && card.bar === '0%', JSON.stringify(card));
-  // Нажатие на самого питомца — сальто, на карточку — его экран. В облике картинка остаётся своя
+  // Нажатие на самого питомца — сальто, на карточку — его экран. В облике эмоция — тоже в облике
   await page.click('#petCard .pc-pet');
   await page.waitForTimeout(100);
   const flip = await page.evaluate(() => ({ r: document.querySelector('#petCard .pet').classList.contains('r-flip'),
     e: document.querySelector('#petCard .pet').classList.contains('e-happy'), img: document.querySelector('#petCard .pet-img').getAttribute('src'),
     modal: !document.getElementById('petModal').classList.contains('hidden') }));
-  check('нажал на питомца — сальто с радостью, картинка облика на месте, экран не открылся', flip.r && flip.e && flip.img === 'icons/pets/badger_honey.webp' && !flip.modal,
+  check('нажал на питомца — сальто с радостью в своём облике, экран не открылся', flip.r && flip.e && flip.img === 'icons/pets/badger_honey_happy.webp' && !flip.modal,
     JSON.stringify(flip));
   await page.click('#petCard .pc-text');
   await page.waitForTimeout(200);
@@ -7084,7 +7086,7 @@ async function testPets(browser) {
   await page.waitForTimeout(200);
   const star = await page.evaluate(() => ({ stage: document.querySelector('#pmStage .pet').classList.contains('skin-star'),
     img: document.querySelector('#pmStage .pet-img').getAttribute('src'), card: !!document.querySelector('#petCard .pet.skin-star'), skin: petLook.gear.badger.skin }));
-  check('звёздный облик надет: своя картинка, и в меню', star.stage && star.img === 'icons/pets/badger_star.webp' && star.card && star.skin === 'star', JSON.stringify(star));
+  check('звёздный облик надет: своя картинка, и в меню', star.stage && /^icons\/pets\/badger_star(_happy)?\.webp$/.test(star.img) && star.card && star.skin === 'star', JSON.stringify(star));
   await page.click('.pm-tab[data-tab="skins"]');
   await page.click('#pmSkins [data-skin=""]');
   await page.waitForTimeout(200);
