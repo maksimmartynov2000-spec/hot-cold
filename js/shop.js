@@ -294,7 +294,7 @@ function renderShop() {
   // Что сверху: вход, нет сети, или как копить
   const note = document.getElementById('shopNote');
   note.className = 'sh-note' + (shopState === 'ok' ? '' : ' warn');
-  if (shopState === 'guest') note.innerHTML = escapeHtml(S.guest) + ' <button class="btn" type="button" onclick="closeShop(); openLogoutModal()">' + escapeHtml(S.login) + '</button>';
+  if (shopState === 'guest') note.innerHTML = '<span>' + escapeHtml(S.guest) + '</span> <button class="btn" type="button" onclick="closeShop(); openLogoutModal()">' + escapeHtml(S.login) + '</button>';
   else if (shopState === 'off') note.textContent = S.off;
   else note.textContent = shopWallet ? S.today.replace('{n}', shopWallet.today).replace('{m}', shopWallet.cap) : '';
   document.getElementById('shopEarnHead').textContent = S.earnHead;

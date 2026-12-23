@@ -10,6 +10,14 @@
 // нужная, ?splash=мс — длительность. Питомцев оживляет js/petlive.js. Конец
 // заставки, касание и загрузка — runSplash в js/main.js, разметка — index.html,
 // стили — splash.css. Файл стартует раньше остальных скриптов и от них не зависит.
+// Полоса внизу на iPhone: у игры с иконки окно страницы короче экрана ровно на строку
+// состояния. Сколько не хватает — в --gap (styles.css, splash.css); в браузере там 0
+function fitGap() {
+  const h = document.documentElement, S = window.screen, up = innerHeight > innerWidth, a = Math.min(S.width, S.height), b = Math.max(S.width, S.height);   // просто screen — в игре имя открытого экрана
+  const d = navigator.standalone === true && Math.abs(innerWidth - (up ? a : b)) < 2 ? (up ? b : a) - innerHeight : 0, gap = d > 10 && d <= 100 ? d : 0;
+  h.style.setProperty('--gap', gap / (parseFloat(getComputedStyle(h).zoom) || 1) + 'px'); h.classList.toggle('gap', gap > 0);
+}
+fitGap(); addEventListener('resize', fitGap);
 (function () {
   'use strict';
   const el = document.getElementById('splash');

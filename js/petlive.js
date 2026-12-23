@@ -128,7 +128,7 @@ const PetLive = (function () {
     return !bad;
   }
   // Телефон отобрал видеопамять: забываем всё, картинки показываем обычные; попробуем ещё раз позже
-  function drop() { gl = null; prog = null; Object.keys(texs).forEach(k => delete texs[k]); order.length = 0; Object.keys(poses).forEach(k => delete poses[k]); live.forEach(off); }
+  function drop() { gl = null; prog = null; Object.keys(texs).forEach(k => delete texs[k]); order.length = 0; failed = 0; Object.keys(fails).forEach(k => delete fails[k]); Object.keys(poses).forEach(k => delete poses[k]); live.forEach(off); }
 
   function segDist(x, y, L) {
     let best = 1e9;
@@ -163,48 +163,87 @@ const PetLive = (function () {
   function file(kind, skin, state) { return 'icons/pets/' + kind + (skin ? '_' + skin : '') + (skin && state === 'idle' ? '' : '_' + state) + '.webp'; }
   const imgs = {};
   function image(src) {
-    if (!imgs[src]) { const im = new Image(); imgs[src] = im; im.decoding = 'async'; im.src = src; im.onload = () => { im._ok = true; if (im.decode) im.decode().then(() => { im._ok = true; }, () => {}); }; im.onerror = () => { setTimeout(() => { delete imgs[src]; }, 8000); }; }
+    if (!imgs[src]) {
+      const im = imgs[src] = new Image(), ok = () => { im._ok = true; };
+      // Готова — значит, уже распакована: сразу после загрузки Safari может отдать видеокарте пустоту
+      im.onload = () => { if (im.decode) { im.decode().then(ok, ok); setTimeout(ok, 1500); } else ok(); };
+      im.onerror = () => { setTimeout(() => { if (imgs[src] === im) delete imgs[src]; }, 8000); };
+      im.src = src;
+    }
     return imgs[src];
   }
-  // Готовая текстура или null, пока картинка в пути
-  function tex(src) {
-    const t = texs[src];
-    if (t) { t.at = ++clock; return t.t; }
-    const im = image(src);
-    if (!im._ok) return null;
-    try {
-      let from = im;
-      if (!npot) { from = document.createElement('canvas'); from.width = from.height = 512; from.getContext('2d').drawImage(im, 0, 0, 512, 512); }
-      const h = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, h);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      texs[src] = { t: h, at: ++clock }; order.push(src);
-      if (order.length > 40) { order.sort((a, b) => texs[a].at - texs[b].at); const old = order.shift(); gl.deleteTexture(texs[old].t); delete texs[old]; }
-      return h;
-    } catch (e) { bad = true; gl = null; document.querySelectorAll('.pet.live').forEach(off); return null; }
+  // Safari на iPhone иногда молча не кладёт картинку в видеопамять, и вместо питомца
+  // выходит чёрный квадрат. Поэтому каждая картинка проверяется: рисуем её маленькой в
+  // углу и считаем точки — у питомца есть и пустые поля, и сам питомец. Не прошла —
+  // загружаем заново; три раза подряд — у этого питомца остаётся обычная картинка
+  const TRY = 64, dots = new Uint8Array(TRY * TRY * 4), ZERO = new Float32Array(BONES * 8), fails = {}, later = {};
+  let failed = 0, pad = null, clock = 0, looked = 0;
+  function sound(t) {
+    const p = pose('face');
+    gl.viewport(0, 0, TRY, TRY); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    wire(p);
+    gl.uniform4fv(loc.U, ZERO); gl.uniform4f(loc.R, 0, 345, 0, 0); gl.uniform4f(loc.G, 0, 1, 1, 0); gl.uniform4f(loc.N, 1, 1, 1, 0); gl.uniform4f(loc.F, 0, 0, 0, 0);
+    gl.uniform1f(loc.M, 0); gl.uniform1f(loc.T, 0); gl.uniform1f(loc.L, 0); gl.uniform1f(loc.D, 1);
+    gl.drawElements(gl.TRIANGLES, idxN, gl.UNSIGNED_SHORT, 0);
+    gl.readPixels(0, 0, TRY, TRY, gl.RGBA, gl.UNSIGNED_BYTE, dots);
+    let clear = 0, full = 0, black = 0;
+    const m = Math.ceil(PAD * TRY / V) + 1;   // поля холста не в счёт: только сама картинка
+    for (let y = m; y < TRY - m; y++) for (let x = m; x < TRY - m; x++) { const i = (y * TRY + x) * 4; if (dots[i + 3] < 12) clear++; else if (dots[i + 3] > 200) { full++; if (dots[i] + dots[i + 1] + dots[i + 2] < 6) black++; } }
+    const all = (TRY - 2 * m) * (TRY - 2 * m);
+    return clear > all * .03 && full > all * .07 && black < full * .8;
   }
-  let clock = 0;
+  function wire(p) {
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, p.buf); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+  }
+  function forget(src) { const t = texs[src]; if (!t) return; gl.deleteTexture(t.t); delete texs[src]; order.splice(order.indexOf(src), 1); }
+  function give() { bad = true; gl = null; live.forEach(off); }   // живых питомцев этот телефон не тянет — остаются картинки
+  // Готовая проверенная текстура или null, пока картинка в пути
+  function tex(src) {
+    if (fails[src] > 2 || !gl || gl.isContextLost()) return null;
+    let t = texs[src];
+    const now = Date.now();
+    // Память могли отобрать и потом (игру свернули): то, что на экране, перепроверяем раз в
+    // несколько секунд, по одной за раз — чтобы витрина не дёргалась; после возврата — всё сразу
+    if (t && (now - t.seen < 6000 || (t.seen && now - looked < 200))) { t.at = ++clock; return t.t; }
+    if (later[src] > now) return null;
+    try {
+      if (!t) {
+        const im = image(src);
+        if (!im._ok) return null;
+        // Через обычный холст: он распаковывает картинку сам и отдаёт видеокарте готовые точки
+        const n = npot ? S : 512;
+        if (!pad) { pad = document.createElement('canvas'); pad.width = pad.height = n; }
+        const g = pad.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, n, n); g.drawImage(im, 0, 0, n, n);
+        const h = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, h);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pad); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        t = texs[src] = { t: h, at: ++clock, seen: 0 }; order.push(src);
+        if (order.length > 32) forget(order.slice().sort((a, b) => texs[a].at - texs[b].at)[0]);
+      }
+      looked = now;
+      if (!sound(t.t)) {
+        if (gl.isContextLost()) return null;
+        const was = t.ok;
+        forget(src); delete imgs[src];
+        if (was) return null;                      // была цела, а потом стёрлась — просто загрузим снова
+        fails[src] = (fails[src] || 0) + 1; later[src] = now + 300 * fails[src];
+        if (++failed > 12) give();                 // не легла ни одна
+        return null;
+      }
+      fails[src] = failed = 0; t.ok = true; t.at = ++clock; t.seen = now;
+      return t.t;
+    } catch (e) { give(); return null; }
+  }
 
   // ---------- кадр ----------
   // Состояние одного живого питомца: что показываем, что сменяем, когда моргнёт
   function actor(kind, skin, state) { return { kind, skin: skin || null, state: state || 'idle', prev: null, from: -9, seed: Math.random() * 60, blink: 1 + Math.random() * 3, twice: false, twitch: 0 }; }
   function setState(a, state, now) { if (a.state === state) return; a.was = a.state; a.prev = a.src ? null : a.state; a.state = state; a.from = now; }
   const NONE = [[0, 0, 0, 0, 0, 0]];
-  // Первый кадр проверяем: видеокарта могла промолчать об ошибке и ничего не
-  // нарисовать — тогда живой холст закрыл бы картинку пустотой. Пусто несколько
-  // раз подряд — остаёмся с обычными картинками
-  let sure = false, empty = 0;
-  function proof(px) {
-    try {
-      const q = document.createElement('canvas'); q.width = q.height = 8;
-      const g = q.getContext('2d'); g.drawImage(glc, px * .4, px * .45, px * .2, px * .2, 0, 0, 8, 8);
-      const d = g.getImageData(0, 0, 8, 8).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i];
-      if (a / 64 > 60) return (sure = true);
-    } catch (e) { return (sure = true); }
-    if (++empty > 4) { bad = true; gl = null; live.forEach(off); }
-    return false;
-  }
   const U = new Float32Array(BONES * 8), RAD = Math.PI / 180;
   // Рисует питомца в общий холст размером px×px (левый верхний угол). true — нарисовал
   function render(a, now, px, o) {
@@ -213,7 +252,7 @@ const PetLive = (function () {
     const tNow = tex(src(a, a.state));
     const tPrev = a.prev ? tex(src(a, a.prev)) : null;
     let shown = a.state, mix = 0;
-    if (!tNow) { if (!tPrev) return false; shown = a.prev; a.from = now; }           // новая эмоция ещё грузится — держим прежнюю
+    if (!tNow) { if (!tPrev || !gl || fails[src(a, a.state)] > 2) return false; shown = a.prev; a.from = now; }           // новая эмоция ещё грузится — держим прежнюю
     else if (tPrev) { mix = 1 - Math.min(1, (now - a.from) / .16); if (mix <= 0) { a.prev = null; mix = 0; } }
     const p = pose(poseOf(a.kind, a.skin, shown)), t = now + a.seed, k = o.k === undefined ? 1 : o.k;
     // Смена эмоции: присел — распрямился
@@ -256,9 +295,7 @@ const PetLive = (function () {
     gl.viewport(0, glc.height - px, px, px);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tNow || tPrev); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mix > 0 ? tPrev : (tNow || tPrev));
-    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, p.buf); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+    wire(p);
     gl.uniform4fv(loc.U, U);
     gl.uniform4f(loc.R, br * (hot ? 1.5 : sleepy ? 1.7 : 1) * k, p.lie ? 330 : 345, dx, 0);
     gl.uniform4f(loc.G, rot + (o.rot || 0), (1 + sq) * sx * (o.sx || 1), (1 - sq) * sy * (o.sy || 1), dy);
@@ -267,7 +304,7 @@ const PetLive = (function () {
     const e0 = ek[0], e1 = ek[1] || [0, 0, 0, 0, 0, 0], f = fxOf(a.kind, a.skin) || [0, 0, 0, 0];
     gl.uniform4f(loc.E0, e0[0], e0[1], e0[2], e0[3]); gl.uniform4f(loc.E1, e1[0], e1[1], e1[2], e1[3]); gl.uniform4f(loc.K, e0[4], e0[5], e1[4], e1[5]); gl.uniform4f(loc.F, f[0], f[1], f[2], f[3]);
     gl.drawElements(gl.TRIANGLES, idxN, gl.UNSIGNED_SHORT, 0);
-    return sure || proof(px);
+    return true;
   }
   // Питомец в чужой холст (заставка): x, y — середина ступней, w — ширина картинки, o.flip — смотрит влево, o.turn — поворот всего
   function draw(ctx, a, now, x, y, w, o) {
@@ -350,7 +387,8 @@ const PetLive = (function () {
       if (!a) return;
       if (a.small && live.size > 6 && (tick + (a.seed | 0)) & 1) return;
       setState(a, el.dataset.state || 'idle', now);
-      if (!render(a, now, a.px)) return;
+      // Картинка этой эмоции не загружается совсем — показываем обычную
+      if (!render(a, now, a.px)) { if (a.on && fails[src(a, a.state)] > 2) off(el); return; }
       if (!a.cv) {
         const body = a.src ? el : el.querySelector('.pet-body'); if (!body) return;
         a.cv = document.createElement('canvas'); a.cv.className = a.src ? 'face-cv' : 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
@@ -361,7 +399,12 @@ const PetLive = (function () {
     });
   }
   let timer = 0;
-  function start() { if (timer || typeof document === 'undefined') return; timer = setInterval(scan, 250); scan(); }
+  function start() {
+    if (timer || typeof document === 'undefined') return;
+    timer = setInterval(scan, 250); scan();
+    // Вернулись в игру — первым же кадром проверяем всё заново
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) order.forEach(k => { texs[k].seen = 0; }); });
+  }
   function warm(kind, skin) { if (kind) ['idle', 'happy', 'sad', 'cold', 'hot', 'sleepy'].forEach(s => image(file(kind, skin, s))); }
   return { start, scan, draw, render, actor, setState, file, image, warm, fxOf, ready: () => init(), canvas: () => glc, live: () => live.size, POSE, EYES };
 })();

@@ -178,11 +178,11 @@ body.has-keys .pcard .p-pips[data-tk]:not([data-tk=""])::after { content: attr(d
 .board:not(.over) .history-item .h-guess { font-size: 18px; line-height: 1.2; }
 .board:not(.over) .history-item .h-label { font-size: 11px; white-space: nowrap; }
 .board:not(.over) .history-item .h-who { display: none; }
-.board.over .g-side { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+.board.over .g-side { padding-bottom: calc(18px + var(--sab)); }
 
 /* ---------- низ: поле и кнопки ---------- */
 .g-dock { position: sticky; bottom: var(--kb, 0px); z-index: 20; display: flex; flex-direction: column; gap: 8px; margin: 0 -12px;
-  padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); }
+  padding: 6px 12px calc(10px + var(--sab)); background: var(--panel); }
 body.kb-open .g-dock { padding-bottom: 10px; }
 #screenGame :is(.guess-section, .final-box, .forced-turn) { margin: 0; }
 #screenGame :is(.final-box, .forced-turn) { padding: 10px; }
@@ -274,7 +274,7 @@ body.kb-open .g-dock { padding-bottom: 10px; }
   .g-side { gap: 5px; padding-top: 4px; }
   #screenGame .info-bar { min-height: 38px; padding-top: 2px; padding-bottom: 2px; }
   #screenGame :is(#guessInput, #finalInput, #tSubmitGuess, #tFinalSubmit), .dock-wait { min-height: 44px; }
-  .g-dock { gap: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .g-dock { gap: 6px; padding-bottom: calc(6px + var(--sab)); }
   .key { height: 36px; font-size: 20px; border-radius: 11px; }
   .nl-tip { display: none; }
   .stage { min-height: 96px; --fs: min(calc(var(--sh) * 0.5), 88px); }
@@ -314,7 +314,7 @@ body.kb-open .g-dock { padding-bottom: 10px; }
    Сверху сцена с питомцем, под ней большая карточка Приключения и три плитки */
 body.on-mode { padding: 0; }
 body.on-mode { --top: calc(56px + env(safe-area-inset-top)); }
-body.on-mode .card { max-width: none !important; padding: 0 0 calc(96px + env(safe-area-inset-bottom)); }
+body.on-mode .card { max-width: none !important; padding: 0 0 calc(96px + var(--sab)); }
 body.on-mode #updateBanner { margin: calc(10px + env(safe-area-inset-top)) 14px 8px; }
 /* Шапка лежит поверх сцены: небо начинается от самого верха экрана */
 body.on-mode .top-controls { position: relative; z-index: 3; box-sizing: border-box; height: var(--top); max-width: 640px; margin: 0 auto calc(-1 * var(--top)); padding: calc(18px + env(safe-area-inset-top)) 14px 0; align-items: center; justify-content: space-between; flex-wrap: nowrap; }
@@ -382,7 +382,7 @@ body.on-mode .top-controls .header { margin: 0; }
   body.on-mode .top-controls { max-width: none; padding-left: calc(16px + env(safe-area-inset-left)); padding-right: calc(16px + env(safe-area-inset-right)); }
   #screenMode:not(.hidden) { display: grid; grid-template-columns: 36% 1fr; align-items: start; padding: 0 calc(8px + env(safe-area-inset-right)) 0 env(safe-area-inset-left); }
   .menu-hero { position: sticky; top: 0; --hero: calc(var(--app-h, 100vh) - 130px); }
-  .hero-bg { position: fixed; inset: 0; width: auto; margin: 0; border-radius: 0; }
+  .hero-bg { position: fixed; inset: 0 0 calc(-1 * var(--gap, 0px)); width: auto; margin: 0; border-radius: 0; }
   .hero-trio { width: 100%; }
   .hero-trio .pc-mini { width: 36%; min-width: 0; }
   .menu-hero .pc-bar { display: none; }
@@ -396,7 +396,7 @@ body.on-mode .top-controls .header { margin: 0; }
 
 /* ================= КАРТА ПРИКЛЮЧЕНИЯ ================= */
 body.on-adventure { padding: 0; }
-body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(safe-area-inset-top)) 0 calc(74px + env(safe-area-inset-bottom)); }
+body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(safe-area-inset-top)) 0 calc(74px + var(--sab)); }
 #screenAdventure > :not(#advMap) { margin-left: 16px; margin-right: 16px; }
 #screenAdventure.hidden { display: none; }
 .adv-world { position: relative; margin: 0; contain-intrinsic-size: auto 1014px; }
@@ -431,7 +431,7 @@ body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(
 .at-pet .pet { width: 100%; height: 100%; }
 
 /* ---------- Вы против босса ---------- */
-.boss-intro { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; color: #fff; text-align: center;
+.boss-intro { position: fixed; inset: 0 0 calc(-1 * var(--gap, 0px)); z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; color: #fff; text-align: center;
   background: #1a1247 center bottom / cover no-repeat; animation: biIn 0.25s ease-out; cursor: pointer; overflow: hidden; }
 .boss-intro.out { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 @keyframes biIn { from { opacity: 0; } }
@@ -488,14 +488,14 @@ body.on-adventure .card { max-width: 720px !important; padding: calc(12px + env(
 @media (prefers-reduced-motion: reduce) { .pet-up { animation: none; } }
 
 /* ---------- эффекты поверх игры (js/fx.js) ---------- */
-.fx-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 130; pointer-events: none; }
+.fx-layer { position: fixed; inset: 0; width: 100%; height: calc(100% + var(--gap, 0px)); z-index: 130; pointer-events: none; }
 .si-art.got > * { animation: siGot 0.75s cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes siGot { 0% { transform: scale(0.7) rotate(-6deg); } 40% { transform: scale(1.18) rotate(4deg); } 70% { transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .si-art.got > * { animation: none; } }
 
 /* ================= ЧАТ =================
    Переписка на весь экран: список прокручивается сам, поле — всегда внизу */
-body.on-chat .card { display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; height: calc(var(--app-h, 100vh) - var(--kb, 0px)); padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+body.on-chat .card { display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; height: calc(var(--app-h, 100vh) - var(--kb, 0px)); padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(74px + var(--sab)); }
 body.on-chat { padding-top: 0; padding-bottom: 0; }
 body.on-chat.kb-open .card { padding-bottom: 10px; }
 #screenChat:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }

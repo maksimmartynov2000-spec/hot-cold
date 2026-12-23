@@ -58,6 +58,16 @@ html {
   height: 100%;
 }
 
+/* Игра с иконки на iPhone: окно страницы короче экрана на строку состояния, и
+   внизу остаётся полоса, до которой не достаёт ни меню, ни затемнение. Её высоту
+   (--gap) меряет js/splash.js. Меню и окна продолжаются под полосу, кнопки в неё
+   не заходят; сама полоса — в цвет того, что над ней. --sab — отступ от полоски
+   «Домой»: она внутри этой полосы, второй раз отступать не нужно */
+:root { --sab: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--gap, 0px))); }
+html.gap { background-color: #120d2f; }
+html.gap:has(body.on-game) { background: #1a1247; }
+html.gap:has(.modal-backdrop:not(.hidden)) { background-color: #090a1c; }
+
 /* Фон живёт на html и прибит к экрану: на body его высота считалась от экрана,
    а не от всей страницы, и ниже первого экрана вместо градиента шла плоская
    тёмная заливка — при длинной истории попыток был виден шов */
@@ -82,7 +92,7 @@ body {
   font-family: 'Nunito', system-ui, -apple-system, sans-serif;
   padding: calc(12px + env(safe-area-inset-top))
            calc(12px + env(safe-area-inset-right))
-           calc(12px + env(safe-area-inset-bottom))
+           calc(12px + var(--sab))
            calc(12px + env(safe-area-inset-left));
 }
 
@@ -177,7 +187,7 @@ body {
 
 .modal-backdrop {
   position: fixed;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--gap, 0px));
   background: rgba(6, 8, 24, 0.78);
   display: flex;
   align-items: center;
@@ -186,7 +196,7 @@ body {
      прозрачная строка состояния): окно отступает от них, от «чёлки» и от
      полоски «Домой», иначе его верх размыт под строкой состояния */
   padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
-           calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+           calc(20px + var(--sab) + var(--gap, 0px)) calc(20px + env(safe-area-inset-left));
   z-index: 50;
 }
 .modal-card {
@@ -194,8 +204,8 @@ body {
   max-width: 320px;
   /* Профиль вырос: иконки, смена имени и PIN. На невысоком экране окно
      прокручивается само, а не уезжает за край */
-  max-height: calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100vh - 40px - env(safe-area-inset-top) - var(--sab));
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top) - var(--sab));
   overflow-y: auto;
   background: var(--surface);
   /* окно живёт за пределами .card, свой цвет текста ему нужен явно —
@@ -1643,8 +1653,8 @@ input[type=number], input[type=text], input[type=password], select.field {
 body:not(.on-mode) .top-controls { display: none; }
 
 /* Нижнее меню */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: space-around;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--bar);
+.tabbar { position: fixed; left: 0; right: 0; bottom: calc(-1 * var(--gap, 0px)); z-index: 50; display: flex; justify-content: space-around;
+  padding: 8px 12px calc(8px + var(--sab) + var(--gap, 0px)); background: var(--bar);
   border-top: 1px solid rgb(var(--ink) / 0.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 body.on-game .tabbar { display: none; }
 .tab { all: unset; flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -2408,7 +2418,7 @@ select.field.chipped { position: absolute; width: 1px; height: 1px; opacity: 0; 
    Нижнее меню — в одну строку (значок рядом с подписью): по высоте вдвое
    ниже. Испытание и Приключение — в две колонки, как на iPad */
 @media (orientation: landscape) and (max-height: 500px) {
-  .tabbar { padding: 3px 12px calc(3px + env(safe-area-inset-bottom)); }
+  .tabbar { padding: 3px 12px calc(3px + var(--sab) + var(--gap, 0px)); }
   .tab { flex-direction: row; justify-content: center; align-items: center; gap: 8px; min-height: 42px; }
   .card { padding-bottom: 64px; }
   .card { padding-top: 4px; }
@@ -2512,10 +2522,10 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 /* На планшете вся игра увеличена (zoom у html), а высота экрана в CSS — без
    увеличения: делим на тот же множитель, иначе карточка снова выше экрана */
 @media (min-width: 744px) and (pointer: coarse) {
-  .adv-card { max-height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 1.3 - 40px); }
+  .adv-card { max-height: calc((100dvh - env(safe-area-inset-top) - var(--sab)) / 1.3 - 40px); }
 }
 @media (min-width: 1024px) and (pointer: coarse) {
-  .adv-card { max-height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 1.25 - 40px); }
+  .adv-card { max-height: calc((100dvh - env(safe-area-inset-top) - var(--sab)) / 1.25 - 40px); }
 }
 
 /* ---- Приключение: 50 миров ----
@@ -2548,8 +2558,8 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 
 /* Окно магазина: кошелёк сверху, разделы, витрина, как копить */
 .shop-card { max-width: 380px; display: flex; flex-direction: column; overflow: hidden; padding-left: 14px; padding-right: 14px;
-  height: calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  height: calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: 860px; }
+  height: calc(100vh - 40px - env(safe-area-inset-top) - var(--sab));
+  height: calc(100dvh - 40px - env(safe-area-inset-top) - var(--sab)); max-height: 860px; }
 .sh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   margin: 0 -14px; padding: 2px 14px 6px; }
 .sh-ok { flex: none; margin-top: 12px; }
@@ -2562,8 +2572,8 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 .sw-chip.gem b { color: #7dd3fc; }
 .sh-note { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: left; line-height: 1.4; }
 .sh-note:empty { display: none; }
-.sh-note.warn { padding: 8px 10px; border-radius: 12px; background: rgb(var(--ink) / 0.06); color: var(--text); font-size: 13px; }
-.sh-note .btn { padding: 6px 12px; font-size: 13px; margin-left: 6px; vertical-align: middle; }
+.sh-note.warn { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgb(var(--ink) / 0.06); color: var(--text); font-size: 13px; }
+.sh-note .btn { flex: none; width: auto; margin: 0; padding: 8px 16px; font-size: 13px; }
 .sh-tabs { flex: none; display: flex; gap: 4px; margin: 10px -2px 8px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
 .sh-tabs::-webkit-scrollbar { display: none; }
 .sh-tab { all: unset; flex: 1 0 auto; cursor: pointer; padding: 7px 6px; border-radius: 999px; background: var(--tile);
