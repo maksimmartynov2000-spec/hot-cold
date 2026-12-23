@@ -26,10 +26,11 @@ function serve() {
 (async () => {
   const { server, port } = await serve();
   const browser = await chromium.launch(launchOptions());
-  const open = async extra => {
+  const open = async (extra, init) => {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }, extra || {}));
     const page = await ctx.newPage();
     page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    if (init) await page.addInitScript(init);
     await applyStub(page, { lang: 'ru', user: 'Максим' });
     await page.goto('http://127.0.0.1:' + port + '/index.html');
     await page.waitForTimeout(300);
@@ -92,6 +93,15 @@ function serve() {
     check('ушли с доски — салюта нет', await page.evaluate(async () => { quitToMenu(); showScreen('mode'); await new Promise(r => setTimeout(r, 900)); return !document.querySelector('.fx-layer'); }));
     await page.evaluate(() => { const k = myPet(), was = {}; was[k] = 0; petLook.xp[k] = 900; petLevelUp(was); });
     check('новый уровень: карточка и вспышка', await page.waitForFunction(() => !!document.getElementById('petUp') && Fx.count() > 10, null, { timeout: 3000 }).then(() => true, () => false));
+    await page.context().close();
+  })());
+
+  // ---------- видеокарта молча не рисует ----------
+  tasks.push((async () => {
+    const page = await open({}, () => { ['WebGLRenderingContext', 'WebGL2RenderingContext'].forEach(n => { if (window[n]) window[n].prototype.drawElements = () => {}; }); });
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => ({ live: PetLive.live(), cvs: document.querySelectorAll('.pet-cv, .face-cv').length, img: getComputedStyle(document.querySelector('#screenMode .pet img.pet-img')).visibility }));
+    check('видеокарта рисует пустоту — питомец остаётся обычной картинкой', r.live === 0 && r.cvs === 0 && r.img === 'visible', JSON.stringify(r));
     await page.context().close();
   })());
 

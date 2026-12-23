@@ -191,10 +191,24 @@ const PetLive = (function () {
   function actor(kind, skin, state) { return { kind, skin: skin || null, state: state || 'idle', prev: null, from: -9, seed: Math.random() * 60, blink: 1 + Math.random() * 3, twice: false, twitch: 0 }; }
   function setState(a, state, now) { if (a.state === state) return; a.was = a.state; a.prev = a.src ? null : a.state; a.state = state; a.from = now; }
   const NONE = [[0, 0, 0, 0, 0, 0]];
+  // Первый кадр проверяем: видеокарта могла промолчать об ошибке и ничего не
+  // нарисовать — тогда живой холст закрыл бы картинку пустотой. Пусто несколько
+  // раз подряд — остаёмся с обычными картинками
+  let sure = false, empty = 0;
+  function proof(px) {
+    try {
+      const q = document.createElement('canvas'); q.width = q.height = 8;
+      const g = q.getContext('2d'); g.drawImage(glc, px * .4, px * .45, px * .2, px * .2, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i];
+      if (a / 64 > 60) return (sure = true);
+    } catch (e) { return (sure = true); }
+    if (++empty > 4) { bad = true; gl = null; live.forEach(off); }
+    return false;
+  }
   const U = new Float32Array(BONES * 8), RAD = Math.PI / 180;
   // Рисует питомца в общий холст размером px×px (левый верхний угол). true — нарисовал
   function render(a, now, px, o) {
-    if (!init()) return false;
+    if (!init() || !gl) return false;
     o = o || {};
     const tNow = tex(src(a, a.state));
     const tPrev = a.prev ? tex(src(a, a.prev)) : null;
@@ -253,7 +267,7 @@ const PetLive = (function () {
     const e0 = ek[0], e1 = ek[1] || [0, 0, 0, 0, 0, 0], f = fxOf(a.kind, a.skin) || [0, 0, 0, 0];
     gl.uniform4f(loc.E0, e0[0], e0[1], e0[2], e0[3]); gl.uniform4f(loc.E1, e1[0], e1[1], e1[2], e1[3]); gl.uniform4f(loc.K, e0[4], e0[5], e1[4], e1[5]); gl.uniform4f(loc.F, f[0], f[1], f[2], f[3]);
     gl.drawElements(gl.TRIANGLES, idxN, gl.UNSIGNED_SHORT, 0);
-    return true;
+    return sure || proof(px);
   }
   // Питомец в чужой холст (заставка): x, y — середина ступней, w — ширина картинки, o.flip — смотрит влево, o.turn — поворот всего
   function draw(ctx, a, now, x, y, w, o) {
