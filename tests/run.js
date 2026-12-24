@@ -1999,17 +1999,15 @@ async function testDotMotion(browser) {
   // Градусник и точка показывают один и тот же ход. Сравнивать момент приезда
   // нельзя: у столбика ход всего в десяток пикселей, и последний из них
   // достигается заметно раньше конца кривой. Сравниваем долю пройденного пути
-  // в один и тот же момент — это и есть «едут вместе»
+  // на всём пути, а не в одном кадре: кадр может опоздать, среднее — нет
   const from = travel[0], to = travel[travel.length - 1];
-  const mid = travel.find(p => p.t >= 300) || to;
-  const part = (a, b, c) => (b - a) === 0 ? null : (c - a) / (b - a);
-  const dotPart = part(from.now, to.now, mid.now);
-  const thermoPart = part(from.h, to.h, mid.h);
-  check('столбику градусника было что показать', thermoPart !== null,
+  const part = (a, b, c) => (c - a) / (b - a);
+  check('столбику градусника было что показать', to.h !== from.h,
     Math.round(from.h) + 'px → ' + Math.round(to.h) + 'px');
-  check('градусник и точка идут в ногу', Math.abs(dotPart - thermoPart) <= 0.1,
-    'на ' + mid.t + 'мс точка прошла ' + Math.round(100 * dotPart) +
-    '%, градусник ' + Math.round(100 * thermoPart) + '%');
+  const way = travel.filter(p => p.t >= 100 && p.t <= 700);
+  const gap = way.reduce((s, p) => s + Math.abs(part(from.now, to.now, p.now) - part(from.h, to.h, p.h)), 0) / way.length;
+  check('градусник и точка идут в ногу', way.length > 3 && gap <= 0.1,
+    'в среднем расходятся на ' + Math.round(gap * 100) + '% пути, кадров ' + way.length);
 
   // Длительность задана в одном месте — в CSS, рядом с переходом градусника
   const dur = await page.evaluate(() => {

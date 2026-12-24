@@ -377,7 +377,8 @@ const PetLive = (function () {
     // реакция в бою не должна подтормаживать
     if (gl && live.size && live.size < 5) for (const el of live) {
       const a = el._live; if (a.src || a.small || a.hold) continue;
-      const s = ['hot', 'cold', 'happy', 'sad', 'sleepy'].find(x => !texs[file(a.kind, a.skin, x)]);
+      // Та, что не легла трижды, очередь не держит: дальше — следующая
+      const s = ['hot', 'cold', 'happy', 'sad', 'sleepy'].find(x => { const f = file(a.kind, a.skin, x); return !texs[f] && !(fails[f] > 2); });
       if (s) tex(file(a.kind, a.skin, s));
       break;
     }

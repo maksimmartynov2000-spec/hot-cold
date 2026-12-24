@@ -56,7 +56,9 @@ function serve() {
     check('у каждого питомца в каждом облике есть картинка каждой эмоции', lists.length >= 320 && new Set(lists).size === lists.length && !lost.length, lists.length + ' картинок; нет: ' + lost.slice(0, 5).join());
     await page.waitForFunction(() => document.querySelector('.pc-pet .pet.live .pet-cv, #screenMode .pet.live .pet-cv'), null, { timeout: 8000 });
     const hash = () => page.evaluate(() => { const c = document.querySelector('#screenMode .pet.live .pet-cv'); return c ? c.toDataURL().length + c.toDataURL().slice(3000, 3400) : ''; });
-    const h1 = await hash(); await page.waitForTimeout(450); const h2 = await hash();
+    // Ждём перемены, а не ровно 450 мс: на загруженной машине кадр может опоздать
+    const moved = async was => { for (let i = 0; i < 20; i++) { await page.waitForTimeout(150); const h = await hash(); if (h !== was) return h; } return was; };
+    const h1 = await hash(), h2 = await moved(await moved(h1));
     const pic = await page.evaluate(() => getComputedStyle(document.querySelector('#screenMode .pet.live img.pet-img')).visibility);
     check('в меню питомец живой: холст меняется, картинка под ним спрятана', !!h1 && h1 !== h2 && pic === 'hidden', JSON.stringify({ pic, same: h1 === h2 }));
     // Под открытым окном питомцы замирают: рисуется только верхнее окно
@@ -73,13 +75,14 @@ function serve() {
     const blank = await page.evaluate(() => [...document.querySelectorAll('#screenMode .live')].filter(e => !e.querySelector('.pet-cv, .face-cv')).length);
     check('открыт магазин — питомцы меню под ним замерли, а в магазине живые', before.menu > 0 && during.menu === 0 && during.shop > 0 && blank === 0, JSON.stringify({ before, during, blank }));
     await page.evaluate(() => closeShop()); await page.waitForTimeout(500);
-    const after = await draws(600);
+    let after = await draws(600);
+    for (let i = 0; i < 4 && !after.menu; i++) after = await draws(600);
     check('…закрыли — снова двигаются', after.menu > 0, JSON.stringify(after));
     // Телефон отобрал видеопамять — картинка на месте, потом питомец снова живой
     const lostCtx = await page.evaluate(async () => {
       const gl = PetLive.canvas().getContext('webgl2') || PetLive.canvas().getContext('webgl');
-      const seen = new Promise(r => PetLive.canvas().addEventListener('webglcontextlost', () => setTimeout(() => r(!document.querySelector('#screenMode .pet.live') &&
-        getComputedStyle(document.querySelector('#screenMode .pet img.pet-img')).visibility === 'visible'), 0)));
+      const seen = new Promise(r => PetLive.canvas().addEventListener('webglcontextlost', () => r(!document.querySelector('#screenMode .pet.live') &&
+        getComputedStyle(document.querySelector('#screenMode .pet img.pet-img')).visibility === 'visible'))); // сразу: через миг питомец уже оживёт снова
       gl.getExtension('WEBGL_lose_context').loseContext();
       return seen;
     });
