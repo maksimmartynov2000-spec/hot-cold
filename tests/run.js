@@ -7246,6 +7246,77 @@ async function testSound(browser) {
   await page.context().close();
 }
 
+// Заставка пишет в телефон свой ключ раньше, чем игра решает, новичок ли это. С 17 по 24
+// декабря 2026 новички из-за этого считались старыми игроками и обучения не видели
+async function testNewbieSplash(browser) {
+  console.log('\nНовичок и заставка');
+  const ALL = JSON.stringify(['extra', 'fog', 'blind', 'near']);
+  const HURT = JSON.stringify({ done: [], skipped: true, veteran: true, invited: false });
+  // keys — что лежит в телефоне до запуска
+  const open = async (keys, query) => {
+    const context = await browser.newContext({ viewport: PHONE });
+    const page = await context.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    await page.addInitScript(k => { if (sessionStorage.getItem('t_set')) return; sessionStorage.setItem('t_set', '1'); Object.keys(k).forEach(x => localStorage.setItem(x, k[x])); }, keys || {});
+    await applyStub(page, { newbie: true, freshSetup: true });
+    await page.goto(GAME_URL + (query === undefined ? '?splash=900&scene=2' : query));
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 14000 });
+    return page;
+  };
+  const look = page => page.evaluate(() => ({ card: !document.getElementById('tutCard').classList.contains('hidden'), friends: onlineOpen(),
+    seen: localStorage.getItem('hc_seen_bonus'), scene: localStorage.getItem('hc_splash_scene') !== null, st: tutState() }));
+
+  let page = await open();
+  let m = await look(page);
+  check('чистый телефон с заставкой — новичок: «Обучение» в меню, «Друзья» после уроков, бонусы объясняются',
+    m.scene && m.card && !m.friends && m.seen === null && !m.st.veteran, JSON.stringify(m));
+  // Перезапуск — повторный tutInit: настоящая перезагрузка у страницы с диска
+  // иногда теряет localStorage (особенность Chromium), а решает всё он
+  const again = () => page.evaluate(() => { tutInit(); renderTutorialMenu(); });
+  await again();
+  m = await look(page);
+  check('второй запуск — всё ещё новичок', m.card && !m.friends, JSON.stringify(m));
+  await page.context().close();
+
+  // Уже задетые новички: обучение возвращается, открытое не закрывается
+  const hurt = Object.assign.bind(null, {}, { hc_splash_scene: '3', hc_tutorial: HURT, hc_seen_bonus: ALL });
+  const run = log => JSON.stringify({ user: 'guest', RUN: { round: log.length + 1, log: log }, history: [{ guess: 3, distance: 4 }] });
+  for (const [name, keys] of [['только открывал игру', {}], ['смотрел экраны, выключил музыку', { hc_strong_v1: '{}', hc_music: '0', hc_ann_seen: 'x' }],
+    ['начал партию и бросил', { hc_strong_v1: '{}', hc_nl_tap: '1' }], ['начал Испытание и бросил в первом раунде', { hc_run_rules_seen: '1', hc_trial_state: run([]) }]]) {
+    page = await open(hurt(keys));
+    m = await look(page);
+    check('задетый новичок (' + name + ') — «Обучение» вернулось, «Друзья» открыты, бонусы объясняются',
+      m.card && m.friends && m.seen === null, JSON.stringify(m));
+    const kept = await page.evaluate(k => Object.keys(k).filter(x => localStorage.getItem(x) !== k[x]), keys);
+    check('… остальное в телефоне не тронуто', !kept.length, kept.join());
+    await page.context().close();
+  }
+  // Вернувшийся пропустил уроки сам — второй раз не предлагаем
+  page = await open(hurt({}));
+  await page.evaluate(() => skipTutorial());
+  await again();
+  m = await look(page);
+  check('сам пропустил обучение — после перезапуска не возвращается', !m.card && m.friends && m.st.skipped, JSON.stringify(m));
+  await page.context().close();
+
+  // Кто уже играл — всё как было, буква в букву
+  for (const [name, keys] of [['вошёл в аккаунт', { hc_run_user: 'Лев', hc_run_pin: '1234' }], ['сыграл тренировку', { hc_train_log: '[{"r":"1..100","m":5,"w":true,"t":1}]' }],
+    ['есть рекорд', { hc_record_100: '5' }], ['прошёл соперника', { hc_adv_guest: '1' }], ['проиграл сопернику', { hc_adv_lost: '{"n":0,"k":1}' }],
+    ['выбрал свой диапазон', { hc_range: '200' }], ['прошёл раунд Испытания', { hc_run_rules_seen: '1', hc_trial_state: run([{ s: 1 }]) }],
+    ['сыграл Испытание', { hc_run_rules_seen: '1', hc_trial_stats_guest: '{"best":3,"bestRounds":1,"daily":{}}' }]]) {
+    page = await open(hurt(keys), '');
+    m = await look(page);
+    const same = await page.evaluate(() => [localStorage.getItem('hc_tutorial'), localStorage.getItem('hc_seen_bonus')]);
+    check('уже играл (' + name + ') — ничего не меняется', !m.card && m.friends && same[0] === HURT && same[1] === ALL, JSON.stringify([m, same]));
+    await page.context().close();
+  }
+  // Старый игрок, у которого записи об обучении ещё нет
+  page = await open({ hc_record_100: '5' });
+  m = await look(page);
+  check('старый игрок без записи об обучении — уроков и замков нет', !m.card && m.friends && m.st.veteran, JSON.stringify(m));
+  await page.context().close();
+}
+
 // Заставка при запуске: логотип, градусник наполняется, совет; около двух
 // секунд, потом меню. Под автотестами её нет — здесь включаем нарочно
 async function testSplash(browser) {
@@ -9522,6 +9593,7 @@ async function testIcons(browser) {
     await testPets(browser);
     await testSound(browser);
     await testSplash(browser);
+  await testNewbieSplash(browser);
     await testStreakPay(browser);
     await testGift(browser);
     await testKidClarity(browser);

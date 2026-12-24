@@ -1619,24 +1619,45 @@ function tutState() {
 function tutSave(st) {
   try { localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e) {}
 }
+// Эти ключи появляются и у того, кто ещё не играл: язык, звук, приглашение и
+// номер сцены заставки — она пишет его раньше, чем работает tutInit
+const TUT_QUIET = ['hc_lang', 'hc_mute', 'hc_sound', 'hc_splash_scene', TUT_KEY, SEEN_BONUS_KEY, INVITE_KEY];
+function tutTraces(quiet) {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf('hc_') === 0 && quiet.indexOf(k) < 0) return true;
+  }
+  return false;
+}
 function tutInit() {
   try {
-    if (localStorage.getItem(TUT_KEY) !== null) return;
-    const quiet = ['hc_lang', 'hc_mute', 'hc_sound', TUT_KEY, SEEN_BONUS_KEY, INVITE_KEY];
-    let veteran = false;
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.indexOf('hc_') === 0 && quiet.indexOf(k) < 0) veteran = true;
-    }
+    if (localStorage.getItem(TUT_KEY) !== null) return tutRepair();
+    const veteran = tutTraces(TUT_QUIET);
     // Пришёл по приглашению — друг ждёт: «Друзья» открыты сразу, уроки только предлагаются
     tutSave({ done: [], skipped: veteran, veteran: veteran, invited: !!pendingInvite() });
     // Старые игроки бонусы уже видели: карточки им ни к чему
     if (veteran) localStorage.setItem(SEEN_BONUS_KEY, JSON.stringify(BONUS_TYPES.concat(['near'])));
   } catch (e) {}
 }
+// С 17 по 24 декабря 2026 ключ заставки делал новичка «старым игроком»: ни
+// уроков, ни карточек бонусов. Возвращаем их тому, кто не вошёл и не доиграл ни
+// одной партии. Сомнительный след — считаем, что играл, и ничего не меняем.
+// «Друзья» у него уже были открыты — такими и остаются (returned)
+function tutRepair() {
+  const st = tutState();
+  if (!st.veteran || !st.skipped || (st.done || []).length) return;
+  // Экран тренировки, музыка, объявление, касание прямой — ещё не партия
+  const quiet = TUT_QUIET.concat(['hc_strong_v1', 'hc_music', 'hc_ann_seen', 'hc_nl_tap']);
+  // Испытание начато, но не пройден даже первый раунд
+  const run = trialLoadState();
+  if (run && !(run.RUN.log || []).length) quiet.push(TRIAL_STATE, 'hc_run_rules_seen');
+  if (tutTraces(quiet)) return;
+  tutSave({ done: [], skipped: false, veteran: false, invited: !!st.invited, returned: true });
+  localStorage.removeItem(SEEN_BONUS_KEY);
+}
 function onlineOpen() {
   const st = tutState();
-  return st.skipped || !!st.invited || (st.done.indexOf(1) >= 0 && st.done.indexOf(2) >= 0);
+  return st.skipped || !!st.invited || !!st.returned || (st.done.indexOf(1) >= 0 && st.done.indexOf(2) >= 0);
 }
 function tutorialComplete() { return tutState().done.length >= 3; }
 function nextLessonNo() {
