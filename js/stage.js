@@ -146,6 +146,7 @@ function activeInput() {
   return on('finalBox') ? document.getElementById('finalInput') : on('guessSection') ? document.getElementById('guessInput') : null;
 }
 function putInput(el, v) {
+  delete el.dataset.redo;
   el.value = v;
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -153,7 +154,9 @@ function numMaxLen() { return Math.max(String(Math.abs(RANGE_MIN)).length, Strin
 function typeKey(k) {
   const el = screen === 'game' ? activeInput() : null;
   if (!el) return false;
-  const v = String(el.value), neg = v.charAt(0) === '-' ? '-' : '', digits = v.replace(/[^0-9]/g, '');
+  // «Нужно число от 1 до 20» — и новая цифра начинает число заново: стирать
+  // неверное не надо, а кнопки не молчат
+  const v = el.dataset.redo && k !== 'del' ? '' : String(el.value), neg = v.charAt(0) === '-' ? '-' : '', digits = v.replace(/[^0-9]/g, '');
   if (k === 'del') putInput(el, digits ? neg + digits.slice(0, -1) : '');
   else if (/^[0-9]$/.test(k)) {
     if (digits.length >= numMaxLen()) return false;
@@ -278,8 +281,8 @@ function pointToNumber(clientX) {
   const svg = document.getElementById('numLineSvg'), r = svg.getBoundingClientRect();
   if (!r.width) return null;
   // Полоса прокрутки на компьютере — тоже разница в ширине, но не увеличение
-  let k = window.innerWidth / (document.body.getBoundingClientRect().width || window.innerWidth);
-  if (Math.abs(k - 1) < 0.08) k = 1;
+  const z = cssZoom(), seen = window.innerWidth / (document.body.getBoundingClientRect().width || window.innerWidth);
+  const k = Math.abs(seen - z) < Math.abs(seen - 1) ? z : 1;
   const pct = (clientX / k - r.left) / r.width * 100;
   const part = Math.min(1, Math.max(0, (pct - NL.left) / (NL.right - NL.left)));
   return Math.round(RANGE_MIN + part * (RANGE_MAX - RANGE_MIN));

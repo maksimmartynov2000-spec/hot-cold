@@ -22,9 +22,11 @@
   <!-- Соединение с базой — заранее, пока грузится страница: первый ответ
        (вход, задания) приходит быстрее -->
   <link rel="preconnect" href="https://fzakcsvyceqsnowvkxfu.supabase.co" crossorigin />
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="game.css" />
-  <link rel="stylesheet" href="splash.css" />
+  <!-- Отметка комплекта: страница, стили и скрипты одной версии. Ставит tools/stamp.js -->
+  <meta name="build" content="97a2694dfb73" data-files="styles.css game.css splash.css js/petlive.js js/splash.js vendor/supabase.js js/i18n.js js/art.js js/scenes.js js/icons.js js/game.js js/online.js js/adventure.js js/trial.js js/pass.js js/shop.js js/pet-art.js js/pets.js js/fx.js js/stage.js js/sound.js js/main.js js/adv-ru.js js/adv-en.js js/adv-fr.js js/adv-de.js vendor/qrcode.js" />
+  <link rel="stylesheet" href="styles.css?v=97a2694dfb73" />
+  <link rel="stylesheet" href="game.css?v=97a2694dfb73" />
+  <link rel="stylesheet" href="splash.css?v=97a2694dfb73" />
 </head>
 <!-- booting: пока скрипты не нарисовали первый экран, заготовку не видно —
      иначе на слабом телефоне мелькали пустые карточки и английские подписи -->
@@ -36,8 +38,8 @@
 <div id="splash" class="splash" role="img" aria-label="Hot or Cold"><canvas id="splCv" aria-hidden="true"></canvas>
 <div class="spl-top"><div class="spl-eyebrow" id="splEye"></div><h1 class="spl-title">Hot or Cold</h1></div>
 <div class="spl-low"><div class="spl-steps" id="splSteps"></div><div class="spl-bar"><i></i></div><div class="spl-tap" id="splTap"></div></div></div>
-<script src="js/petlive.js"></script>
-<script src="js/splash.js"></script>
+<script src="js/petlive.js?v=97a2694dfb73"></script>
+<script src="js/splash.js?v=97a2694dfb73"></script>
 <div class="card" id="card">
   <div id="updateBanner" class="hidden"></div>
   <div class="top-controls">
@@ -693,21 +695,28 @@
 <!-- Экран питомца: уровень и опыт, трюки, облики, ауры, все питомцы -->
 <div class="modal-backdrop hidden" id="petModal" onclick="if (event.target === this) closePetModal()">
   <div class="modal-card pet-modal">
-    <div class="pm-top"><span class="pm-name" id="pmName"></span><span class="pm-rar" id="pmRar"></span></div>
-    <div class="pm-stage" id="pmStage"></div>
-    <div class="pm-level" id="pmLevel"></div>
-    <div class="pm-xp" id="pmXp"></div>
-    <p class="pm-who" id="pmWho"></p>
-    <!-- Раньше трюки, облики, ауры и все питомцы шли одной длинной лентой -->
-    <div class="pm-tabs" id="pmTabs" role="group"></div>
-    <div class="pm-pane">
-      <div class="pm-row" id="pmTricks"></div>
-      <div class="pm-row" id="pmSkins"></div>
-      <div class="pm-gearbox" id="pmGear"></div>
-      <div class="pm-pets" id="pmPets"></div>
+    <!-- Описание прокручивается, а «Выбрать» и «Закрыть» всегда внизу на виду -->
+    <div class="pm-body" id="pmBody">
+      <div class="pm-top"><span class="pm-name" id="pmName"></span><span class="pm-rar" id="pmRar"></span></div>
+      <div class="pm-hero">
+        <div class="pm-stage" id="pmStage"></div>
+        <div class="pm-level" id="pmLevel"></div>
+        <div class="pm-xp" id="pmXp"></div>
+      </div>
+      <p class="pm-who" id="pmWho"></p>
+      <!-- Раньше трюки, облики, ауры и все питомцы шли одной длинной лентой -->
+      <div class="pm-tabs" id="pmTabs" role="group"></div>
+      <div class="pm-pane">
+        <div class="pm-row" id="pmTricks"></div>
+        <div class="pm-row" id="pmSkins"></div>
+        <div class="pm-gearbox" id="pmGear"></div>
+        <div class="pm-pets" id="pmPets"></div>
+      </div>
     </div>
-    <button class="btn btn-block" id="pmGo"></button>
-    <button class="btn-ghost btn-block" id="pmClose" onclick="closePetModal()"></button>
+    <div class="pm-actions">
+      <button class="btn btn-block" id="pmGo"></button>
+      <button class="btn-ghost btn-block" id="pmClose" onclick="closePetModal()"></button>
+    </div>
   </div>
 </div>
 
@@ -720,9 +729,11 @@
   <div class="modal-card adv-card">
     <!-- Описание прокручивается, а «В бой!» и «Назад» всегда внизу на виду -->
     <div class="ac-body" id="acBody">
-      <div class="ac-face" id="acFace"></div>
-      <div class="ac-world" id="acWorld"></div>
-      <div class="ac-name" id="acName"></div>
+      <div class="ac-who">
+        <div class="ac-face" id="acFace"></div>
+        <div class="ac-world" id="acWorld"></div>
+        <div class="ac-name" id="acName"></div>
+      </div>
       <div class="ac-quirk" id="acQuirk"></div>
       <!-- Сложность — здесь же, перед боем: у кого сколько «⚡ +1 ход» -->
       <div class="ac-diff-box" id="acDiffBox">
@@ -1023,22 +1034,22 @@
 <!-- supabase-js 2.118.0 (MIT) — своей копией, а не с CDN: чужой сервер
      держал запуск игры, пока не ответит, и мог быть недоступен из какой-то
      страны. QR-код (vendor/qrcode.js) грузится, только когда он нужен -->
-<script src="vendor/supabase.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/art.js"></script>
-<script src="js/scenes.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/game.js"></script>
-<script src="js/online.js"></script>
-<script src="js/adventure.js"></script>
-<script src="js/trial.js"></script>
-<script src="js/pass.js"></script>
-<script src="js/shop.js"></script>
-<script src="js/pet-art.js"></script>
-<script src="js/pets.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/main.js"></script>
+<script src="vendor/supabase.js?v=97a2694dfb73"></script>
+<script src="js/i18n.js?v=97a2694dfb73"></script>
+<script src="js/art.js?v=97a2694dfb73"></script>
+<script src="js/scenes.js?v=97a2694dfb73"></script>
+<script src="js/icons.js?v=97a2694dfb73"></script>
+<script src="js/game.js?v=97a2694dfb73"></script>
+<script src="js/online.js?v=97a2694dfb73"></script>
+<script src="js/adventure.js?v=97a2694dfb73"></script>
+<script src="js/trial.js?v=97a2694dfb73"></script>
+<script src="js/pass.js?v=97a2694dfb73"></script>
+<script src="js/shop.js?v=97a2694dfb73"></script>
+<script src="js/pet-art.js?v=97a2694dfb73"></script>
+<script src="js/pets.js?v=97a2694dfb73"></script>
+<script src="js/fx.js?v=97a2694dfb73"></script>
+<script src="js/stage.js?v=97a2694dfb73"></script>
+<script src="js/sound.js?v=97a2694dfb73"></script>
+<script src="js/main.js?v=97a2694dfb73"></script>
 </body>
 </html>

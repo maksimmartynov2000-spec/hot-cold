@@ -31,8 +31,16 @@ function dressText(node) {
     const inner = document.createElement('span');
     inner.textContent = m;
     el.appendChild(inner);
-    frag.appendChild(el);
     at = i + m.length;
+    // Знак препинания сразу за значком держим с ним на одной строке
+    const tail = (/^[,.;:!?…»)]+/.exec(text.slice(at)) || [''])[0];
+    if (tail) {
+      const keep = document.createElement('span');
+      keep.className = 'em-keep';
+      keep.append(el, tail);
+      frag.appendChild(keep);
+      at += tail.length;
+    } else frag.appendChild(el);
     return m;
   });
   if (at < text.length) frag.appendChild(document.createTextNode(text.slice(at)));

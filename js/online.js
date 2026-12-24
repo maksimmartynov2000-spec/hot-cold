@@ -1509,7 +1509,7 @@ function loadQrLib() {
   if (!qrLibLoading) {
     qrLibLoading = new Promise(resolve => {
       const s = document.createElement('script');
-      s.src = 'vendor/qrcode.js';
+      s.src = ownUrl('vendor/qrcode.js');
       s.onload = resolve;
       // Не загрузилась — приглашение работает и без картинки: ссылка и «Поделиться»
       s.onerror = () => { qrLibLoading = null; resolve(); };
