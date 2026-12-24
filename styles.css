@@ -2588,6 +2588,11 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 .sh-art { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; }
 .sh-name { font-size: 12px; font-weight: 800; line-height: 1.2; text-align: center; min-height: 2.4em;
   display: flex; align-items: center; overflow-wrap: anywhere; hyphens: auto; }
+/* Длинное слово в узкой карточке — буквами поменьше, а не «Везунчи-к» */
+.sh-item { container-type: inline-size; }
+.sh-item .sh-name { font-size: clamp(9px, calc(100cqw / (var(--w, 1) * 0.72)), 12px); }
+.sh-item .sha-title { font-size: clamp(9px, calc((100cqw - 2px) / (var(--w, 1) * 0.7)), 13px); margin: 0 -4px; padding: 6px 4px; min-width: 70%; letter-spacing: 0; text-align: center; }
+.sh-item.deal .sh-price { font-size: clamp(10px, 14cqw, 13px); }
 .sh-grid.sh-title .sh-name, .sh-grid.sh-phrase .sh-name { display: none; }
 .sh-grid.sh-title .sh-art, .sh-grid.sh-phrase .sh-art { min-height: 52px; }
 .sh-price { font-size: 13px; font-weight: 900; color: var(--gold); white-space: nowrap; }
@@ -2994,31 +2999,35 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 .gf-more { position: relative; margin: 0 6px 14px; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .gf-rays, .gf-icon, .gf-got b { animation: none !important; } }
 
-/* ---- Телефон набок: окна в две колонки ----
-   Высоты 330–430 px: портрет слева, описание справа, кнопки в один ряд снизу —
-   имя соперника и сложность видны сразу */
+/* ---- Экран набок: окна в две колонки ----
+   Телефон, iPad и невысокое окно на компьютере: портрет слева, описание
+   справа, кнопки в один ряд снизу — имя, сложность и трюки видны сразу */
+@media (orientation: landscape) and (max-height: 920px) and (min-width: 640px) {
+  .adv-card, .pet-modal { --left: 200px; max-width: 660px; padding: 20px 22px; }
+  /* Последняя строка — 1fr: высокий портрет не раздвигает строки справа */
+  .adv-card .ac-body { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 20px; align-items: start; }
+  .adv-card .ac-body > * { grid-column: 2; }
+  .adv-card .ac-body > .ac-who { grid-column: 1; grid-row: 1 / 4; }
+  .adv-card .ac-face { width: 150px; height: 150px; }
+  .adv-card .ac-name { margin-bottom: 0; }
+  .adv-card .ac-actions, .pet-modal .pm-actions { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); column-gap: 20px; align-items: center; }
+  .adv-card .ac-actions #acGo, .pet-modal .pm-actions #pmGo { order: 2; }
+  .adv-card .ac-actions #acBack { margin-top: 0 !important; }
+  .pet-modal .pm-actions #pmClose { margin-top: 0; }
+  .pet-modal .pm-body { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 20px; align-items: start; }
+  .pet-modal .pm-body > * { grid-column: 2; }
+  .pet-modal .pm-body > .pm-hero { grid-column: 1; grid-row: 1 / 5; }
+  .pet-modal .pm-stage { width: 200px; height: 200px; }
+  .pet-modal .pm-xp { margin: 4px 0 0; }
+}
+/* Телефон набок, высота 330–430 px: всё ещё плотнее */
 @media (orientation: landscape) and (max-height: 500px) {
   .modal-backdrop { padding-top: 8px; padding-bottom: 8px; }
   .modal-card { max-height: calc(var(--app-h, 100vh) - 16px - env(safe-area-inset-top) - var(--sab)); }
-  .adv-card { max-width: 640px; padding: 14px 18px; }
-  /* Последняя строка — 1fr: высокий портрет не раздвигает строки справа */
-  .adv-card .ac-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 18px; align-items: start; }
-  .adv-card .ac-body > * { grid-column: 2; }
-  .adv-card .ac-body > .ac-who { grid-column: 1; grid-row: 1 / 4; }
+  .adv-card, .pet-modal { --left: 174px; padding: 12px 18px; }
   .adv-card .ac-face { width: 112px; height: 112px; }
-  .adv-card .ac-name { margin-bottom: 0; }
-  .adv-card .ac-actions { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 18px; }
-  .adv-card .ac-actions #acGo { order: 2; }
-  .adv-card .ac-actions #acBack { margin-top: 0 !important; }
-  .pet-modal { max-width: 640px; padding: 12px 18px; }
-  .pet-modal .pm-body { display: grid; grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 18px; align-items: start; }
-  .pet-modal .pm-body > * { grid-column: 2; }
-  .pet-modal .pm-body > .pm-hero { grid-column: 1; grid-row: 1 / 5; }
   .pet-modal .pm-stage { width: 160px; height: 160px; }
-  .pet-modal .pm-xp { margin: 4px 0 0; }
   .pet-modal .pm-who { margin: 4px 0 8px; }
-  .pet-modal .pm-actions { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 18px; align-items: center; }
-  .pet-modal .pm-actions #pmGo { order: 2; } .pet-modal .pm-actions #pmClose { margin-top: 0; }
   .shop-card { max-width: 640px; padding-top: 10px; padding-bottom: 10px; }
   .gift-card { padding-top: 12px; padding-bottom: 12px; max-width: 420px; }
   .gf-icon { font-size: 46px; } .gf-title { margin: 4px 0; font-size: 22px; } .gf-lead { margin-bottom: 8px; font-size: 14px; }

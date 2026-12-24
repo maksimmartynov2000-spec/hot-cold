@@ -317,6 +317,8 @@ function shopItemButton(it) {
   b.type = 'button';
   const own = shopOwned(it.kind, it.code), worn = shopWorn(it.kind, it.code), deal = !own && shopDealOf(it), locked = !own && shopPetLocked(it.kind, it.code);
   b.className = 'sh-item rar-' + it.rar + (it.gems ? ' rare' : '') + (own ? ' own' : '') + (worn ? ' worn' : '') + (deal ? ' deal' : '') + (locked ? ' locked' : '');
+  // Самое длинное слово названия: по нему подбирается размер букв (styles.css)
+  b.style.setProperty('--w', Math.max(...shopName(it.kind, it.code).split(/[\s-]+/).map(x => x.length)));
   b.dataset.kind = it.kind;
   b.dataset.code = it.code;
   b.innerHTML = (deal ? '<span class="sh-off">−' + deal.pct + '%</span>' : '') +

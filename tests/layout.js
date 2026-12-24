@@ -22,10 +22,12 @@ async function screenOf(browser, width, height, touch, lang) {
   await page.evaluate(async () => {
     window.__look = { pet: 'dragon', gear: {}, xp: { dragon: 420 }, thermo: null, winfx: null, dealsLeft: 0, deals: [] };
     window.__wallet = { coins: 840, gems: 12, today: 120, cap: 600 };
+    window.__online = { day: '2026-12-22', played: true, chestOpened: true, chest: null, streak: 4, bestStreak: 6, freezeLeft: true, season: '2026-12', xp: 40, levelXp: 100, maxLevel: 30, seasonLeft: 86400,
+      playXp: 0, playXpCap: 150, rewards: [], streakRewards: [], owned: [{ kind: 'pet', code: 'dragon' }], frame: null, title: null, weekend: null };
     window.__friends = [{ username: 'Кира', relation: 'incoming' }, { username: 'Аня', relation: 'friend' }, { username: 'Яна', relation: 'outgoing' }];
     localStorage.setItem('hc_adv_done', '6'); window.__adventure = 6; window.__advStars = '332211';
     tutSave({ done: [1, 2, 3], skipped: true, veteran: true });
-    await loadLook(); await loadWallet(); await advSync(); showScreen('mode');
+    await loadOnlineInfo(); await loadLook(); await loadWallet(); await advSync(); showScreen('mode');
   });
   await page.waitForTimeout(200);
   return page;
@@ -54,9 +56,9 @@ async function windows(browser) {
       await closeAll(page);
     };
     await look('магазин', () => openShop('pet'), ['#shopTitle', '#shopModal .shop-card > .btn']);
-    await look('питомец', () => openPetModal('dragon'), ['#pmName', '#pmStage', '#pmGo', '#pmClose']);
+    await look('питомец', () => openPetModal('dragon'), ['#pmName', '#pmStage', '#pmTricks', '#pmGo', '#pmClose']);
     await look('питомцы', () => { petModalTab = 'pets'; petModalKind = 'owl'; renderPetModal(); document.getElementById('petModal').classList.remove('hidden'); }, ['#pmName', '#pmGo', '#pmClose']);
-    await look('соперник', () => { openAdventure(); openAdvCard(6); }, ['#acFace', '#acName', '#acDiff', '#acGo', '#acBack']);
+    await look('соперник', () => { openAdventure(); openAdvCard(6); }, ['#acFace', '#acName', '#acDiff', '#acTokens', '#acGo', '#acBack']);
     await look('подарок', async () => { showScreen('mode'); window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); }, ['#gfTitle', '#gfOk']);
     check(name + ': окна помещаются, кнопки видны', bad.length === 0, bad.join('; '));
     if (h < 500) check(name + ': без планшетного увеличения', await page.evaluate(() => cssZoom()) === 1);
@@ -91,7 +93,7 @@ async function desktop(browser) {
 }
 
 // Узкие экраны на всех языках: ничего не обрезано и не вылезает, знак
-// препинания не висит на новой строке отдельно от значка
+// препинания не висит отдельно от значка, а значок — от своего числа
 async function narrow(browser) {
   const one = async (lang, w, h) => {
     const page = await screenOf(browser, w, h, true, lang), bad = [];
@@ -109,20 +111,45 @@ async function narrow(browser) {
           if (e.matches('.m-sub, .p-title')) return;
           if (e.scrollWidth > e.clientWidth + 1) out.push('«' + e.textContent.trim().slice(0, 24) + '» +' + (e.scrollWidth - e.clientWidth));
         });
-        const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
-        for (let n; (n = walk.nextNode());) {
-          const art = n.previousSibling;
-          if (!/^[,.;:!?]/.test(n.data) || !art || !art.classList || !art.classList.contains('em-art') || !n.parentElement.offsetParent) continue;
-          const g = document.createRange(); g.setStart(n, 0); g.setEnd(n, 1);
-          const a = art.getBoundingClientRect(), t = g.getBoundingClientRect();
-          if (t.top >= a.bottom || t.left < a.left) out.push('знак «' + n.data[0] + '» без значка');
-        }
+        // Знак препинания — на строке своего значка, значок — на строке своего числа
+        top.querySelectorAll('.em-art').forEach(art => {
+          if (!art.offsetParent) return;
+          const a = art.getBoundingClientRect();
+          const side = (n, from, to) => { const g = document.createRange(); g.setStart(n, from); g.setEnd(n, to); return g.getBoundingClientRect(); };
+          const next = art.nextSibling, prev = art.previousSibling;
+          if (next && next.nodeType === 3 && /^[,.;:!?]/.test(next.data) && side(next, 0, 1).left < a.left) out.push('знак «' + next.data[0] + '» без значка');
+          const m = prev && prev.nodeType === 3 && /\d\s?$/.exec(prev.data);
+          if (m && side(prev, m.index, m.index + 1).left > a.left) out.push('значок без числа «' + prev.data.trim().slice(-14) + '»');
+        });
         return [...new Set(out)];
       })).forEach(x => bad.push(what + ' ' + x));
       if (open) await closeAll(page);
     };
     await look('меню');
     await look('магазин', () => openShop('pet'));
+    // Названия товаров: слово целиком, даже самое длинное и в витрине из трёх колонок
+    const torn = await page.evaluate(async () => {
+      const out = [], box = document.getElementById('shopGrid');
+      openShop();
+      await new Promise(r => setTimeout(r, 500)); // магазин дорисовал себя — дальше список наш
+      box.className = 'sh-grid'; box.replaceChildren();
+      SHOP_ITEMS.filter(i => i.kind !== 'phrase').forEach(i => box.appendChild(shopItemButton(i)));
+      await new Promise(r => setTimeout(r, 300));
+      box.querySelectorAll('.sh-name, .sha-title').forEach(e => {
+        const n = e.firstChild, g = document.createRange();
+        for (const m of n.data.matchAll(/[^\s-]+/g)) {
+          g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+          if (new Set([...g.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(m[0]);
+        }
+        const r = e.getBoundingClientRect(), c = e.closest('.sh-item').getBoundingClientRect();
+        if (r.left < c.left + 1 || r.right > c.right - 1 || e.scrollWidth > e.clientWidth + 1) out.push('шире карточки: ' + n.data);
+      });
+      box.querySelectorAll('.sh-price').forEach(e => { if (e.scrollWidth > e.parentElement.clientWidth - 8 || e.getBoundingClientRect().width > e.parentElement.getBoundingClientRect().width - 8) out.push('цена у края: ' + e.textContent); });
+      if (!box.isConnected || box.querySelectorAll('.sh-name').length < 20) out.push('список товаров не показан');
+      return [...new Set(out)];
+    });
+    if (torn.length) bad.push('в магазине рвутся слова: ' + torn.join(', '));
+    await closeAll(page);
     await look('питомец', () => openPetModal('dragon'));
     await look('подарок', async () => { window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); });
     await look('соперник', () => { openAdventure(); openAdvCard(6); });

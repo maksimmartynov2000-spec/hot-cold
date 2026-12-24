@@ -24,7 +24,9 @@ function dressText(node) {
   text.replace(UI_ICON_RE, (m, i) => {
     if (i && text[i - 1] === '\u200d') return m;
     const hex = m.codePointAt(0).toString(16);
-    if (i > at) frag.appendChild(document.createTextNode(text.slice(at, i)));
+    // «5 💎.» — число, значок и точка держатся вместе, на одной строке
+    const lead = (/[+−-]?\d+[ \u00a0]?$/.exec(text.slice(at, i)) || [''])[0];
+    if (i - lead.length > at) frag.appendChild(document.createTextNode(text.slice(at, i - lead.length)));
     const el = document.createElement('span');
     el.className = 'em-art';
     el.style.backgroundImage = 'url("' + (UI_OWN[hex] || uiIconFile(hex)) + '")';
@@ -32,12 +34,11 @@ function dressText(node) {
     inner.textContent = m;
     el.appendChild(inner);
     at = i + m.length;
-    // Знак препинания сразу за значком держим с ним на одной строке
     const tail = (/^[,.;:!?…»)]+/.exec(text.slice(at)) || [''])[0];
-    if (tail) {
+    if (lead || tail) {
       const keep = document.createElement('span');
       keep.className = 'em-keep';
-      keep.append(el, tail);
+      keep.append(lead, el, tail);
       frag.appendChild(keep);
       at += tail.length;
     } else frag.appendChild(el);

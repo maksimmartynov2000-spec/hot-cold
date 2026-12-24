@@ -7841,14 +7841,16 @@ async function testTablet(browser) {
     check(w + '×' + h + ': партия идёт, ход записан', !g.hs && g.hist >= 1, JSON.stringify(g));
     await ctx.close();
   }
-  // Компьютер (мышь) — без масштаба
+  // Компьютер (мышь): большое окно — крупнее, небольшое — как есть
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await applyStub(page, {});
   await page.goto(GAME_URL);
   await page.waitForTimeout(300);
   const z = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
-  check('компьютер: масштаба нет', z === '1' || z === 'normal', z);
+  await page.setViewportSize({ width: 1100, height: 660 });
+  const small = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
+  check('компьютер: 1280×800 — крупнее в 1,25 раза, небольшое окно — без масштаба', z === '1.25' && (small === '1' || small === 'normal'), z + ', ' + small);
   await ctx.close();
 }
 
@@ -8399,7 +8401,7 @@ async function testAdvWorlds(browser) {
   const lazy = await de.evaluate(() => ({ scripts: [...document.querySelectorAll('script[src*="adv-"]')].map(s => s.getAttribute('src')),
     head: document.querySelector('#advMap .adv-world[data-w="5"] .aw-name').textContent,
     card: (openAdvCard(50), document.getElementById('acName').textContent) }));
-  check('немецкий: подгружен только js/adv-de.js, мир 6 и герой — по-немецки', lazy.scripts.join() === 'js/adv-de.js' &&
+  check('немецкий: подгружен только js/adv-de.js, мир 6 и герой — по-немецки', /^js\/adv-de\.js\?v=\w+$/.test(lazy.scripts.join()) &&
     lazy.head === 'Lemureninsel' && lazy.card === 'Giraffenkäfer Stelze', JSON.stringify(lazy));
   await done(de);
 }
@@ -8540,7 +8542,7 @@ async function testScreensEverywhere(browser) {
   check('после запуска экран показан (booting снят)', await page.evaluate(() => !document.body.classList.contains('booting')));
   // supabase-js — своей копией из vendor/, а не с CDN
   check('supabase-js подключён из vendor/, не с CDN', await page.evaluate(() =>
-    [...document.scripts].some(s => /vendor\/supabase\.js$/.test(s.src)) && ![...document.scripts].some(s => /jsdelivr/.test(s.src))));
+    [...document.scripts].some(s => /vendor\/supabase\.js(\?v=\w+)?$/.test(s.src)) && ![...document.scripts].some(s => /jsdelivr/.test(s.src))));
   await done(page);
 
   // Профиль: сетка иконок строится, только когда её открыли
