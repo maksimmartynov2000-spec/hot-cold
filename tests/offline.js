@@ -154,6 +154,23 @@ function serve() {
   check('ссылка-приглашение: код запомнен и убран из адреса', inv.search === '' && inv.code === 'ABCD2345', JSON.stringify(inv));
   await ctx2.close();
 
+  // Адрес github.io у нескольких приложений общий, и кеши тоже: новая версия
+  // игры убирает только свои прежние копии, чужие не трогает
+  const ctx3 = await browser.newContext({ viewport: { width: 430, height: 850 } });
+  const p3 = await ctx3.newPage();
+  await p3.goto('http://127.0.0.1:' + port + '/styles.css');   // тот же адрес, но игра ещё не запущена
+  await p3.evaluate(async () => {
+    for (const name of ['hot-cold-v1', 'other-app-v3']) await (await caches.open(name)).put('/' + name + '.html', new Response(name));
+  });
+  await p3.goto(url);
+  // Ждём, пока новая версия включится до конца: уборка — часть включения
+  const on = await p3.evaluate(async () => { for (let i = 0; i < 150; i++) { const r = await navigator.serviceWorker.getRegistration(); if (r && r.active && r.active.state === 'activated') return true; await new Promise(f => setTimeout(f, 100)); } return false; });
+  const kept = await p3.evaluate(async () => ({ names: (await caches.keys()).sort(),
+    other: await caches.match('/other-app-v3.html').then(r => r ? r.text() : null) }));
+  check('новая версия убрала свою прежнюю копию', on && !kept.names.includes('hot-cold-v1') && kept.names.filter(n => /^hot-cold-/.test(n)).length === 1, JSON.stringify(kept));
+  check('копия чужого приложения на том же адресе осталась', on && kept.names.includes('other-app-v3') && kept.other === 'other-app-v3', JSON.stringify(kept));
+  await ctx3.close();
+
   await browser.close();
   server.close();
   console.log('');
