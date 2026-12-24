@@ -90,8 +90,9 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
+    // Только свои прежние копии: адрес github.io общий с другими приложениями
     caches.keys()
-      .then(names => Promise.all(names.filter(n => n !== CACHE).map(n => caches.delete(n))))
+      .then(names => Promise.all(names.filter(n => n.startsWith('hot-cold-') && n !== CACHE).map(n => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
