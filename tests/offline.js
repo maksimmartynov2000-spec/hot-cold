@@ -30,6 +30,87 @@ function serve() {
   });
 }
 
+// ---------- обновления и плохая связь ----------
+// Свой сервер: «выпускает» новые версии игры и умеет портить связь. В каждой
+// версии отметка стоит и в странице, и в скрипте, и в стилях — видно, из каких
+// версий собралось то, что открылось
+async function updates(browser) {
+  console.log('\nОбновления и плохая связь');
+  let stamped = null;
+  try { stamped = require('../tools/stamp').stamped; } catch (e) {}
+  const net = { files: {}, hang: false, bad: null };
+  const disk = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const release = (ver, stale) => {
+    const files = { 'js/splash.js': disk('js/splash.js') + '\nwindow.__ver = "' + ver + '";\n',
+      'splash.css': disk('splash.css') + '\n:root { --ver: ' + ver + '; }\n',
+      'index.html': disk('index.html').replace('<html ', '<html data-ver="' + ver + '" ') };
+    try { files['index.html'] = stamped(f => files[f] || disk(f)).page; } catch (e) {}
+    if (stale) files['splash.css'] = net.files['splash.css'];   // сервер отдаёт стили ещё от прошлой версии
+    net.files = files;
+  };
+  const server = http.createServer((req, res) => {
+    if (net.hang) return;                                        // Wi‑Fi есть, интернета нет: ответа не будет никогда
+    const rel = decodeURIComponent(req.url.split('?')[0]).slice(1) || 'index.html', file = path.join(ROOT, rel);
+    if (net.bad && net.bad.test(rel)) { res.writeHead(503); res.end(); return; }
+    if (!net.files[rel] && (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory())) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(rel)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' });
+    res.end(net.files[rel] || fs.readFileSync(file));
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const url = 'http://127.0.0.1:' + server.address().port + '/';
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // Запуск игры: открылась ли, за сколько и из каких версий собрана
+  const launch = async (wait) => {
+    const page = await context.newPage(), t0 = Date.now();
+    page.goto(url, { waitUntil: 'commit' }).catch(() => {});
+    const ok = await page.waitForFunction(() => typeof showScreen === 'function' && !document.body.classList.contains('booting') &&
+      document.getElementById('screenMode').offsetHeight > 0, null, { timeout: wait || 9000 }).then(() => true).catch(() => false);
+    const got = ok ? await page.evaluate(() => [document.documentElement.dataset.ver, window.__ver, getComputedStyle(document.documentElement).getPropertyValue('--ver').trim()].join('')) : '';
+    return { page, ok, got, ms: Date.now() - t0 };
+  };
+  const saved = page => page.evaluate(async () => { const r = await navigator.serviceWorker.ready; for (let i = 0; i < 100 && r.active.state !== 'activated'; i++) await new Promise(d => setTimeout(d, 100)); });
+
+  release('A');
+  let r = await launch();
+  await saved(r.page);
+  await r.page.close();
+
+  net.hang = true;
+  r = await launch();
+  check('Wi‑Fi без интернета: игра открывается из копии за 3–5 секунд', r.ok && r.got === 'AAA' && r.ms < 5500, JSON.stringify({ ok: r.ok, got: r.got, ms: r.ms }));
+  const packed = r.ok && await r.page.evaluate(() => advLoadPack('de').then(() => !!ADV_PACKS.de).catch(() => false));
+  check('…и тексты дальних миров тоже из копии', packed === true);
+  await r.page.close();
+  net.hang = false;
+  server.closeAllConnections();                                  // связь вернулась, зависшие соединения порвались
+
+  release('B');
+  r = await launch();
+  check('хорошая связь: обновление приезжает сразу, страница, скрипты и стили одной версии', r.got === 'BBB', r.got);
+  await r.page.close();
+
+  release('C', true);
+  r = await launch();
+  check('сервер отдал новую страницу со старыми стилями — открылась прежняя версия целиком', r.got === 'BBB', r.got);
+  await r.page.close();
+
+  release('D');
+  net.bad = /^js\/game\.js$/;
+  r = await launch();
+  check('новый скрипт не скачался — открылась прежняя версия целиком', r.got === 'BBB', r.got);
+  await r.page.close();
+  net.bad = null;
+  r = await launch();
+  check('связь наладилась — новая версия, целиком', r.got === 'DDD', r.got);
+  await context.setOffline(true);
+  await r.page.close();
+  r = await launch();
+  check('и без сети открывается она же', r.got === 'DDD', r.got);
+  await context.close();
+  server.closeAllConnections();
+  server.close();
+}
+
 (async () => {
   const { server, port } = await serve();
   const url = 'http://127.0.0.1:' + port + '/index.html';
@@ -46,7 +127,7 @@ function serve() {
 
   // supabase-js лежит в vendor/, но ходит в настоящую базу — подменяем
   // заглушкой, чтобы проверять именно офлайн-загрузку страницы, а не сеть до Supabase
-  await page.route('**/vendor/supabase.js', route =>
+  await page.route('**/vendor/supabase.js*', route =>
     route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.supabase={createClient:()=>({from:()=>({select:()=>({eq:()=>({single:async()=>({data:null,error:1})})})}),' +
             // без сети настоящий supabase-js падает на fetch — заглушка должна вести себя так же,
             // иначе офлайн-проверка получит успешный ответ и ничего не проверит
@@ -72,7 +153,7 @@ function serve() {
   // QR-код приглашения рисуется и без интернета: библиотека грузится, только
   // когда нужна, и без сети берётся из кеша
   check('без сети библиотека QR-кода на месте', await page.evaluate(() => loadQrLib().then(() => typeof qrcode === 'function')));
-  check('supabase-js — из кеша, без CDN', await page.evaluate(() => caches.match('./vendor/supabase.js').then(r => !!r)));
+  check('supabase-js — из кеша, без CDN', await page.evaluate(() => caches.match(ownUrl('./vendor/supabase.js')).then(r => !!r)));
   check('без сети видны все четыре режима', (await page.locator('#screenMode .mode-btn:not(.hidden)').count()) === 4);
 
   // «Друзья» — то, чему сеть нужна по существу: должны сказать об этом
@@ -167,9 +248,11 @@ function serve() {
   const on = await p3.evaluate(async () => { for (let i = 0; i < 150; i++) { const r = await navigator.serviceWorker.getRegistration(); if (r && r.active && r.active.state === 'activated') return true; await new Promise(f => setTimeout(f, 100)); } return false; });
   const kept = await p3.evaluate(async () => ({ names: (await caches.keys()).sort(),
     other: await caches.match('/other-app-v3.html').then(r => r ? r.text() : null) }));
-  check('новая версия убрала свою прежнюю копию', on && !kept.names.includes('hot-cold-v1') && kept.names.filter(n => /^hot-cold-/.test(n)).length === 1, JSON.stringify(kept));
+  check('новая версия убрала свою прежнюю копию', on && !kept.names.includes('hot-cold-v1') && kept.names.filter(n => /^hot-cold-v/.test(n)).length === 1, JSON.stringify(kept));
   check('копия чужого приложения на том же адресе осталась', on && kept.names.includes('other-app-v3') && kept.other === 'other-app-v3', JSON.stringify(kept));
   await ctx3.close();
+
+  await updates(browser);
 
   await browser.close();
   server.close();

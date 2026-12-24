@@ -11,6 +11,134 @@ const DEVICES = [
   { name: 'ноутбук',           width: 1280, height: 800 }
 ];
 
+// Открытая игра на нужном экране. touch — телефон или планшет, иначе мышь
+async function screenOf(browser, width, height, touch, lang) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+  const page = await context.newPage();
+  page.on('pageerror', e => check(width + '×' + height + ': без ошибок JS', false, e.message));
+  await applyStub(page, { user: 'Максим', lang: lang || 'ru', online: true });
+  await page.goto(GAME_URL);
+  await page.waitForTimeout(400);
+  await page.evaluate(async () => {
+    window.__look = { pet: 'dragon', gear: {}, xp: { dragon: 420 }, thermo: null, winfx: null, dealsLeft: 0, deals: [] };
+    window.__wallet = { coins: 840, gems: 12, today: 120, cap: 600 };
+    window.__friends = [{ username: 'Кира', relation: 'incoming' }, { username: 'Аня', relation: 'friend' }, { username: 'Яна', relation: 'outgoing' }];
+    localStorage.setItem('hc_adv_done', '6'); window.__adventure = 6; window.__advStars = '332211';
+    tutSave({ done: [1, 2, 3], skipped: true, veteran: true });
+    await loadLook(); await loadWallet(); await advSync(); showScreen('mode');
+  });
+  await page.waitForTimeout(200);
+  return page;
+}
+const closeAll = page => page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => m.classList.add('hidden')));
+// Чего из списка не видно целиком (за краем экрана или закрыто другим)
+const unseen = (page, list) => page.evaluate(list => list.filter(sel => {
+  const el = document.querySelector(sel), r = el && el.getBoundingClientRect();
+  if (!r || !r.height || r.top < 0 || r.left < 0) return true;
+  // Увеличение (zoom) браузеры учитывают по-разному, поэтому спрашиваем сам экран
+  const k = window.innerWidth / document.body.getBoundingClientRect().width;
+  const at = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (el.contains(e) || e.contains(el)); };
+  const z = Math.abs(k - 1) < 0.08 ? 1 : k, x = (r.left + r.width / 2) * z;
+  return !(at(x, (r.top + 3) * z) && at(x, (r.bottom - 4) * z) && r.bottom * z <= window.innerHeight);
+}), list);
+
+// Окна целиком на экране: и на iPad набок, и на телефоне набок
+async function windows(browser) {
+  for (const [name, w, h] of [['iPad набок', 1180, 820], ['большой iPad набок', 1366, 1024], ['iPad', 820, 1180], ['телефон набок', 852, 393], ['маленький телефон набок', 667, 375]]) {
+    const page = await screenOf(browser, w, h, true);
+    const bad = [];
+    const look = async (what, open, list) => {
+      await page.evaluate(open); await page.waitForTimeout(350);
+      const miss = await unseen(page, list);
+      if (miss.length) bad.push(what + ': ' + miss.join(' '));
+      await closeAll(page);
+    };
+    await look('магазин', () => openShop('pet'), ['#shopTitle', '#shopModal .shop-card > .btn']);
+    await look('питомец', () => openPetModal('dragon'), ['#pmName', '#pmStage', '#pmGo', '#pmClose']);
+    await look('питомцы', () => { petModalTab = 'pets'; petModalKind = 'owl'; renderPetModal(); document.getElementById('petModal').classList.remove('hidden'); }, ['#pmName', '#pmGo', '#pmClose']);
+    await look('соперник', () => { openAdventure(); openAdvCard(6); }, ['#acFace', '#acName', '#acDiff', '#acGo', '#acBack']);
+    await look('подарок', async () => { showScreen('mode'); window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); }, ['#gfTitle', '#gfOk']);
+    check(name + ': окна помещаются, кнопки видны', bad.length === 0, bad.join('; '));
+    if (h < 500) check(name + ': без планшетного увеличения', await page.evaluate(() => cssZoom()) === 1);
+    await page.context().close();
+  }
+}
+
+// Компьютер: игра справа занимает свою половину, прямая и поле крупные
+async function desktop(browser) {
+  for (const [w, h] of [[1440, 900], [1920, 1080], [1536, 730]]) {
+    const page = await screenOf(browser, w, h, false);
+    await page.evaluate(() => { openSetup('solo'); startFromSetup(); secret = 63; });
+    for (const g of [20, 90, 55]) { await page.fill('#guessInput', String(g)); await page.click('#tSubmitGuess'); await page.waitForTimeout(120); }
+    await page.waitForTimeout(200);
+    const s = await page.evaluate(() => {
+      const share = id => document.getElementById(id).getBoundingClientRect().width / document.body.getBoundingClientRect().width;
+      const px = sel => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize) * cssZoom();
+      const side = document.querySelector('.g-side');
+      return { line: +share('numLine').toFixed(2), input: px('#guessInput'), hint: px('.history-item .h-label'), legend: document.querySelector('.scale-strip .ss-body').offsetHeight > 0,
+        fits: side.scrollHeight <= side.clientHeight + 1 && document.documentElement.scrollHeight <= innerHeight + 1 };
+    });
+    check('компьютер ' + w + '×' + h + ': прямая во всю половину, поле и подсказки крупные', s.line > 0.4 && s.input >= 34 && s.hint >= 15 && s.legend, JSON.stringify(s));
+    check('компьютер ' + w + '×' + h + ': всё без прокрутки', s.fits, JSON.stringify(s));
+    // Нажатие на прямую попадает в своё число и при увеличении
+    const box = await page.evaluate(() => { const r = document.getElementById('numLineSvg').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, k: innerWidth / document.body.getBoundingClientRect().width }; });
+    const k = Math.abs(box.k - 1) < 0.05 ? 1 : box.k;
+    await page.mouse.click((box.x + box.w * 0.5) * k, (box.y + 29) * k);
+    const got = await page.evaluate(() => Math.round((+document.getElementById('guessInput').value - RANGE_MIN) / (RANGE_MAX - RANGE_MIN) * 100));
+    check('компьютер ' + w + '×' + h + ': нажатие на середину прямой — середина диапазона', got >= 49 && got <= 51, got + '%');
+    await page.context().close();
+  }
+}
+
+// Узкие экраны на всех языках: ничего не обрезано и не вылезает, знак
+// препинания не висит на новой строке отдельно от значка
+async function narrow(browser) {
+  const one = async (lang, w, h) => {
+    const page = await screenOf(browser, w, h, true, lang), bad = [];
+    const look = async (what, open) => {
+      if (open) await page.evaluate(open);
+      await page.waitForTimeout(300);
+      (await page.evaluate(() => {
+        const out = [], top = [...document.querySelectorAll('.modal-backdrop:not(.hidden)')].pop() || document.body;
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push('страница шире экрана');
+        top.querySelectorAll('button, h1, p, span, div, b, small, label').forEach(e => {
+          if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+          const r = e.getBoundingClientRect(), st = getComputedStyle(e);
+          if (!r.width || st.display === 'inline' || st.overflowX === 'auto' || e.closest('.history-list, .keypad')) return;
+          // Имя дальнего соперника на карточке меню и титул в бою укорачиваются многоточием нарочно
+          if (e.matches('.m-sub, .p-title')) return;
+          if (e.scrollWidth > e.clientWidth + 1) out.push('«' + e.textContent.trim().slice(0, 24) + '» +' + (e.scrollWidth - e.clientWidth));
+        });
+        const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode());) {
+          const art = n.previousSibling;
+          if (!/^[,.;:!?]/.test(n.data) || !art || !art.classList || !art.classList.contains('em-art') || !n.parentElement.offsetParent) continue;
+          const g = document.createRange(); g.setStart(n, 0); g.setEnd(n, 1);
+          const a = art.getBoundingClientRect(), t = g.getBoundingClientRect();
+          if (t.top >= a.bottom || t.left < a.left) out.push('знак «' + n.data[0] + '» без значка');
+        }
+        return [...new Set(out)];
+      })).forEach(x => bad.push(what + ' ' + x));
+      if (open) await closeAll(page);
+    };
+    await look('меню');
+    await look('магазин', () => openShop('pet'));
+    await look('питомец', () => openPetModal('dragon'));
+    await look('подарок', async () => { window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); });
+    await look('соперник', () => { openAdventure(); openAdvCard(6); });
+    await page.evaluate(() => startAdventure(6)); await page.waitForTimeout(300);
+    await look('бой');
+    check(lang + ' ' + w + ' px: ничего не вылезает', bad.length === 0, bad.join('; '));
+    if (lang === 'ru') {
+      await page.evaluate(() => { stopBot(); quitToMenu(); openFriends(); }); await page.waitForTimeout(400);
+      const pads = await page.evaluate(() => [...document.querySelectorAll('.friend-row')].filter(r => r.offsetParent).map(r => Math.round(r.querySelector('.avatar, .fr-ava, [class*="ava"]').getBoundingClientRect().left - r.getBoundingClientRect().left)));
+      check('друзья ' + w + ' px: у всех строк одинаковый отступ', pads.length >= 3 && Math.min(...pads) >= 8 && Math.max(...pads) - Math.min(...pads) <= 1, pads.join(' '));
+    }
+    await page.context().close();
+  };
+  await Promise.all(['ru', 'en', 'fr', 'de'].map(async lang => { await one(lang, 320, 568); await one(lang, 360, 640); }));
+}
+
 async function run() {
   const browser = await chromium.launch(launchOptions());
 
@@ -143,6 +271,8 @@ async function run() {
 
     await context.close();
   }
+
+  await Promise.all([windows(browser), desktop(browser), narrow(browser)]);
 
   await browser.close();
   console.log('');

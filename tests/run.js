@@ -5566,13 +5566,21 @@ async function testSplitFiles() {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const { stamped } = require('../tools/stamp');
   const own = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1])
     .filter(u => !/^https?:/.test(u));
-  const missing = own.filter(u => !sw.includes("'./" + u + "'"));
-  const absent = own.filter(u => !fs.existsSync(path.join(root, u)));
-  check('всё своё, что подключает страница, есть на диске и в кеше service worker',
-    own.length >= 6 && missing.length === 0 && absent.length === 0,
-    'файлов ' + own.length + '; нет в кеше: ' + missing.join(' ') + '; нет на диске: ' + absent.join(' '));
+  // Комплект игры: всё с одной отметкой и всё названо в <meta name="build"> —
+  // по нему service worker собирает копию (sw.js)
+  const s = stamped();
+  const absent = s.files.filter(u => !fs.existsSync(path.join(root, u)));
+  const strange = own.filter(u => !s.files.includes(u.split('?')[0]) || !u.endsWith('?v=' + s.id));
+  check('отметка комплекта свежая (нет — node tools/stamp.js)', s.page === html, 'на странице ' + (/name="build" content="([^"]*)"/.exec(html) || [])[1] + ', нужна ' + s.id);
+  check('всё своё, что подключает страница, есть на диске и в комплекте',
+    own.length >= 6 && strange.length === 0 && absent.length === 0,
+    'файлов ' + own.length + '; без отметки: ' + strange.join(' ') + '; нет на диске: ' + absent.join(' '));
+  // Тексты миров и QR-код грузятся позже — но тоже из комплекта
+  const late = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).concat(fs.readdirSync(path.join(root, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/' + f)).filter(f => !s.files.includes(f));
+  check('ни один файл кода не остался вне комплекта', late.length === 0 && !/'\.\/[^']+\.(js|css)',/.test(sw.slice(sw.indexOf('const CORE'), sw.indexOf('importScripts('))), late.join(' '));
   check('в index.html не осталось встроенного кода и стилей',
     !/<script>(?!\s*<\/script>)/.test(html) && !/<style>/.test(html));
 }
@@ -5602,10 +5610,16 @@ async function testUxPass(browser) {
   let n = await note(page);
   check('число вне диапазона — «Нужно число от 1 до 20», ход не засчитан',
     n.text === 'Нужно число от 1 до 20' && n.bad && await page.evaluate(() => history.length === 0), JSON.stringify(n));
-  await page.fill('#guessInput', '');
-  await page.type('#guessInput', '5');
+  // Неверное число стирать не надо: следующая цифра начинает новое. Обычная
+  // клавиатура, свои кнопки и «стереть» — каждый по-своему
+  await page.focus('#guessInput'); await page.keyboard.press('Enter'); await page.keyboard.type('5');
   n = await note(page);
   check('начал набирать — замечание ушло', n.text === '', JSON.stringify(n));
+  const typed = [await page.inputValue('#guessInput')];
+  for (const keys of [['1', '7'], ['del']]) {
+    typed.push(await page.evaluate(keys => { const el = document.getElementById('guessInput'); el.blur(); el.value = '50'; handleGuess(); keys.forEach(k => typeKey(k)); return el.value; }, keys));
+  }
+  check('после «Нужно число от 1 до 20» новая цифра начинает число заново, а «стереть» убирает одну цифру', typed.join(' ') === '5 17 5', typed.join(' '));
   // Повтор — предупреждение, попытка потрачена
   const s = await page.evaluate(() => secret);
   const g = s === 1 ? 2 : 1;

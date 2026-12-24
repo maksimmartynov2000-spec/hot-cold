@@ -991,7 +991,7 @@ function advLoadPack(lang) {
   if (advPackWait[lang]) return advPackWait[lang];
   return (advPackWait[lang] = new Promise(done => {
     const s = document.createElement('script');
-    s.src = 'js/adv-' + lang + '.js';
+    s.src = ownUrl('js/adv-' + lang + '.js');
     // Без сети и без копии — не беда: попробуем в следующий раз
     s.onload = s.onerror = () => { delete advPackWait[lang]; done(); };
     document.head.appendChild(s);

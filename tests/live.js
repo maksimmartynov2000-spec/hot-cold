@@ -59,6 +59,22 @@ function serve() {
     const h1 = await hash(); await page.waitForTimeout(450); const h2 = await hash();
     const pic = await page.evaluate(() => getComputedStyle(document.querySelector('#screenMode .pet.live img.pet-img')).visibility);
     check('в меню питомец живой: холст меняется, картинка под ним спрятана', !!h1 && h1 !== h2 && pic === 'hidden', JSON.stringify({ pic, same: h1 === h2 }));
+    // Под открытым окном питомцы замирают: рисуется только верхнее окно
+    await page.evaluate(() => {
+      window.__draws = { menu: 0, shop: 0 };
+      const C = CanvasRenderingContext2D.prototype, was = C.drawImage;
+      C.drawImage = function () { if (this.canvas.closest('#screenMode')) __draws.menu++; if (this.canvas.closest('#shopModal')) __draws.shop++; return was.apply(this, arguments); };
+    });
+    const draws = async ms => { await page.evaluate(() => { __draws.menu = __draws.shop = 0; }); await page.waitForTimeout(ms); return page.evaluate(() => Object.assign({}, __draws)); };
+    const before = await draws(600);
+    await page.evaluate(() => openShop('pet'));
+    await page.waitForFunction(() => document.querySelector('#shopGrid .pet.live .pet-cv'), null, { timeout: 8000 }); await page.waitForTimeout(400);
+    const during = await draws(900);
+    const blank = await page.evaluate(() => [...document.querySelectorAll('#screenMode .live')].filter(e => !e.querySelector('.pet-cv, .face-cv')).length);
+    check('открыт магазин — питомцы меню под ним замерли, а в магазине живые', before.menu > 0 && during.menu === 0 && during.shop > 0 && blank === 0, JSON.stringify({ before, during, blank }));
+    await page.evaluate(() => closeShop()); await page.waitForTimeout(500);
+    const after = await draws(600);
+    check('…закрыли — снова двигаются', after.menu > 0, JSON.stringify(after));
     // Телефон отобрал видеопамять — картинка на месте, потом питомец снова живой
     const lostCtx = await page.evaluate(async () => {
       const gl = PetLive.canvas().getContext('webgl2') || PetLive.canvas().getContext('webgl');
