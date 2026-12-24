@@ -8,7 +8,7 @@ document.getElementById('guessInput').addEventListener('keydown', e => { if (e.k
     filterNumberInput(e.target);
     renderSignBtn(id, signId);
     // Начали набирать новое число — старое замечание уже прочитано
-    if (id === 'guessInput') setGuessNote('');
+    if (id === 'guessInput') { setGuessNote(''); delete e.target.dataset.redo; }
   });
 });
 document.getElementById('finalInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitFinal(); });

@@ -24,15 +24,24 @@ function dressText(node) {
   text.replace(UI_ICON_RE, (m, i) => {
     if (i && text[i - 1] === '\u200d') return m;
     const hex = m.codePointAt(0).toString(16);
-    if (i > at) frag.appendChild(document.createTextNode(text.slice(at, i)));
+    // «5 💎.» — число, значок и точка держатся вместе, на одной строке
+    const lead = (/[+−-]?\d+[ \u00a0]?$/.exec(text.slice(at, i)) || [''])[0];
+    if (i - lead.length > at) frag.appendChild(document.createTextNode(text.slice(at, i - lead.length)));
     const el = document.createElement('span');
     el.className = 'em-art';
     el.style.backgroundImage = 'url("' + (UI_OWN[hex] || uiIconFile(hex)) + '")';
     const inner = document.createElement('span');
     inner.textContent = m;
     el.appendChild(inner);
-    frag.appendChild(el);
     at = i + m.length;
+    const tail = (/^[,.;:!?…»)]+/.exec(text.slice(at)) || [''])[0];
+    if (lead || tail) {
+      const keep = document.createElement('span');
+      keep.className = 'em-keep';
+      keep.append(lead, el, tail);
+      frag.appendChild(keep);
+      at += tail.length;
+    } else frag.appendChild(el);
     return m;
   });
   if (at < text.length) frag.appendChild(document.createTextNode(text.slice(at)));

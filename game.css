@@ -516,3 +516,33 @@ body.on-chat.kb-open .card { padding-bottom: 10px; }
 #screenChat .chat-pad button { flex: none; padding: 8px 14px; font-size: 14px; font-weight: 700; }
 #screenChat .chat-compose { margin-top: 8px; }
 #screenChat .chat-compose input { min-height: 46px; box-sizing: border-box; font-size: 16px; }
+
+/* ---------- самые узкие экраны: 320 px ---------- */
+@media (max-width: 340px) {
+  #screenMode .mode-btn.bot.wide { padding: 12px; gap: 10px; }
+  #screenMode .mode-btn.bot .m-title { font-size: 20px !important; }
+  #screenMode .mode-btn.bot .m-sub { font-size: 13px; }
+  #screenMode .adv-face { width: 72px !important; height: 72px !important; }
+  .m-meta { font-size: 12px; white-space: nowrap; }
+  body.on-mode .header h1 { font-size: 19px; }
+  .wallet-pills span { padding: 5px 9px 5px 6px; font-size: 14px; }
+  .board.duel .pcard .p-name { font-size: 13px; column-gap: 4px; }
+}
+
+/* ---- Компьютер: игра справа — на всю свою половину ----
+   Кнопок с цифрами здесь нет, и место под ними пустовало: подсказки, поле и
+   расшифровка поясов крупнее */
+@media (min-width: 1200px) and (min-height: 700px) and (pointer: fine) {
+  .g-side { gap: 14px; }
+  .ss-seg { height: 38px; font-size: 19px; }
+  /* Читается сверху вниз: слева от лавы, справа до «Очень холодно» */
+  .scale-strip .legend-grid { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: 3px 14px; }
+  .scale-strip .legend-item { font-size: 15px; padding: 4px 8px; }
+  .nl-tip { font-size: 14px; }
+  .board:not(.over) .history-item { padding: 6px 8px 7px; }
+  .board:not(.over) .history-item .h-guess { font-size: 23px; }
+  .board:not(.over) .history-item .h-label { font-size: 13px; }
+  #screenGame :is(#guessInput, #finalInput) { min-height: 64px; font-size: 31px; }
+  #screenGame :is(#guessInput, #finalInput)::placeholder { font-size: 20px; }
+  #screenGame :is(#tSubmitGuess, #tFinalSubmit) { min-height: 64px; font-size: 20px; padding: 0 22px; }
+}

@@ -1999,17 +1999,15 @@ async function testDotMotion(browser) {
   // Градусник и точка показывают один и тот же ход. Сравнивать момент приезда
   // нельзя: у столбика ход всего в десяток пикселей, и последний из них
   // достигается заметно раньше конца кривой. Сравниваем долю пройденного пути
-  // в один и тот же момент — это и есть «едут вместе»
+  // на всём пути, а не в одном кадре: кадр может опоздать, среднее — нет
   const from = travel[0], to = travel[travel.length - 1];
-  const mid = travel.find(p => p.t >= 300) || to;
-  const part = (a, b, c) => (b - a) === 0 ? null : (c - a) / (b - a);
-  const dotPart = part(from.now, to.now, mid.now);
-  const thermoPart = part(from.h, to.h, mid.h);
-  check('столбику градусника было что показать', thermoPart !== null,
+  const part = (a, b, c) => (c - a) / (b - a);
+  check('столбику градусника было что показать', to.h !== from.h,
     Math.round(from.h) + 'px → ' + Math.round(to.h) + 'px');
-  check('градусник и точка идут в ногу', Math.abs(dotPart - thermoPart) <= 0.1,
-    'на ' + mid.t + 'мс точка прошла ' + Math.round(100 * dotPart) +
-    '%, градусник ' + Math.round(100 * thermoPart) + '%');
+  const way = travel.filter(p => p.t >= 100 && p.t <= 700);
+  const gap = way.reduce((s, p) => s + Math.abs(part(from.now, to.now, p.now) - part(from.h, to.h, p.h)), 0) / way.length;
+  check('градусник и точка идут в ногу', way.length > 3 && gap <= 0.1,
+    'в среднем расходятся на ' + Math.round(gap * 100) + '% пути, кадров ' + way.length);
 
   // Длительность задана в одном месте — в CSS, рядом с переходом градусника
   const dur = await page.evaluate(() => {
@@ -5566,13 +5564,21 @@ async function testSplitFiles() {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const { stamped } = require('../tools/stamp');
   const own = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1])
     .filter(u => !/^https?:/.test(u));
-  const missing = own.filter(u => !sw.includes("'./" + u + "'"));
-  const absent = own.filter(u => !fs.existsSync(path.join(root, u)));
-  check('всё своё, что подключает страница, есть на диске и в кеше service worker',
-    own.length >= 6 && missing.length === 0 && absent.length === 0,
-    'файлов ' + own.length + '; нет в кеше: ' + missing.join(' ') + '; нет на диске: ' + absent.join(' '));
+  // Комплект игры: всё с одной отметкой и всё названо в <meta name="build"> —
+  // по нему service worker собирает копию (sw.js)
+  const s = stamped();
+  const absent = s.files.filter(u => !fs.existsSync(path.join(root, u)));
+  const strange = own.filter(u => !s.files.includes(u.split('?')[0]) || !u.endsWith('?v=' + s.id));
+  check('отметка комплекта свежая (нет — node tools/stamp.js)', s.page === html, 'на странице ' + (/name="build" content="([^"]*)"/.exec(html) || [])[1] + ', нужна ' + s.id);
+  check('всё своё, что подключает страница, есть на диске и в комплекте',
+    own.length >= 6 && strange.length === 0 && absent.length === 0,
+    'файлов ' + own.length + '; без отметки: ' + strange.join(' ') + '; нет на диске: ' + absent.join(' '));
+  // Тексты миров и QR-код грузятся позже — но тоже из комплекта
+  const late = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).concat(fs.readdirSync(path.join(root, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/' + f)).filter(f => !s.files.includes(f));
+  check('ни один файл кода не остался вне комплекта', late.length === 0 && !/'\.\/[^']+\.(js|css)',/.test(sw.slice(sw.indexOf('const CORE'), sw.indexOf('importScripts('))), late.join(' '));
   check('в index.html не осталось встроенного кода и стилей',
     !/<script>(?!\s*<\/script>)/.test(html) && !/<style>/.test(html));
 }
@@ -5602,10 +5608,16 @@ async function testUxPass(browser) {
   let n = await note(page);
   check('число вне диапазона — «Нужно число от 1 до 20», ход не засчитан',
     n.text === 'Нужно число от 1 до 20' && n.bad && await page.evaluate(() => history.length === 0), JSON.stringify(n));
-  await page.fill('#guessInput', '');
-  await page.type('#guessInput', '5');
+  // Неверное число стирать не надо: следующая цифра начинает новое. Обычная
+  // клавиатура, свои кнопки и «стереть» — каждый по-своему
+  await page.focus('#guessInput'); await page.keyboard.press('Enter'); await page.keyboard.type('5');
   n = await note(page);
   check('начал набирать — замечание ушло', n.text === '', JSON.stringify(n));
+  const typed = [await page.inputValue('#guessInput')];
+  for (const keys of [['1', '7'], ['del']]) {
+    typed.push(await page.evaluate(keys => { const el = document.getElementById('guessInput'); el.blur(); el.value = '50'; handleGuess(); keys.forEach(k => typeKey(k)); return el.value; }, keys));
+  }
+  check('после «Нужно число от 1 до 20» новая цифра начинает число заново, а «стереть» убирает одну цифру', typed.join(' ') === '5 17 5', typed.join(' '));
   // Повтор — предупреждение, попытка потрачена
   const s = await page.evaluate(() => secret);
   const g = s === 1 ? 2 : 1;
@@ -7827,14 +7839,16 @@ async function testTablet(browser) {
     check(w + '×' + h + ': партия идёт, ход записан', !g.hs && g.hist >= 1, JSON.stringify(g));
     await ctx.close();
   }
-  // Компьютер (мышь) — без масштаба
+  // Компьютер (мышь): большое окно — крупнее, небольшое — как есть
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await applyStub(page, {});
   await page.goto(GAME_URL);
   await page.waitForTimeout(300);
   const z = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
-  check('компьютер: масштаба нет', z === '1' || z === 'normal', z);
+  await page.setViewportSize({ width: 1100, height: 660 });
+  const small = await page.evaluate(() => getComputedStyle(document.documentElement).zoom);
+  check('компьютер: 1280×800 — крупнее в 1,25 раза, небольшое окно — без масштаба', z === '1.25' && (small === '1' || small === 'normal'), z + ', ' + small);
   await ctx.close();
 }
 
@@ -8385,7 +8399,7 @@ async function testAdvWorlds(browser) {
   const lazy = await de.evaluate(() => ({ scripts: [...document.querySelectorAll('script[src*="adv-"]')].map(s => s.getAttribute('src')),
     head: document.querySelector('#advMap .adv-world[data-w="5"] .aw-name').textContent,
     card: (openAdvCard(50), document.getElementById('acName').textContent) }));
-  check('немецкий: подгружен только js/adv-de.js, мир 6 и герой — по-немецки', lazy.scripts.join() === 'js/adv-de.js' &&
+  check('немецкий: подгружен только js/adv-de.js, мир 6 и герой — по-немецки', /^js\/adv-de\.js\?v=\w+$/.test(lazy.scripts.join()) &&
     lazy.head === 'Lemureninsel' && lazy.card === 'Giraffenkäfer Stelze', JSON.stringify(lazy));
   await done(de);
 }
@@ -8526,7 +8540,7 @@ async function testScreensEverywhere(browser) {
   check('после запуска экран показан (booting снят)', await page.evaluate(() => !document.body.classList.contains('booting')));
   // supabase-js — своей копией из vendor/, а не с CDN
   check('supabase-js подключён из vendor/, не с CDN', await page.evaluate(() =>
-    [...document.scripts].some(s => /vendor\/supabase\.js$/.test(s.src)) && ![...document.scripts].some(s => /jsdelivr/.test(s.src))));
+    [...document.scripts].some(s => /vendor\/supabase\.js(\?v=\w+)?$/.test(s.src)) && ![...document.scripts].some(s => /jsdelivr/.test(s.src))));
   await done(page);
 
   // Профиль: сетка иконок строится, только когда её открыли

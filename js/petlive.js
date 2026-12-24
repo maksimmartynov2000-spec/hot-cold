@@ -330,73 +330,94 @@ const PetLive = (function () {
   // Каждый .pet на экране получает холст поверх своей картинки. У холста тот же
   // класс pet-img, поэтому прыжки и сальто из styles.css двигают и его
   const live = new Set();
-  let raf = 0, last = 0, tick = 0, slow = 0, prevMs = 0, gapSum = 0, gapN = 0;
+  let raf = 0, slow = 0, prevMs = 0, gapSum = 0, gapN = 0;
   function off(el) { const a = el._live; el.classList.remove('live'); if (a && a.cv) a.cv.remove(); el._live = null; live.delete(el); }
   function scan() {
     if (bad || document.hidden || still() || document.documentElement.classList.contains('spl-on')) { live.forEach(off); return; }
     const W = innerWidth, H = innerHeight, seen = new Set();
+    // Открыто окно — под ним всё затемнено: те питомцы замирают на последнем
+    // кадре, телефон рисует только тех, кто в верхнем окне
+    const wins = document.querySelectorAll('.modal-backdrop:not(.hidden)'), win = wins[wins.length - 1];
+    const under = el => !!win && !win.contains(el);
+    let busy = 0;
+    const hold = el => {
+      const a = el._live;
+      // Содержимое успели нарисовать заново, холста уже нет — обычная картинка
+      if (!a || !live.has(el) || (a.cv && !el.contains(a.cv))) return;
+      a.hold = true; seen.add(el);
+    };
     document.querySelectorAll('.pet[data-pet]').forEach(el => {
-      if (seen.size >= 14) return;
+      if (under(el)) { hold(el); return; }
+      if (busy >= 14) return;
       const r = el.getBoundingClientRect();
       if (r.width < 24 || r.bottom < -20 || r.top > H + 20 || r.right < 0 || r.left > W) return;
       if (el.checkVisibility && !el.checkVisibility()) return;
-      seen.add(el);
+      seen.add(el); busy++;
       let a = el._live;
       if (!a) { if (!init()) return; a = el._live = actor(el.dataset.pet, el.dataset.skin || null, el.dataset.state || 'idle'); a.cv = null; }
       a.px = Math.min(V, Math.max(64, Math.round(r.width * V / S * Math.min(2 - slow * .4, devicePixelRatio || 1) / 16) * 16));
-      a.small = r.width < 90;
+      a.small = r.width < 90; a.hold = false;
       live.add(el);
     });
     // Соперник напротив, в заставке босса, в своей карточке и на кнопке Приключения: оживает рисунок внутри кружка
     document.querySelectorAll('.foe-face, .bi-face, #acFace, .adv-face').forEach(el => {
+      if (under(el)) { hold(el); return; }
       const im = el.querySelector(':scope > .icon-art > image'), pic = im && im.getAttribute('href'), r = pic && el.getBoundingClientRect();
-      if (!pic || r.width < 24 || seen.size >= 16) return;
+      if (!pic || r.width < 24 || busy >= 16) return;
       if (el.checkVisibility && !el.checkVisibility()) return;
-      seen.add(el);
+      seen.add(el); busy++;
       let a = el._live;
       if (a && (a.src !== pic || (a.cv && a.cv.parentNode !== el))) { off(el); a = null; }
       if (!a) { if (!init()) return; a = el._live = actor('face', null, el.dataset.state || 'idle'); a.src = pic; a.cv = null; }
-      a.px = Math.min(V, Math.max(64, Math.round(r.width * .94 * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16));
+      a.px = Math.min(V, Math.max(64, Math.round(r.width * .94 * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16)); a.hold = false;
       live.add(el);
     });
     live.forEach(el => { if (!seen.has(el)) off(el); });
     // Эмоции крупного питомца — в видеопамять заранее, по одной за раз: первая
     // реакция в бою не должна подтормаживать
     if (gl && live.size && live.size < 5) for (const el of live) {
-      const a = el._live; if (a.src || a.small) continue;
-      const s = ['hot', 'cold', 'happy', 'sad', 'sleepy'].find(x => !texs[file(a.kind, a.skin, x)]);
+      const a = el._live; if (a.src || a.small || a.hold) continue;
+      // Та, что не легла трижды, очередь не держит: дальше — следующая
+      const s = ['hot', 'cold', 'happy', 'sad', 'sleepy'].find(x => { const f = file(a.kind, a.skin, x); return !texs[f] && !(fails[f] > 2); });
       if (s) tex(file(a.kind, a.skin, s));
       break;
     }
-    if (live.size && !raf) raf = requestAnimationFrame(frame);
+    if (awake().length && !raf) raf = requestAnimationFrame(frame);
   }
+  const awake = () => [...live].filter(el => el._live && !el._live.hold);
   function frame(ms) {
     raf = 0;
     if (!live.size || !gl || document.hidden) return;
+    const on = awake(); if (!on.length) return;
     raf = requestAnimationFrame(frame);
-    // Много питомцев сразу (витрина) — через кадр: глазу хватает, телефон не греется
-    tick++;
     // Телефон не успевает (кадры реже 35 в секунду) — питомцы обновляются реже и мельче, игра важнее
     if (ms - prevMs < 300) { gapSum += ms - prevMs; if (++gapN === 45) { if (gapSum / gapN > 28 && slow < 2) slow++; gapSum = gapN = 0; } }
     prevMs = ms;
-    if (ms - last < (live.size > 2 ? 30 : 15) + slow * 14) return;
-    last = ms;
-    const now = ms / 1000;
-    live.forEach(el => {
+    // Спокойно дышит, один из многих или мелкий на витрине — через кадр: глазу
+    // хватает, телефон не греется. Радость и реакции крупного — каждый кадр
+    const now = ms / 1000, many = on.length > 2;
+    const every = a => (a.small && on.length > 6 ? 60 : many || (a.state === 'idle' && now - a.from > .5) ? 30 : 15) + slow * 14;
+    // Слабый телефон: за кадр — сколько успели за 7 мс, остальные в следующем.
+    // Первым тот, кто дольше ждёт; крупный — втрое важнее мелких. Питомцы чуть
+    // реже, зато меню, прокрутка и нажатия не дёргаются
+    const wait = a => (ms - (a.at || 0)) / every(a) * (a.small ? 1 : 3);
+    const due = on.filter(el => ms - (el._live.at || 0) >= every(el._live) - 2 || (el.dataset.state || 'idle') !== el._live.state).sort((x, y) => wait(y._live) - wait(x._live));
+    const t0 = performance.now();
+    for (const el of due) {
+      if (performance.now() - t0 > 7) break;
       const a = el._live;
-      if (!a) return;
-      if (a.small && live.size > 6 && (tick + (a.seed | 0)) & 1) return;
+      a.at = ms;
       setState(a, el.dataset.state || 'idle', now);
       // Картинка этой эмоции не загружается совсем — показываем обычную
-      if (!render(a, now, a.px)) { if (a.on && fails[src(a, a.state)] > 2) off(el); return; }
+      if (!render(a, now, a.px)) { if (a.on && fails[src(a, a.state)] > 2) off(el); continue; }
       if (!a.cv) {
-        const body = a.src ? el : el.querySelector('.pet-body'); if (!body) return;
+        const body = a.src ? el : el.querySelector('.pet-body'); if (!body) continue;
         a.cv = document.createElement('canvas'); a.cv.className = a.src ? 'face-cv' : 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
       }
       if (a.cv.width !== a.px) a.cv.width = a.cv.height = a.px; else a.ctx.clearRect(0, 0, a.px, a.px);
       a.ctx.drawImage(glc, 0, 0, a.px, a.px, 0, 0, a.px, a.px);
       if (!a.on) { a.on = true; el.classList.add('live'); }
-    });
+    }
   }
   let timer = 0;
   function start() {

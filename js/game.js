@@ -3,6 +3,11 @@
 // Все файлы — обычные скрипты с общими именами: функция из одного видна в другом.
 // Порядок подключения важен только для кода, который выполняется при загрузке.
 
+// Свой файл, который грузится не сразу (тексты миров, QR-код): с отметкой того
+// же комплекта, что и страница, — тогда он точно её версии (sw.js, tools/stamp.js)
+const BUILD_ID = (document.querySelector('meta[name="build"]') || {}).content || '';
+function ownUrl(file) { return BUILD_ID ? file + '?v=' + BUILD_ID : file; }
+
 
 // Восемь цветов шкалы — фиксированы, не зависят от диапазона (это исходная,
 // одобренная палитра). Меняются только числовые границы каждого пояса.
@@ -986,6 +991,10 @@ function readGuess() {
     input.classList.remove('shake');
     void input.offsetWidth;
     input.classList.add('shake');
+    // Следующая цифра начнёт число заново: свои кнопки — typeKey в stage.js,
+    // обычная клавиатура — потому что неверное число выделено
+    input.dataset.redo = '1';
+    if (document.activeElement === input) input.select();
     return null;
   }
   setGuessNote('');
@@ -3502,9 +3511,13 @@ function escapeHtml(s) {
 
 // Шкала расстояний — полоска поясов под карточкой ответа: от холода слева к
 // лаве справа, пояс последнего хода подсвечен. Нажатие раскрывает её с
-// числами; раскрыта она или нет — помним
+// числами; раскрыта она или нет — помним. На большом экране компьютера место
+// под расшифровку есть, и сначала она раскрыта
 let scaleOpen = false;
-try { scaleOpen = localStorage.getItem('hc_scale_strip') === '1'; } catch (e) {}
+try {
+  const kept = localStorage.getItem('hc_scale_strip');
+  scaleOpen = kept ? kept === '1' : window.matchMedia('(min-width: 1200px) and (min-height: 700px) and (pointer: fine)').matches;
+} catch (e) {}
 
 function toggleScaleStrip() {
   scaleOpen = !scaleOpen;
