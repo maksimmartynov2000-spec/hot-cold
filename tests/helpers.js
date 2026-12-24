@@ -2,10 +2,17 @@ const path = require('path');
 
 const GAME_URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 
+// Наружу проверкам нельзя: браузеру открыт только этот компьютер, остальное
+// уходит в неработающий прокси. Даже если где-то забыли заглушку, до настоящей
+// базы запрос не дойдёт
+const LOCAL_ONLY = { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' };
+
 // Chromium из окружения, если он там есть (в CI и песочницах он предустановлен)
 function launchOptions() {
   const preinstalled = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-  return require('fs').existsSync(preinstalled) ? { executablePath: preinstalled } : {};
+  const o = { proxy: LOCAL_ONLY };
+  if (require('fs').existsSync(preinstalled)) o.executablePath = preinstalled;
+  return o;
 }
 
 // Заглушка Supabase: тесты не должны зависеть от сети и живой базы.
