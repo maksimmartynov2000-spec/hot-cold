@@ -7329,7 +7329,7 @@ async function testPets(browser) {
       return l + ':' + bad;
     }).join();
   });
-  check('питомцы переведены на 4 языка, подстановки на месте', tr === 'en:0,fr:0,de:0,ru:0', tr);
+  check('питомцы переведены на 7 языков, подстановки на месте', tr === LANGS7.map(l => l + ':0').join(), tr);
   await p2.context().close();
 }
 

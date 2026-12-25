@@ -107,8 +107,8 @@ async function narrow(browser) {
           if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
           const r = e.getBoundingClientRect(), st = getComputedStyle(e);
           if (!r.width || st.display === 'inline' || st.overflowX === 'auto' || e.closest('.history-list, .keypad')) return;
-          // Имя дальнего соперника на карточке меню и титул в бою укорачиваются многоточием нарочно
-          if (e.matches('.m-sub, .p-title')) return;
+          // Имя дальнего соперника на карточке меню и титул в бою укорачиваются многоточием нарочно,
+          if (e.matches('.m-sub, .p-title, .pf-avatar')) return;   // а у буквы в кружке профиля вокруг рамка
           if (e.scrollWidth > e.clientWidth + 1) out.push('«' + e.textContent.trim().slice(0, 24) + '» +' + (e.scrollWidth - e.clientWidth));
         });
         // Знак препинания — на строке своего значка, значок — на строке своего числа

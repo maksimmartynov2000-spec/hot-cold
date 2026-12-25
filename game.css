@@ -373,7 +373,7 @@ body.on-mode .top-controls .header { margin: 0; }
 .cup-goals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cup-goal { min-width: 0; padding: 8px; flex-wrap: wrap; }
 .cup-goal > span:not(.pr-art) { flex: 1 1 0; }
-.cup-goal > span small { overflow-wrap: break-word; hyphens: auto; }
+.cup-goal > span small { overflow-wrap: break-word; }
 /* «Забрать» — своей строкой: рядом с подписью она сжимала её до букв */
 .cup-goal .cup-claim { flex: 1 0 100%; box-sizing: border-box; padding: 9px 6px; text-align: center; font-size: 14px; }
 @media (orientation: landscape) and (max-height: 500px) {

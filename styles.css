@@ -2587,7 +2587,7 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 .sh-item.worn { box-shadow: inset 0 0 0 2px var(--gold); }
 .sh-art { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; }
 .sh-name { font-size: 12px; font-weight: 800; line-height: 1.2; text-align: center; min-height: 2.4em;
-  display: flex; align-items: center; overflow-wrap: anywhere; hyphens: auto; }
+  display: flex; align-items: center; overflow-wrap: anywhere; }
 /* Длинное слово в узкой карточке — буквами поменьше, а не «Везунчи-к» */
 .sh-item { container-type: inline-size; }
 .sh-item .sh-name { font-size: clamp(9px, calc(100cqw / (var(--w, 1) * 0.72)), 12px); }
