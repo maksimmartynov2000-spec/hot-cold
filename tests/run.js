@@ -5217,7 +5217,7 @@ async function testSevenLangs(browser) {
   await allTexts(page);
   await page.evaluate(() => { localStorage.setItem(advKey(), '60'); BOT_SPEED = 1000; startAdventure(12); stopBot(); D.cur = 0;
     const v = secret > (RANGE_MIN + RANGE_MAX) / 2 ? RANGE_MIN + 3 : RANGE_MAX - 3; document.getElementById('guessInput').value = String(v); handleGuess(); stopBot(); });
-  const game = () => page.evaluate(() => JSON.stringify([secret, RANGE_MIN, RANGE_MAX, D, vsBot]));
+  const game = () => page.evaluate(() => JSON.stringify([secret, RANGE_MIN, RANGE_MAX, { ...D, names: D.names.length }, vsBot]));   // имя соперника переводится
   const was = await game(), seen = [];
   for (const l of LANGS7) {
     const r = await page.evaluate(l => { document.getElementById('langSwitcher').value = l; changeLanguage(); stopBot(); renderAll();
@@ -7515,7 +7515,7 @@ async function testSplash(browser) {
     ['SNOW', 'CHAM'].forEach(n => F[n].moves.forEach(mv => { const d = Math.abs(F[n].secret - mv[0]), b = meta.find(r => d >= r.min && d <= r.max).labelIndex; if (b !== mv[2]) bad.push(n + ' ' + mv[0] + ': пояс ' + b + ', а в сцене ' + mv[2]); }));
     meta.forEach((r, i) => { if (r.color.toLowerCase() !== F.COL[i]) bad.push('цвет ' + i); });
     LANGS.map(l => l.id).forEach(l => {
-      const W = i18n[l], clean = x => x.replace(/^[^\p{L}]+/u, '');
+      const W = i18n[l], clean = x => x.replace(/^[^\p{L}¡]+/u, '');
       W.labels.forEach((x, i) => { if (clean(x) !== F.BANDS[l][i]) bad.push(l + ': ' + clean(x) + ' ≠ ' + F.BANDS[l][i]); });
       const st = F.T[l].steps; st[3].slice(0, 4).forEach((x, i) => { if (x !== W.adv.worlds[i]) bad.push(l + ': мир «' + x + '» ≠ «' + W.adv.worlds[i] + '»'); });
       if (!st[3][4].includes(String(ADV_WORLD_MAX))) bad.push(l + ': число миров');

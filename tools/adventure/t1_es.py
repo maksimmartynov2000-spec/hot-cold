@@ -14,12 +14,12 @@ TWICE = 'en su próximo turno hace dos jugadas seguidas'
 r('Gorgojo Larguirucho', 'Barrera', 'Si estás en «Frío» o más lejos, baja su largo cuello como una barrera: pierdes el turno. Una vez por ronda.',
   '¿Has visto qué cuello? ¡El más alto de la isla! 🦒', '¡Barrera bajada! ¡Pierdes el turno!', '¡Desde aquí arriba el número se ve mejor!', '¡Uy, ya me llegas al cuello!', '¡He estirado el cuello hasta la victoria!', 'Mucho cuello, pero la victoria es tuya…')
 r('Lémur Anillos', 'Mango para todos', f'Cuando él está en «Muy caliente» o más cerca, se pone tan contento que comparte su mango: una {K} para ti. Una vez por ronda.',
-  '¡Hola! ¿Ves mi cola? ¡Es mi bandera! 🥭', '¡Un mango para ti: «⚡ +1 jugada»!', 'Huele a mango maduro… ¡muy caliente!', '¡Eh, que vas a por mi mango!', '¡Cola en alto, he ganado!', 'Vale, hoy el mango es tuyo.')
+  '¡Hola! ¿Ves mi cola? ¡Es mi bandera! 🥭', '¡Un mango para ti: una «⚡ +1 jugada»!', 'Huele a mango maduro… ¡muy caliente!', '¡Eh, que vas a por mi mango!', '¡Cola en alto, he ganado!', 'Vale, hoy el mango es tuyo.')
 r('Aye-aye Trasnochador', 'Medianoche', f'Después de tu primera jugada, para él llega la medianoche: {FOG}.',
   'Yo solo salgo de noche… 🌙', '¡Medianoche! ¡Ya no ves mis jugadas!', '¡A oscuras veo mejor que nadie!', '¡¿Tú también ves a oscuras?!', '¡La noche es mía!', 'Ya ha amanecido… has ganado.')
 r('Sifaka Bailongo', 'Baile del sifaka', f'Cuando estás en «Muy caliente» o más cerca, se pone a bailar: {TWICE}. Una vez por ronda.',
   'Yo no ando: ¡yo bailo! 🕺', '¡Hop, hop! ¡Dos jugadas seguidas!', '¡Un par de saltitos y ya estoy al lado!', '¡Anda, me has pillado el ritmo!', '¡El baile de la victoria!', 'Se acabó la música…')
-r('Lémur Ratón Despensa', 'Cola-despensa', f'En su segunda jugada saca de su cola regordeta una {K} para él.',
+r('Lémur ratón Despensa', 'Cola-despensa', f'En su segunda jugada saca de su cola regordeta una {K} para él.',
   '¡Soy pequeño, pero muy ahorrador! 🐭', '¡De mi cola-despensa, una «⚡ +1 jugada» para mí!', '¡Uy, huele a victoria!', '¡No me toques las provisiones!', '¡Quien guarda, halla!', 'Me he quedado sin provisiones…')
 r('Tortuga Rayitos', 'Sabio consejo', 'Después de tu primera jugada te da un sabio consejo: si el número es par o impar.',
   'Tengo cien años: sé muchas cosas 🐢', 'Sabiduría de siglos: ¡el número es {k}!', 'Poquito a poco… ¡ya llego!', '¡Corres más de lo que pensaba!', '¡Quien va despacio llega lejos!', 'Ay, esta juventud… has ganado.')
@@ -31,7 +31,7 @@ r('Rana Tomate', 'Croac atronador', 'Cuando estás en «Templado» o más cerca,
   '¡Croac! ¡Soy redonda y roja como un tomate! 🐸', '¡CROAAAC! ¡Solo recuerdas dos jugadas!', '¡Croac! ¡Muy caliente!', 'Croac… ¡no te he oído llegar!', '¡Croac, croac, he ganado!', 'Croac… me has hecho puré.')
 b('El Señor Fosa', 'Salto de caza', f'Cuando te acercas, salta y se queda con tu {K}. Una vez por ronda.',
   'Presa', f'En la cuarta jugada de la ronda se trae una presa: una {K} para él.',
-  '¡Toda la isla es mía! 👑', '¡Salto! ¡Tu «⚡» es mío!', '¡Una presa! ¡«⚡ +1 jugada» para mí!',
+  '¡Toda la isla es mía! 👑', '¡Salto! ¡Tu «⚡» es mío!', '¡Una presa! ¡Una «⚡ +1 jugada» para mí!',
   '¡Huelo presa fresca!', '¡Qué bichito más valiente!', '¡Gana el señor de la isla! 👑', 'Vale… por hoy, la isla es tuya.')
 
 # 7 · Ártico helado
@@ -84,7 +84,7 @@ b('La Esfinge Faraona', 'Tormenta de arena', 'Después de tu tercera jugada tapa
 
 # 9 · Granja alegre
 r('Vaca Lechera', 'Leche fresquita', f'Si estás en «Frío» o más lejos, te invita a leche: una {K} para ti. Una vez por ronda.',
-  '¡Muuu! ¡No soy una vaca cualquiera! 🥛', '¿Tienes frío? ¡Un vasito de leche y «⚡ +1 jugada»!', '¡Muuu, qué templadito!', '¡Muuu! ¡Casi lo tienes!', '¡Muuu! ¡He ganado!', 'Muuu… ¡qué bien has jugado!')
+  '¡Muuu! ¡No soy una vaca cualquiera! 🥛', '¿Tienes frío? ¡Un vasito de leche y una «⚡ +1 jugada»!', '¡Muuu, qué templadito!', '¡Muuu! ¡Casi lo tienes!', '¡Muuu! ¡He ganado!', 'Muuu… ¡qué bien has jugado!')
 r('Cerdito Churretes', 'Charco', 'Cuando te alejas, se tira a un charco: con tanta salpicadura, solo ves las dos últimas jugadas. Una vez por ronda.',
   '¡Oinc! ¡Me encantan los charcos! 🐽', '¡Plof! ¡Uy, todo salpicado!', '¡Oinc! ¡Huele a victoria!', '¡Oinc, oinc, no tan cerca!', '¡Oinc! ¡Soy el mejor!', 'Oinc… me ha salido un churro.')
 r('Burrito Espiga', 'Cabezota', 'Es tan cabezota que se niega a hacer su tercera jugada y la pierde.',
@@ -111,7 +111,7 @@ r('Loro Piloto', 'Lo repite todo', 'Cuando estás en «Ardiendo», repite lo que
   '¡Hola! ¡Hola! 🦜', '¡Ardiendo! ¡Ardiendo! ¡El número es {k}!', '¡Vuelo al número! ¡Vuelo!', '¡Cerca! ¡Cerca!', '¡Aterrizo y gano! ¡Gano!', '¡He perdido el rumbo! ¡El rumbo!')
 r('Colibrí Néctar', 'Aleteo doble', 'En su primera jugada aletea dos veces: vuelve a jugar enseguida.',
   '¡Soy pequeñísimo y rapidísimo! 🌺', '¡Frr, frr! ¡Dos jugadas!', 'Huele a néctar… ¡muy caliente!', '¡¿Vas más rápido que un colibrí?!', '¡El dulce néctar de la victoria!', 'Me vuelvo con mis flores…')
-r('Flamenco Olé', 'A la pata coja', 'En la quinta jugada de la ronda se queda a la pata coja y pierde la próxima jugada.',
+r('Flamenco Olé', 'A la pata coja', 'En la quinta jugada de la ronda se queda a la pata coja y pierde su próxima jugada.',
   '¡Tengo más arte que nadie! 🦩', 'Me quedo a la pata coja… y pierdo el turno.', '¡Ay, qué calor, qué calor!', '¡Ole tú! ¡Casi lo tienes!', '¡Y olé! ¡Victoria con arte!', 'Ay… he perdido el equilibrio.')
 r('Aguilucho Aviador', 'Vista de águila', 'Desde su segunda jugada sabe si el número es par o impar. A ti no te lo dice.',
   '¡Lo veo todo desde las alturas! 🦅', '¡Desde aquí arriba ya sé si es par o impar!', '¡Veo el blanco!', '¡Vuelas más alto que yo!', '¡Victoria a vista de pájaro!', 'Se me ha cruzado una nube…')
@@ -120,11 +120,11 @@ r('Vencejo Zas', 'Torbellino', 'Un torbellino se lleva tu tercera jugada: no la 
 r('Albatros Velero', 'Viento a favor', 'Cuando él se acerca, aprovecha el viento a favor y vuelve a jugar enseguida. Una vez por ronda.',
   'Cruzo el océano sin mover un ala 🌊', '¡Viento a favor! ¡Vuelvo a jugar!', '¡El viento me lleva al número!', 'Hay marejada… ¡estás cerca!', '¡He llegado el primero!', 'Ha cambiado el viento…')
 r('Golondrina Flecha', 'Una carta', f'Cuando te alejas, te trae una carta con una {K}. Una vez por ronda.',
-  '¡Tengo una carta para ti! ✉️', 'No estés triste: ¡toma, «⚡ +1 jugada»!', '¡Vuelo como una flecha!', '¡Vas más rápido que una golondrina!', '¡He llegado la primera!', 'La carta ha llegado tarde…')
+  '¡Tengo una carta para ti! ✉️', 'No estés triste: ¡toma una «⚡ +1 jugada»!', '¡Vuelo como una flecha!', '¡Vas más rápido que una golondrina!', '¡He llegado la primera!', 'La carta ha llegado tarde…')
 r('Ardilla Ala Delta', 'Planeo', 'Cuando ella se aleja, sale planeando: esa jugada suya no se ve.',
   '¡Vuelo sin alas! 🪂', '¡Fiuuu! ¡Planeo sin que me veas!', '¡Planeo justo hacia el blanco!', '¡Me pisas la cola!', '¡Aterrizaje suave y victoria!', 'Me he ido por las ramas…')
 r('Cigüeña Cartera', 'Paquete', f'Después de tu segunda jugada te trae un paquete: una {K} para ti.',
-  '¡Correo! ¿Para quién es el paquete? 📦', '¡Paquete para ti: «⚡ +1 jugada»!', '¡Ya casi tengo la dirección!', '¡¿Has encontrado la dirección sin mí?!', '¡Entregado! ¡Victoria!', 'Me han devuelto el paquete…')
+  '¡Correo! ¿Para quién es el paquete? 📦', '¡Paquete para ti: una «⚡ +1 jugada»!', '¡Ya casi tengo la dirección!', '¡¿Has encontrado la dirección sin mí?!', '¡Entregado! ¡Victoria!', 'Me han devuelto el paquete…')
 b('El Pájaro del Trueno', 'Trueno', 'Cuando te acercas, retumba un trueno: pierdes el turno. Una vez por ronda.',
   'Chaparrón', 'La cuarta jugada de la ronda se esconde en el chaparrón: no se ve.',
   '¡El cielo es mi reino! 👑', '¡BRRRUM! ¡Pierdes el turno!', '¡Chaparrón! ¡Esta jugada no se ve!',
@@ -132,7 +132,7 @@ b('El Pájaro del Trueno', 'Trueno', 'Cuando te acercas, retumba un trueno: pier
 
 # 11 · Jardín de flores
 r('Abejita Zumbona', 'Miel', f'Cuando ella está en «Muy caliente» o más cerca, guarda miel: una {K} para ella. Una vez por ronda.',
-  '¡Bzzz! ¡Hola! 🐝', '¡Bzz! ¡Miel y «⚡ +1 jugada» para mí!', 'Huele a flor… ¡muy caliente!', '¡Bzz! ¡Estás en mi colmena!', '¡Miel sobre hojuelas! 🍯', 'Bzz… me voy volando.')
+  '¡Bzzz! ¡Hola! 🐝', '¡Bzz! ¡Miel y una «⚡ +1 jugada» para mí!', 'Huele a flor… ¡muy caliente!', '¡Bzz! ¡Estás en mi colmena!', '¡Miel sobre hojuelas! 🍯', 'Bzz… me voy volando.')
 r('Mariposa Purpurina', 'Polen con pista', 'Cuando estás en «Templado» o más cerca, te da una pista: si el número es par o impar. Una vez por ronda.',
   '¡Voy a ponerle color a tu partida! 🌈', 'El polen susurra: ¡el número es {k}!', '¡Revoloteo hacia el número!', '¡Casi me atrapas!', '¡Una victoria de todos los colores!', 'Me voy a otra flor…')
 r('Oruga Devoralibros', '¡Libro leído!', 'En su tercera jugada termina de leer la pista: ya sabe en qué mitad está el número. A ti no te lo dice.',
@@ -157,7 +157,7 @@ b('La Abeja Reina', 'Enjambre', f'Cuando te acercas, acude su enjambre: {FOG}. U
 # 12 · Valle de los dinos
 r('Tricerátops Torito', 'Embestida', 'Cuando él está en «Ardiendo», embiste: pierdes el turno. Una vez por ronda.',
   '¡Tres cuernos, tres victorias! 🦏', '¡Embestida! ¡Pierdes el turno!', '¡Mis cuernos apuntan al número!', '¡¿No te asustan mis cuernos?!', '¡De cabeza a la victoria!', 'Se me han despuntado los cuernos…')
-r('Estegosaurio Púas', 'Púas', f'Cuando activas tu {K}, se pincha en sus púas y la pierdes. Una vez por ronda.',
+r('Estegosaurio Púas', 'Púas', 'Cuando activas tu «⚡ +1 jugada», se pincha con sus púas y la pierdes. Una vez por ronda.',
   '¡Se mira, pero no se toca! 🦔', '¡Pum! ¡Tu «⚡» se ha pinchado!', 'Me tiemblan las púas… ¡cerca!', '¡Esquivas todas mis púas!', '¡Una victoria muy punzante!', 'De nada han servido mis púas…')
 r('Pterodáctilo Picudo', 'En picado', f'Cuando te alejas, baja en picado: {TWICE}. Una vez por ronda.',
   '¡Soy el rey del cielo! 🪶', '¡En picado! ¡La próxima, doble!', '¡Veo el número desde el cielo!', '¡¿Vuelas más alto que yo?!', '¡Una victoria caída del cielo!', 'Aterrizaje forzoso…')
@@ -235,7 +235,7 @@ r('Hurón Bufón', 'Ataque de risa', f'En la tercera jugada de la ronda te hace 
   '¡Ji, ji! ¡Te vas a partir de risa! 🃏', '¡Ja, ja! ¡Del ataque de risa, tiro loco!', '¡Ji, ji, muy caliente!', '¡¿No te ríes?!', '¡Ha ganado el bufón! ¡Qué risa!', 'Ja… el chiste no ha hecho gracia.')
 r('Cisne Tutú', 'Pirueta', 'Cuando él se acerca, hace una pirueta: esa jugada suya no se ve. Una vez por ronda.',
   '¡Nadie baila como yo! 🩰', '¡Pirueta! ¡Y la jugada desaparece!', '¡El baile me lleva al número!', '¡Tú también bailas de maravilla!', '¡El vals de la victoria!', 'He dado un traspié…')
-r('Pavo Real Pregonero', 'Pregonero', 'En su primera jugada anuncia a todo el castillo en qué mitad está el número.',
+r('Pavo real Pregonero', 'Pregonero', 'En su primera jugada anuncia a todo el castillo en qué mitad está el número.',
   '¡Atención, mucha atención! 🦚', '¡Se hace saber: un número {k}!', '¡Que suenen las trompetas!', '¡Se te oye más que al pregonero!', '¡Proclamo mi victoria!', 'Me he quedado afónico…')
 r('Grifo Plumita', 'Garras', f'Cuando él se acerca, se lleva tu {K} entre las garras. Una vez por ronda.',
   '¡Soy un grifo que vuela, no que gotea! 🦅', '¡Más cerca! ¡Tu «⚡», entre mis garras!', '¡Veo el blanco desde el cielo!', '¡Tienes más valor que un león!', '¡Victoria a chorros!', 'Cierro el grifo… has ganado.')
