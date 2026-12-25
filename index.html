@@ -38,6 +38,7 @@
 <div id="splash" class="splash" role="img" aria-label="Hot or Cold"><canvas id="splCv" aria-hidden="true"></canvas>
 <div class="spl-top"><div class="spl-eyebrow" id="splEye"></div><h1 class="spl-title">Hot or Cold</h1></div>
 <div class="spl-low"><div class="spl-steps" id="splSteps"></div><div class="spl-bar"><i></i></div><div class="spl-tap" id="splTap"></div></div></div>
+<script src="js/lang.js"></script>
 <script src="js/petlive.js?v=e338b058c46c"></script>
 <script src="js/splash.js?v=e338b058c46c"></script>
 <div class="card" id="card">
@@ -846,13 +847,9 @@
 
     <label class="pf-row">
       <span id="tLangLabel"></span>
-      <select class="lang-switcher" id="langSwitcher" onchange="changeLanguage()">
-        <option value="en">🇺🇸 English</option>
-        <option value="ru">🇷🇺 Русский</option>
-        <option value="fr">🇫🇷 Français</option>
-        <option value="de">🇩🇪 Deutsch</option>
-      </select>
+      <select class="lang-switcher" id="langSwitcher" onchange="changeLanguage()"></select>
     </label>
+    <div class="fr-note hidden" id="langNote"></div>
     <!-- Звук переехал из шапки сюда: выключают его раз и надолго -->
     <div class="pf-row">
       <span id="tSoundLabel"></span>

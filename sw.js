@@ -53,12 +53,14 @@ CORE.push(...[...ICON_ART].concat(NAMED_ART.filter(code => !/^adv-/.test(code) |
 
 // ================= КОД ОДНИМ КОМПЛЕКТОМ =================
 // Страница, стили и скрипты всегда одной версии. На странице стоит отметка
-// комплекта: <meta name="build" content="отметка" data-files="файлы">, и все её
-// файлы просятся с ней же: js/game.js?v=отметка. Отметка — отпечаток содержимого
-// (tools/stamp.js), поэтому скачанное проверяется: не сошлось — комплект не берём.
+// комплекта: <meta name="build" content="отметка" data-files="файлы" data-sums="отпечатки">,
+// и все её файлы просятся с ней же: js/game.js?v=отметка. Скачанное сверяется с
+// отпечатком (tools/stamp.js): не сошлось — комплект не берём.
 // Комплект лежит в своём кеше CODE-отметка, страница кладётся последней: есть
-// она — есть всё. Прежний комплект храним, пока открыта его страница
-const BUILD = /<meta name="build" content="([0-9a-f]{12})" data-files="([^"]+)"/;
+// она — игра запустится. Прежний комплект храним, пока открыта его страница.
+// Тексты — по файлу на язык. Без языка игрока комплекта нет, а остальные едут
+// следом, когда игра уже открылась (keepRest)
+const BUILD = /<meta name="build" content="([0-9a-f]{12})" data-files="([^"]+)"(?: data-sums="([^"]+)")?/;
 const NET_WAIT = 3000;   // столько ждём страницу, потом открываем сохранённую
 const SET_WAIT = 6000;   // а если страница пришла новая — столько всего на её файлы
 
@@ -78,28 +80,78 @@ async function savedIds() {
   const res = await (await caches.open(CODE)).match('./saved');
   return res ? res.json() : [];
 }
-// Сохраняет комплект этой страницы. Уже есть — ничего не качает
-async function keepSet(text) {
+// Что входит в комплект этой страницы: [{ name, url, sum }]
+function setOf(text) {
   const m = BUILD.exec(text);
-  if (!m) return;
-  const id = m[1];
+  if (!m) return null;
+  const sums = (m[3] || '').split(' ');
+  return { id: m[1], whole: !m[3], files: m[2].split(' ').map((name, i) => ({ name, url: './' + name + '?v=' + m[1], sum: sums[i] })) };
+}
+// Свежий файл из сети, сверенный с отпечатком
+async function fetchFile(f) {
+  const res = await fetch(f.url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(f.url + ' ' + res.status);
+  const copy = res.clone(), text = await res.text();
+  if (f.sum && await sum(text) !== f.sum) throw new Error(f.url + ' не сошёлся');
+  return { name: f.name, url: f.url, copy, text };
+}
+// Чужой ли это язык. Свой пишет страница (langMark в js/lang.js); en-GB — поправки
+// к en, поэтому ему нужны оба файла. Записки ещё нет — берём все
+async function foreign() {
+  const res = await (await caches.open(CODE)).match('./lang'), mine = res ? await res.text() : '';
+  return name => {
+    const m = /^js\/(?:i18n|adv)-(.+)\.js$/.exec(name);
+    return !!m && !!mine && m[1] !== mine && m[1] !== mine.split('-')[0];
+  };
+}
+// Сохраняет комплект этой страницы — всё, кроме чужих языков. Уже есть — ничего не качает
+async function keepSet(text) {
+  const set = setOf(text);
+  if (!set) return;
+  const id = set.id;
   if (!(await fromSet(id, './index.html'))) {
-    const files = await Promise.all(m[2].split(' ').map(async name => {
-      const url = './' + name + '?v=' + id;
-      const res = await fetch(url, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(url + ' ' + res.status);
-      return { name, url, copy: res.clone(), text: await res.text() };
-    }));
-    if (await sum([text.split(id).join('')].concat(...files.map(f => [f.name, f.text])).join('\n')) !== id) throw new Error('комплект ' + id + ' не сошёлся');
-    const set = await caches.open(CODE + '-' + id);
-    await Promise.all(files.map(f => set.put(f.url, f.copy)));
-    await set.put('./index.html', htmlOf(text));
+    const later = set.whole ? () => false : await foreign();
+    const files = await Promise.all(set.files.filter(f => !later(f.name)).map(fetchFile));
+    // Страница без отпечатков (версии до семи языков): сверяем всё разом с отметкой
+    if (set.whole && await sum([text.split(id).join('')].concat(...files.map(f => [f.name, f.text])).join('\n')) !== id) throw new Error('комплект ' + id + ' не сошёлся');
+    const box = await caches.open(CODE + '-' + id);
+    await Promise.all(files.map(f => box.put(f.url, f.copy)));
+    await box.put('./index.html', htmlOf(text));
   }
   const was = await savedIds();
   if (was[0] === id) return;
   const ids = [id].concat(was.filter(x => x !== id)).slice(0, 2);
   await (await caches.open(CODE)).put('./saved', new Response(JSON.stringify(ids)));
   await Promise.all((await caches.keys()).filter(n => n.startsWith(CODE + '-') && !ids.includes(n.slice(CODE.length + 1))).map(n => caches.delete(n)));
+}
+// Остальные языки: по одному, чтобы не мешать игре. Прервали — продолжим в
+// следующий раз; на сервере уже другая версия — приедут с её комплектом
+let restJob = null;
+async function keepRest() {
+  const [id] = await savedIds(), page = id && await fromSet(id, './index.html');
+  if (!page) return;
+  const box = await caches.open(CODE + '-' + id);
+  for (const f of setOf(await page.text()).files) {
+    if (!(await box.match(f.url))) { const one = await fetchFile(f); await box.put(f.url, one.copy); }
+  }
+}
+self.addEventListener('message', event => {
+  if (event.data !== 'langs') return;
+  restJob = restJob || keepRest().catch(() => {}).then(() => { restJob = null; });
+  event.waitUntil(restJob);
+});
+// Стиль или скрипт страницы: из её комплекта. Языка в нём ещё нет — из сети, со
+// сверкой, и сразу в комплект. Комплекта нет (самый первый запуск) — просто из сети
+async function codeFile(req, id) {
+  const hit = id && await fromSet(id, req.url);
+  if (hit) return hit;
+  const page = id && await fromSet(id, './index.html');
+  const f = page && setOf(await page.text()).files.find(x => req.url.endsWith(x.url.slice(1)));
+  // no-cache: спросить сервер, не изменился ли файл, а не брать из кеша браузера
+  if (!f) return fetch(req, { cache: 'no-cache' });
+  const one = await fetchFile(f);
+  await (await caches.open(CODE + '-' + id)).put(f.url, one.copy.clone());
+  return one.copy;
 }
 // Открыли игру. Сначала сеть: на хорошей связи обновление приезжает сразу,
 // целым комплектом. Сеть молчит (Wi‑Fi без интернета), не отвечает или не
@@ -175,13 +227,9 @@ self.addEventListener('fetch', event => {
     }
     return;
   }
-  // Стили и скрипты: из комплекта своей страницы. Нет его (самый первый
-  // запуск) — из сети
+  // Стили и скрипты: из комплекта своей страницы
   if (here && /\.(js|css)$/.test(url.pathname)) {
-    const id = url.searchParams.get('v');
-    event.respondWith((async () => (id && await fromSet(id, req.url)) ||
-      // no-cache: спросить сервер, не изменился ли файл, а не брать из кеша браузера
-      fetch(req, { cache: 'no-cache' }).catch(() => Response.error()))());
+    event.respondWith(codeFile(req, url.searchParams.get('v')).catch(() => Response.error()));
     return;
   }
 

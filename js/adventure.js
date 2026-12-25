@@ -964,11 +964,11 @@ function advChar(n) {
 }
 
 // ---------- тексты миров 6+ ----------
-// Лежат отдельным файлом на язык (js/adv-ru.js …): 450 героев на четырёх
+// Лежат отдельным файлом на язык (js/adv-ru.js …): 450 героев на семи
 // языках раздули бы загрузку игры. Файл кладёт свои тексты в ADV_PACKS.
 // Пока он не пришёл — «…», и карта перерисуется, когда придёт
 const ADV_PACKS = {};
-function advPack() { return ADV_PACKS[currentLang] || ADV_PACKS.en || null; }
+function advPack() { return ADV_PACKS[currentLang] || null; }
 function advWorldName(w) {
   if (w < 5) return t().adv.worlds[w];
   const P = advPack();
@@ -984,18 +984,11 @@ function advCast(n) {
   const P = advPack();
   return (P && P.cast[n - 50]) || {};
 }
-const advPackWait = {};
 function advLoadPack(lang) {
   lang = lang || currentLang;
   if (ADV_TOTAL <= 50 || ADV_PACKS[lang]) return Promise.resolve();
-  if (advPackWait[lang]) return advPackWait[lang];
-  return (advPackWait[lang] = new Promise(done => {
-    const s = document.createElement('script');
-    s.src = ownUrl('js/adv-' + lang + '.js');
-    // Без сети и без копии — не беда: попробуем в следующий раз
-    s.onload = s.onerror = () => { delete advPackWait[lang]; done(); };
-    document.head.appendChild(s);
-  }));
+  // Без сети и без копии — не беда: попробуем в следующий раз
+  return langFetch(lang, 'adv');
 }
 
 // Сила соперника растёт от мира к миру и чуть-чуть внутри мира. От
@@ -1645,10 +1638,10 @@ function openAdvCard(n) {
     '<span>' + escapeHtml(A.range) + ': <b>' + range + '</b></span>' +
     '<span>' + escapeHtml(A.wins) + ' <b>' + (c.boss ? 2 : 1) + '</b></span>' +
     '<span class="ac-best">' + escapeHtml(A.best) + ': <b class="s' + best + '">' + advStarRow(best) + '</b></span>' +
-    '<button type="button" class="ac-bonus" onclick="openBonusGuide(\'' + bk + '\')">' + escapeHtml(A.worldBonus) + ': ' +
+    '<button type="button" class="ac-bonus" onclick="openBonusGuide(\'' + bk + '\')">' + escapeHtml(A.worldBonus) + colon() +
       bonusOf(bk) + (digit ? ', ' + escapeHtml(A.bossBonus).replace('{b}', bonusOf(digit)) : '') +
       (c.boss || c.R.bonus === 'magic' || c.world.rule === 'traps' ? ' · ' + escapeHtml(A.traps) : '') + '</button>' +
-    (rule ? '<span class="ac-rule">' + escapeHtml(A.ruleLabel) + ': <b>' + rule[0] + ' ' + escapeHtml(rule[1]) + '</b> — ' +
+    (rule ? '<span class="ac-rule">' + escapeHtml(A.ruleLabel) + colon() + '<b>' + rule[0] + ' ' + escapeHtml(rule[1]) + '</b> — ' +
       escapeHtml(rule[2]) + '</span>' : '') +
     '<span class="ac-gold">' + escapeHtml(advWorldGold(c.w) ? A.goldDone : A.cardGold.replace('{n}', advWorldThree(c.w))) + '</span>';
   const go = document.getElementById('acGo');

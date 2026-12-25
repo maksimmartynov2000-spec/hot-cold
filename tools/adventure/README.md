@@ -8,7 +8,7 @@
 | Файл | Что внутри |
 |---|---|
 | `specN.py` | правила героев партии N: условие × действие, черты (`pick`, `first`…) |
-| `tN_ru.py`, `tN_en.py`, `tN_fr.py`, `tN_de.py` | имя, правило, реплики на 4 языках |
+| `tN_ru.py`, `tN_en.py`, `tN_fr.py`, `tN_de.py`, `tN_es.py`, `tN_zh.py` | имя, правило, реплики. `en` — American English; отличия British English пишет `node tools/en-gb.js` |
 | `levelsN.json` | сила: сдвиг мира и поправка героя, подобраны симуляцией |
 | `activateN.py` | включает миры партии в `ADV_WORLDS` (числа, цвет, бонус мира, правило мира), с `art` — ещё и портреты |
 | `portraits/` | подсказки для Gemini, нарезка листов, готовые `icons/adv-NNN.webp` |
@@ -19,7 +19,7 @@
 Из корня репозитория:
 
 ```
-python3 -I tools/adventure/build.py . 2        # правила партий 1–2, тексты — где готовы все 4 языка
+python3 -I tools/adventure/build.py . 2        # правила партий 1–2, тексты — где готовы все 6 файлов
 python3 -I tools/adventure/check.py 3 ru       # проверка текстов партии 3
 ```
 

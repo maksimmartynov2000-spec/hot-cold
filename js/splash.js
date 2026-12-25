@@ -27,7 +27,10 @@ fitGap(); addEventListener('resize', fitGap);
     en: ['Very cold', 'Cold', 'Chilly', 'Warm', 'Hot', 'Very hot', 'Burning', 'Lava', 'Bullseye!'],
     fr: ['Très froid', 'Froid', 'Frais', 'Tiède', 'Chaud', 'Très chaud', 'Brûlant', 'Lave', 'Dans le mille !'],
     de: ['Sehr kalt', 'Kalt', 'Kühl', 'Warm', 'Heiß', 'Sehr heiß', 'Glühend', 'Lava', 'Volltreffer!'],
+    es: ['Muy frío', 'Frío', 'Fresco', 'Templado', 'Caliente', 'Muy caliente', 'Ardiendo', 'Lava', '¡En el blanco!'],
+    zh: ['很冷', '冷', '微凉', '温暖', '热', '很热', '滚烫', '岩浆', '正中靶心！'],
   };
+  BANDS['en-GB'] = BANDS.en;
   const COL = ['#93c5fd', '#38bdf8', '#2dd4bf', '#fbbf24', '#fb923c', '#f87171', '#ff5733', '#ff4500', '#4ade80'];
   const T = {
     ru: { eye: 'Игра в числа', tap: 'Коснитесь, чтобы начать', m: 'м', steps: [
@@ -40,7 +43,7 @@ fitGap(); addEventListener('resize', fitGap);
     en: { eye: 'A number game', tap: 'Tap to start', m: 'm', steps: [
       ['Guessing with snowballs', '90 — cold, 60 — chilly', '45 — hot already!', '37 — bullseye!', 'Now it’s your turn!'],
       ['Number 64 is frozen in ice', 'Dragon lights the fire', 'The ice is melting…', 'Almost there', 'Number 64 is free!'],
-      ['Diving for treasure!', 'Deeper and deeper', 'Look, a whale!', '50 metres — the bottom!', 'The chest is open!'],
+      ['Diving for treasure!', 'Deeper and deeper', 'Look, a whale!', '50 meters — the bottom!', 'The chest is open!'],
       ['Magic Forest', 'Jungle', 'Deep Sea', 'Fire Mountains', '50 worlds in all!'],
       ['10 — very cold', '45 — chilly', '60 — warm', '71 — lava!', '72 — bullseye!'],
       ['An evening by the campfire', 'All eight friends are here', 'Sparks fly to the stars', 'Stars turn into a number', 'Time to play!']] },
@@ -58,7 +61,22 @@ fitGap(); addEventListener('resize', fitGap);
       ['Zauberwald', 'Dschungel', 'Tiefsee', 'Feuerberge', 'Insgesamt 50 Welten!'],
       ['10 — sehr kalt', '45 — kühl', '60 — warm', '71 — Lava!', '72 — Volltreffer!'],
       ['Ein Abend am Lagerfeuer', 'Alle acht Freunde sind da', 'Funken fliegen zu den Sternen', 'Sterne bilden eine Zahl', 'Zeit zu spielen!']] },
+    es: { eye: 'Un juego de números', tap: 'Toca para empezar', m: 'm', steps: [
+      ['Adivinamos con bolas de nieve', '90: frío, 60: fresco', '45: ¡uy, caliente!', '37: ¡en el blanco!', '¡Ahora te toca a ti!'],
+      ['El 64 está atrapado en el hielo', 'El dragón enciende el fuego', 'El hielo se derrite…', 'Ya casi está', '¡El 64 está libre!'],
+      ['¡Al agua, a por el tesoro!', 'Cada vez más hondo', '¡Mira, una ballena!', '50 metros: ¡el fondo!', '¡El cofre está abierto!'],
+      ['Bosque Mágico', 'Jungla', 'Mar Profundo', 'Montañas de Fuego', '¡Y hay 50 mundos!'],
+      ['10: muy frío', '45: fresco', '60: templado', '71: ¡lava!', '72: ¡en el blanco!'],
+      ['Una noche junto a la hoguera', 'Ya están los ocho amigos', 'Las chispas suben a las estrellas', 'Las estrellas forman un número', '¡Hora de jugar!']] },
+    zh: { eye: '猜数字游戏', tap: '点一下开始', m: '米', steps: [
+      ['用雪球猜数字', '90，冷；60，微凉', '45，已经热了！', '37，正中靶心！', '现在轮到你了！'],
+      ['数字 64 冻在冰里了', '小龙点起火来', '冰在融化……', '只差一点点了', '数字 64 自由啦！'],
+      ['潜水寻宝去！', '越潜越深', '快看，鲸鱼！', '50 米，到底啦！', '宝箱打开了！'],
+      ['魔法森林', '丛林', '深海', '火焰山', '一共有 50 个世界！'],
+      ['10，很冷', '45，微凉', '60，温暖', '71，岩浆！', '72，正中靶心！'],
+      ['篝火旁的夜晚', '八个好朋友都到齐了', '火花飞向星空', '星星连成一个数字', '开始玩吧！']] },
   };
+  T['en-GB'] = langMix(T.en, { steps: { 2: { 3: '50 metres — the bottom!' } } });
   // Что угадывают в сценах 1 и 5: загаданное, ходы, секунда попадания, номер пояса подсказки
   const SNOW = { secret: 37, moves: [[90, 3.3, 1, 0], [60, 4.9, 2, 1], [45, 6.5, 4, 0], [37, 9.4, 8, 1]] };
   const CHAM = { secret: 72, moves: [[10, 0, 0], [45, 3.1, 2], [60, 6.1, 3], [71, 9.1, 7], [72, 12.1, 8]] };
@@ -78,10 +96,7 @@ fitGap(); addEventListener('resize', fitGap);
     if (last >= 0 && last < N) { k = Math.floor(Math.random() * (N - 1)); if (k >= last) k++; } else k = Math.floor(Math.random() * N);
   }
   try { localStorage.setItem(KEY, String(k)); } catch (e) {}
-  let lang = 'en';
-  try { lang = localStorage.getItem('hc_lang') || 'en'; } catch (e) {}
-  if (!T[lang]) lang = 'en';
-  const X = T[lang];
+  const X = T[LANG_START];             // js/lang.js
   document.documentElement.classList.add('spl-on');
   el.setAttribute('data-sc', String(k + 1));
   el.style.setProperty('--dur', ms + 'ms'); el.style.setProperty('--step', Math.round(ms / 5) + 'ms');
@@ -266,7 +281,7 @@ fitGap(); addEventListener('resize', fitGap);
       if (p > 0 && p < 1) { const x = mix(x0, fx, p), y = mix(y0, fy, p) - sin(p * PI) * (port ? 130 : 90); for (let j = 1; j < 6; j++) { const pp = max(0, p - j * .035); c.globalAlpha = .3 - j * .05; ell(c, mix(x0, fx, pp), mix(y0, fy, pp) - sin(pp * PI) * (port ? 130 : 90), 9 - j, 9 - j, '#fff'); } c.globalAlpha = 1; ell(c, x, y, 11, 11, rad(c, x - 4, y - 4, 16, ['#ffffff', '#e6f1ff', '#9dbdea'])); }
       const a = t - hit;
       if (a > 0 && a < .9) for (let j = 0; j < 22; j++) { const an = -PI * rnd(j + i * 40), v = 60 + rnd(j * 7 + i) * 130; c.globalAlpha = cl(1 - a / .9); ell(c, fx + cos(an) * v * a, fy + sin(an) * v * a + 260 * a * a, 4.5 * (1 - a) + 1, 4.5 * (1 - a) + 1, '#fff'); } c.globalAlpha = 1;
-      if (a > 0) { ell(c, fx, ly - 13, 15 * min(1, a * 5), 6 * min(1, a * 5), '#fff'); const next = M[i + 1], old = next ? seg(t, next[1] - .1, next[1] + .2) : 0; const hid = M.slice(i + 1).reduce((q2, o) => abs(xn(o[0]) - fx) < 58 ? max(q2, seg(t, o[1] - .1, o[1] + .15)) : q2, 0); if (hid < 1) { c.globalAlpha = 1 - hid; tag(fx, ly - 11, n, old < .5 ? BANDS[lang][band] : '', COL[band], seg(t, hit + .05, hit + .4), old > 0 ? mix(1, .6, io(old)) : 1); c.globalAlpha = 1; } }
+      if (a > 0) { ell(c, fx, ly - 13, 15 * min(1, a * 5), 6 * min(1, a * 5), '#fff'); const next = M[i + 1], old = next ? seg(t, next[1] - .1, next[1] + .2) : 0; const hid = M.slice(i + 1).reduce((q2, o) => abs(xn(o[0]) - fx) < 58 ? max(q2, seg(t, o[1] - .1, o[1] + .15)) : q2, 0); if (hid < 1) { c.globalAlpha = 1 - hid; tag(fx, ly - 11, n, old < .5 ? BANDS[LANG_START][band] : '', COL[band], seg(t, hit + .05, hit + .4), old > 0 ? mix(1, .6, io(old)) : 1); c.globalAlpha = 1; } }
     });
     confetti(t - win - .1, 0, my, 46, 210);
     // Последний снежок — прямо в экран
@@ -512,7 +527,7 @@ fitGap(); addEventListener('resize', fitGap);
     if (p < 1) pet('s5' + (i - 1), 'cham', look[i - 1][0], look[i - 1][1], t, 0, py, ps, o);
     pet('s5' + i, 'cham', look[i][0], look[i][1], t, 0, py - dance, ps, Object.assign({ a: p }, o, p < 1 ? { shadow: 0 } : {}));
     // Табличка едет вместе с ним; во время прыжка прячется
-    const ta = min(seg(since, .1, .45), 1 - seg(hp, 0, .3)) * (i ? 1 : seg(t, .2, .6)); if (ta > 0) tag(0, by - ps * .84 - dance + (i === 0 ? -10 : 0), Q[i][0], BANDS[lang][band], col, ta, port ? 1.12 : .95);
+    const ta = min(seg(since, .1, .45), 1 - seg(hp, 0, .3)) * (i ? 1 : seg(t, .2, .6)); if (ta > 0) tag(0, by - ps * .84 - dance + (i === 0 ? -10 : 0), Q[i][0], BANDS[LANG_START][band], col, ta, port ? 1.12 : .95);
     // Градусник слева: столбик — на поясе подсказки
     const gx = -hw + (port ? 32 : 74), g0 = port ? -96 : -70, gh = port ? 170 : 130, lv = (i ? mix(Q[i - 1][2], band, out(seg(since, 0, .5))) : band) / 8; rr(c, gx - 11, g0 - gh, 22, gh + 12, 11); c.fillStyle = 'rgba(255,255,255,.22)'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(255,255,255,.85)'; c.stroke(); const fh = mix(14, gh - 10, lv); rr(c, gx - 6, g0 - fh, 12, fh + 10, 6); c.fillStyle = lin(c, 0, g0, 0, g0 - gh, ['#6fb8ff', '#2dd4bf', '#fbbf24', '#ff7a2e', '#ff3b1f']); c.fill(); ell(c, gx, g0 + 14, 18, 18, 'rgba(255,255,255,.9)'); ell(c, gx, g0 + 14, 13.5, 13.5, rad(c, gx - 4, g0 + 9, 18, ['#ffffff', col, col]));
     confetti(t - 12.2, 0, by - 170, 50, 230);

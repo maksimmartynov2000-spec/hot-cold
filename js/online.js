@@ -2446,7 +2446,8 @@ async function enablePush() {
   const raw = sub.toJSON().keys || {};
   await friendRpc('save_push_subscription', {
     p_endpoint: sub.endpoint, p_p256dh: raw.p256dh, p_auth: raw.auth,
-    p_lang: currentLang
+    // Сервер знает четыре языка, незнакомый счёл бы русским — остальным пишет по-английски
+    p_lang: ['ru', 'en', 'fr', 'de'].includes(currentLang) ? currentLang : 'en'
   });
   setNote('pushNote', L.pushReady);
 }

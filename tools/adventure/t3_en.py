@@ -159,7 +159,7 @@ r('Anubis the Jackal Pup', 'The Scales', 'On the fourth move of the round he wei
 r('Horus the Falcon', 'Eye of Horus', 'On the fifth move of the round he looks with the Eye of Horus and tells you: the number is more or less than that one.',
   'My eye sees everything! 🦅', 'The Eye of Horus sees: it’s {k}!', 'The Eye is never wrong!', 'You’re as sharp-eyed as a falcon!', 'Victory under the sun!', 'The Eye has closed…')
 r('Taweret the Hippo', 'Butterfingers', 'After your third move she flops into the Nile and loses her own “⚡ +1 move”.',
-  'Splash! I’m the giant of the river 🦛', 'Splash! I dropped my “⚡” in the water!', 'Splash-splash, very hot!', 'Are you swimming towards me?!', 'Splash! I win!', 'Splash… you win.')
+  'Splash! I’m the giant of the river 🦛', 'Splash! I dropped my “⚡” in the water!', 'Splash-splash, very hot!', 'Are you swimming toward me?!', 'Splash! I win!', 'Splash… you win.')
 r('Sobek the Little Crocodile', 'Underwater', 'With his first move he dives: you can’t see that move.',
   'Blub… I’m here, in the Nile 🐊', 'Blub! My first move is underwater!', 'Swimming up to the answer!', 'Can you see me underwater?!', 'Snap! I win!', 'Swimming away…')
 r('Snatch the Mongoose', 'Quick Grab', 'On the sixth move of the round he grabs some prey: a “⚡ +1 move” for himself.',
@@ -200,7 +200,7 @@ r('Sweetdream the Baku', 'Dream Eater', 'After your fourth move he eats a dream:
 r('Bobber the Sea Otter', 'Asleep on the Waves', 'On the sixth move of the round he falls asleep on the waves and skips his turn.',
   'I sleep on my back holding a pebble 🦦', 'Zzz… rocking on the waves… skipping a turn.', 'The waves carry me to the answer!', 'You’re waking me up!', 'I won — time for bed!', 'I overslept…')
 r('Moony the Luna Moth', 'Moonlight', 'On the third move of the round he flies to the moon and learns which half the number is in. He won’t tell you.',
-  'I fly towards the moonlight 🌙', 'The moonlight showed me everything…', 'The light guides me!', 'Are you flying to my light?!', 'A moonlit victory!', 'The light went out…')
+  'I fly toward the moonlight 🌙', 'The moonlight showed me everything…', 'The light guides me!', 'Are you flying to my light?!', 'A moonlit victory!', 'The light went out…')
 r('Drowsy the Dormouse', 'Yawning', 'After your first move he yawns so sweetly that you doze off and skip a turn.',
   'Yaaawn… 🥱', 'Yaaawn… Sleep, skip a turn!', 'I see the goal in my dreams!', 'Oh, you’re not yawning!', 'A sleepy win!', 'Back to my dream…')
 r('Ole the Dream Keeper', 'Magic Umbrella', 'When you are “Very hot” or closer, he opens his dream umbrella over you: you can’t see your own moves for the rest of the round. Once per round.',

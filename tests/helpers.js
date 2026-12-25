@@ -608,7 +608,8 @@ function stubSupabase(opts) {
       localStorage.setItem('hc_run_user', opts.user);
       localStorage.setItem('hc_run_pin', '1234');
     }
-    localStorage.setItem('hc_lang', opts.lang || 'ru');
+    // lang: null — язык не выбран: что решит сама игра (js/lang.js)
+    if (opts.lang !== null) localStorage.setItem('hc_lang', opts.lang || 'ru');
   };
 }
 
@@ -620,6 +621,11 @@ async function applyStub(page, opts) {
     route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.addInitScript(stubSupabase(opts || {}), opts || {});
 }
+
+// Языки игры — тот же порядок, что в js/lang.js
+const LANGS7 = ['ru', 'en-GB', 'en', 'de', 'fr', 'es', 'zh'];
+// Игра грузит тексты одного языка — проверкам про переводы нужны все
+const allTexts = page => page.evaluate(async () => { for (const l of LANGS) await Promise.all([langLoad(l.id), advLoadPack(l.id)]); });
 
 // Мини-фреймворк: собираем результаты, в конце печатаем и возвращаем код выхода
 const results = [];
@@ -638,4 +644,4 @@ function report() {
   return failed;
 }
 
-module.exports = { GAME_URL, launchOptions, stubSupabase, applyStub, check, report, results };
+module.exports = { GAME_URL, launchOptions, stubSupabase, applyStub, check, report, results, LANGS7, allTexts };

@@ -24,6 +24,9 @@ document.getElementById('friendSearch').addEventListener('input', e => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Остальные языки — в фоне, когда игра уже открылась и ничего больше не грузит:
+    // тогда язык меняется и без интернета (keepRest в sw.js)
+    navigator.serviceWorker.ready.then(r => setTimeout(() => { if (r.active) r.active.postMessage('langs'); }, 20000)).catch(() => {});
   });
 }
 
@@ -72,6 +75,7 @@ watchKeyboard();
 
 captureInvite();
 tutInit();
+document.getElementById('langSwitcher').innerHTML = LANGS.map(l => '<option value="' + l.id + '" lang="' + l.html + '">' + l.name + '</option>').join('');
 document.getElementById('langSwitcher').value = currentLang;
 document.getElementById('winsNeeded').value = '3';
 initChips();

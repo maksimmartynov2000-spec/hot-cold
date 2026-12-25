@@ -33,7 +33,7 @@ b('The Great Tuatara', 'Third Eye', 'Right from the start of the round he sees w
 
 # 47 · Amazonia
 r('Volt the Electric Eel', 'Shock', f'If you are “Very cold”, he gives you a shock: your {K} burns out. Once per round.',
-  'Bzzz! I’m a living battery! 🔌', 'Bzzz! Your “⚡” burned out!', 'Sparking with joy!', 'You’re not afraid of electricity?!', 'A charged win!', 'My battery’s flat…')
+  'Bzzz! I’m a living battery! 🔌', 'Bzzz! Your “⚡” burned out!', 'Sparking with joy!', 'You’re not afraid of electricity?!', 'A charged win!', 'My battery died…')
 r('Rosy the River Dolphin', 'River Echo', 'When she is “Burning”, she listens to the river’s echo and learns which half the number is in. She won’t tell you. Once per round.',
   'I’m a pink river dolphin! 🐬', 'The echo answered… I know more.', 'Swimming straight to the answer!', 'You swim like a dolphin!', 'A pink win!', 'Swimming off downstream…')
 r('Clack the Piranha', 'Clack', f'When she gets colder, she clacks her little teeth: your {K} is gone. Once per round.',

@@ -1,6 +1,6 @@
 // Все проверки одним запуском: node run.js
 const { chromium } = require('playwright');
-const { GAME_URL, launchOptions, applyStub, check, report } = require('./helpers');
+const { GAME_URL, launchOptions, applyStub, check, report, LANGS7, allTexts } = require('./helpers');
 
 const PHONE = { width: 430, height: 850 };
 
@@ -36,6 +36,7 @@ async function setLang(page, lang) {
   await page.click('#accountChip');
   await page.waitForTimeout(100);
   await page.selectOption('#langSwitcher', lang);
+  await page.waitForFunction(l => currentLang === l, lang, { timeout: 5000 }).catch(() => {});
   await page.click('#tProfileDone');
   await page.waitForTimeout(100);
 }
@@ -330,7 +331,7 @@ async function testTranslations(browser) {
   console.log('\nПереводы');
   const page = await newGame(browser, { user: 'Максим' });
 
-  for (const lang of ['en', 'ru', 'fr', 'de']) {
+  for (const lang of LANGS7) {
     await setLang(page, lang);
     await page.waitForTimeout(150);
     const empty = await page.evaluate(() => {
@@ -340,6 +341,7 @@ async function testTranslations(browser) {
     check('язык ' + lang + ': все подписи заполнены', empty.length === 0, empty.join(', '));
   }
 
+  await allTexts(page);
   // Числительные согласуются с числом, а не подставляются одной строкой
   const plurals = await page.evaluate(() => {
     const bad = [];
@@ -347,7 +349,10 @@ async function testTranslations(browser) {
       ru: { 1: '1 очко', 2: '2 очка', 5: '5 очков', 11: '11 очков', 21: '21 очко', 133: '133 очка' },
       en: { 1: '1 point', 2: '2 points', 5: '5 points' },
       fr: { 0: '0 point', 1: '1 point', 2: '2 points' },
-      de: { 1: '1 Punkt', 2: '2 Punkte', 5: '5 Punkte' }
+      de: { 1: '1 Punkt', 2: '2 Punkte', 5: '5 Punkte' },
+      'en-GB': { 1: '1 point', 2: '2 points' },
+      es: { 0: '0 puntos', 1: '1 punto', 2: '2 puntos', 21: '21 puntos' },
+      zh: { 1: '1 分', 2: '2 分', 21: '21 分' }
     };
     for (const lang of Object.keys(expect)) {
       currentLang = lang;
@@ -3306,6 +3311,16 @@ async function testPushNotifications(browser) {
   check('язык подписки берётся у читающего, а не подставляется всегда русский',
     fr && fr.p_lang === 'fr', fr && fr.p_lang);
   await done(page);
+  // Сервер знает четыре языка, незнакомый счёл бы русским (миграция 024): для
+  // остальных просим английские уведомления
+  const said = [];
+  for (const lang of LANGS7) {
+    page = await newGame(browser, { user: 'Лев', lang, push: { key: KEY } });
+    await page.evaluate(async k => { pushKey = k; await enablePush(); }, KEY);
+    said.push(lang + ':' + await page.evaluate(() => (window.__push.saved || {}).p_lang));
+    await done(page);
+  }
+  check('английские уведомления — испанцам, китайцам и British English', said.join() === 'ru:ru,en-GB:en,en:en,de:de,fr:fr,es:en,zh:en', said.join());
 
   // Телефон отказал
   page = await newGame(browser, { user: 'Лев', push: { key: 'BBfy2eKdFPotrpnneRKep1FWCJ89mIlNtvGSLKB34dMs1e2JOzQL0rNr-RzSNKi8lmYIiUqCQc03G8He8_TR5yI' } });
@@ -4736,6 +4751,7 @@ async function testQuitConfirm(browser) {
   check('после выхода от бота — меню, бот остановлен', s.menu && !bot.vsBot && !bot.timer, JSON.stringify({ s, bot }));
 
   // Тексты есть на всех языках
+  await allTexts(page);
   const langs = await page.evaluate(() => Object.keys(i18n).filter(l => !i18n[l].quitAsk || !i18n[l].quitStay || !i18n[l].quitGo));
   check('вопрос переведён на все языки', langs.length === 0, langs.join(','));
   await page.context().close();
@@ -5140,6 +5156,83 @@ async function testTutorial(browser) {
   await page.context().close();
 }
 
+// Семь языков: полнота текстов, язык устройства при первом запуске, прежние
+// игроки, смена языка посреди партии, числа, что грузится и что говорим серверу
+async function testSevenLangs(browser) {
+  console.log('\nСемь языков');
+  const fs = require('fs'), path = require('path');
+  const bad = require('../tools/lang-check').langProblems();
+  check('тексты на всех языках полные: те же ключи, подстановки, ни чужих букв, ни английского вместо перевода', bad.length === 0, bad.length + ': ' + bad.slice(0, 6).join(' | '));
+  const gb = require('../tools/en-gb').made();
+  check('поправки British English свежие (нет — node tools/en-gb.js)', Object.keys(gb).every(f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8') === gb[f]));
+
+  // Первый запуск: чистая память, язык устройства — любой
+  const first = async (locale, keys) => {
+    const ctx = await browser.newContext({ viewport: PHONE, locale });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    await applyStub(page, { newbie: true, freshSetup: true, lang: null });
+    await page.addInitScript(k => { if (!sessionStorage.getItem('был')) { sessionStorage.setItem('был', '1'); for (const x in k) localStorage.setItem(x, k[x]); } }, keys || {});
+    await page.goto(GAME_URL);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => [currentLang, localStorage.getItem('hc_lang'), document.documentElement.lang, document.getElementById('langSwitcher').value,
+      t() === i18n[currentLang] && document.getElementById('tModeSolo').textContent === t().modeSolo].join());
+    await ctx.close();
+    return r;
+  };
+  const NEW = { 'ru-RU': ['ru', 'ru'], 'en-US': ['en', 'en-US'], 'en-AU': ['en-GB', 'en-GB'], 'es-AR': ['es', 'es'], 'zh-TW': ['zh', 'zh-Hans'], 'id-ID': ['en-GB', 'en-GB'], 'de-CH': ['de', 'de'], 'fr-CA': ['fr', 'fr'] };
+  const got = await Promise.all(Object.keys(NEW).map(l => first(l)));
+  Object.keys(NEW).forEach((l, i) => check('первый запуск, телефон ' + l + ' — игра на ' + NEW[l][0] + ', язык запомнен', got[i] === [NEW[l][0], NEW[l][0], NEW[l][1], NEW[l][0], true].join(), got[i]));
+  // Кто уже играл — язык прежний, какой бы ни был телефон
+  for (const l of ['ru', 'en', 'fr', 'de']) {
+    const r = await first('es-ES', { hc_lang: l, hc_run_user: 'Лев' });
+    check('играл на ' + l + ' — ' + l + ' и остался', r.startsWith(l + ',' + l + ','), r);
+  }
+  const quiet = await first('ru-RU', { hc_range: '100' });
+  check('играл, но языка не выбирал — остаётся английский, как было', quiet.startsWith('en,'), quiet);
+
+  const page = await newGame(browser, { user: 'Максим' });
+  const list = await page.evaluate(() => [...document.querySelectorAll('#langSwitcher option')].map(o => o.textContent).join('|'));
+  check('в списке семь языков, названия — на них самих, без флагов', list === 'Русский|English (UK)|English (US)|Deutsch|Français|Español|中文', list);
+  const dev = await page.evaluate(() => [['en-Latn-US'], ['en_US'], ['en'], ['en-NZ', 'ru'], ['id', 'fr-FR'], ['pt-BR', 'uk'], ['zh-Hant-HK'], ['ES-419'], []].map(langOfDevice).join());
+  check('язык устройства: первый подходящий, не из списка — English (UK)', dev === 'en,en,en-GB,en-GB,fr,en-GB,zh,es,en-GB', dev);
+  // Грузится один язык, остальные — когда выберут
+  const files = () => page.evaluate(() => [...document.querySelectorAll('script[src*="i18n-"]')].map(s => /i18n-([\w-]+)\.js/.exec(s.src)[1]).join());
+  check('при запуске грузится только свой язык', (await files()) === 'ru', await files());
+  // Нет ни сети, ни копии: прежний язык на месте, сказано почему
+  await page.route('**/js/i18n-es.js*', r => r.abort());
+  await page.click('#accountChip');
+  await page.selectOption('#langSwitcher', 'es');
+  await page.waitForFunction(() => /не загрузился/.test(document.getElementById('langNote').textContent), null, { timeout: 5000 }).catch(() => {});
+  const fail = await page.evaluate(() => ({ l: currentLang, saved: localStorage.getItem('hc_lang'), v: document.getElementById('langSwitcher').value, note: document.getElementById('langNote').textContent }));
+  check('язык не загрузился — игра на прежнем, и это сказано', fail.l === 'ru' && fail.saved === 'ru' && fail.v === 'ru' && /не загрузился/.test(fail.note), JSON.stringify(fail));
+  await page.unroute('**/js/i18n-es.js*');
+  await page.selectOption('#langSwitcher', 'es');
+  await page.waitForFunction(() => currentLang === 'es', null, { timeout: 5000 }).catch(() => {});
+  const okEs = await page.evaluate(() => ({ l: localStorage.getItem('hc_lang'), html: document.documentElement.lang, note: document.getElementById('langNote').classList.contains('hidden') }));
+  check('сеть вернулась — язык сменился', okEs.l === 'es' && okEs.html === 'es' && okEs.note, JSON.stringify(okEs));
+  await page.click('#tProfileDone');
+
+  // Посреди партии: меняются слова, а не партия
+  await allTexts(page);
+  await page.evaluate(() => { localStorage.setItem(advKey(), '60'); BOT_SPEED = 1000; startAdventure(12); stopBot(); D.cur = 0;
+    const v = secret > (RANGE_MIN + RANGE_MAX) / 2 ? RANGE_MIN + 3 : RANGE_MAX - 3; document.getElementById('guessInput').value = String(v); handleGuess(); stopBot(); });
+  const game = () => page.evaluate(() => JSON.stringify([secret, RANGE_MIN, RANGE_MAX, D, vsBot]));
+  const was = await game(), seen = [];
+  for (const l of LANGS7) {
+    const r = await page.evaluate(l => { document.getElementById('langSwitcher').value = l; changeLanguage(); stopBot(); renderAll();
+      return { name: document.body.textContent.includes(advName(12)), btn: document.getElementById('tSubmitGuess').textContent === t().submitGuess, undef: /undefined|\{\w+\}/.test(document.getElementById('screenGame').innerText) }; }, l);
+    seen.push(l + (r.name && r.btn && !r.undef ? '' : ' ' + JSON.stringify(r)));
+  }
+  check('язык меняется посреди боя: слова новые, партия та же', seen.join() === LANGS7.join() && (await game()) === was, seen.join('; '));
+
+  // Числа — как принято: у испанцев пробел только с пяти цифр, у китайцев без разрядов
+  const nums = await page.evaluate(() => LANGS.map(l => { currentLang = l.id; return formatNum(3600) + '/' + formatNum(36000); }).join('; ').replace(/[\u00a0\u202f]/g, '_'));
+  check('числа записаны по-местному', nums === '3600/36_000; 3,600/36,000; 3,600/36,000; 3.600/36.000; 3_600/36_000; 3600/36_000; 3600/36000' ||
+    nums === '3_600/36_000; 3,600/36,000; 3,600/36,000; 3.600/36.000; 3_600/36_000; 3600/36_000; 3600/36000', nums);
+  await done(page);
+}
+
 // Тексты уведомлений: каждый вид, который знает база, есть на всех языках,
 // а заголовок — «Hot or Cold» везде
 async function testPushTexts() {
@@ -5320,8 +5413,9 @@ async function testProgress(browser) {
   const achMig = fs.readdirSync(migDir).sort().reverse().map(f => fs.readFileSync(path.join(migDir, f), 'utf8'))
     .find(x => /function achievement_codes\(\)/.test(x));
   const page = await newGame(browser, { user: 'Лев', profile: {}, progress: PROG });
+  await allTexts(page);
   const js = await page.evaluate(() => ({ ach: ACHIEVEMENTS.map(a => a.code), icons: QUEST_ICONS.map(q => q.days + q.icon),
-    q: Object.keys(t().prog.q), langs: ['en', 'ru', 'fr', 'de'].map(l => {
+    q: Object.keys(t().prog.q), langs: LANGS.map(l => l.id).map(l => {
       const P = i18n[l].prog;
       return ACH_LADDERS.every(l => P.lad[l.key] && P.lad[l.key].title) &&
         Object.keys(i18n.ru.prog.q).every(k => P.q[k]) && Object.keys(i18n.ru.prog).every(k => k in P);
@@ -5908,7 +6002,8 @@ async function testBonusGuide(browser) {
   await page.waitForTimeout(200);
   check('у переключателя бонусов есть «?» — «Что за бонусы?»', await page.locator('#tBonusGuide').isVisible() &&
     (await page.locator('#tBonusGuide').getAttribute('title')).includes('Что за бонусы'));
-  for (const lang of ['ru', 'en', 'fr', 'de']) {
+  await allTexts(page);
+  for (const lang of LANGS7) {
     await page.evaluate(l => { currentLang = l; applyTranslations(); }, lang);
     await page.click('#tBonusGuide');
     await page.waitForTimeout(150);
@@ -5917,7 +6012,7 @@ async function testBonusGuide(browser) {
       heads: document.querySelectorAll('#bgList .bg-head').length,
       rows: [...document.querySelectorAll('#bgList .bg-row')].map(r => r.textContent.trim()) }));
     check(lang + ': в списке 13 помощей, 3 ловушки и 3 бонуса только Приключения, у каждой название и описание',
-      g.shown && g.heads === 3 && g.rows.length === 19 && g.rows.every(r => r.length > 25 && !/undefined/.test(r)),
+      g.shown && g.heads === 3 && g.rows.length === 19 && g.rows.every(r => r.length > (lang === 'zh' ? 12 : 25) && !/undefined/.test(r)),
       JSON.stringify(g).slice(0, 300));
     await page.click('#bgOk');
     await page.waitForTimeout(100);
@@ -6047,7 +6142,8 @@ async function testAdventure(browser) {
 
   // Переводы: у всех 50 имена, у всех особенностей описания, на всех языках
   page = await newGame(browser);
-  const tr = await page.evaluate(() => ['ru', 'en', 'fr', 'de'].map(l => {
+  await allTexts(page);
+  const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => {
     const A = i18n[l].adv;
     const bad = [];
     if (!A || A.names.length !== 50 || A.names.some(n => !n)) bad.push('names');
@@ -6056,7 +6152,7 @@ async function testAdventure(browser) {
     if (!A.bossTitle || !A.bossNote || !A.kw || !A.kw.gt) bad.push('boss/kw');
     return l + ':' + (bad.join(',') || 'ok');
   }));
-  check('Приключение переведено на 4 языка', tr.every(x => /:ok$/.test(x)), tr.join(' '));
+  check('Приключение переведено на 7 языков', tr.every(x => /:ok$/.test(x)), tr.join(' '));
   // На узком телефоне и на немецком карта и карточка не вылезают за экран
   await page.setViewportSize({ width: 360, height: 740 });
   await page.evaluate(() => { currentLang = 'de'; applyTranslations(); openAdventure(); openAdvCard(0); });
@@ -6264,7 +6360,8 @@ async function testAdventureBonus(browser) {
   check('у друга видны звёзды и миры Приключения', pf.friend === '🗺️ Приключение: ⭐ 21 из ' + nW2 * 30 + ' · миров 1 из ' + nW2, pf.friend);
 
   // Переводы
-  for (const lang of ['en', 'fr', 'de']) {
+  await allTexts(page);
+  for (const lang of LANGS7.slice(1)) {
     const tx = await page.evaluate(l => {
       currentLang = l; applyTranslations();
       const T = t();
@@ -6290,8 +6387,9 @@ async function testTrainBonusFx(browser) {
     localStorage.setItem('hc_seen_bonus', JSON.stringify(['extra', 'fog', 'blind', 'rush', 'lava', 'skip', 'gift', 'memory', 'near', 'half', 'shield', 'freeze', 'xray']));
     localStorage.setItem('hc_adv_максим', '50');
   });
-  const names = await page.evaluate(() => ['ru', 'en', 'fr', 'de'].map(l => i18n[l].bonusNames.lava));
-  check('«Бросок в лаву» переименован на 4 языках', names.join() === 'Шальной бросок,Wild throw,Lancer fou,Wilder Wurf', names.join());
+  await allTexts(page);
+  const names = await page.evaluate(() => LANGS.map(l => l.id).map(l => i18n[l].bonusNames.lava));
+  check('«Бросок в лаву» переименован на всех языках', names.join() === 'Шальной бросок,Wild throw,Wild throw,Wilder Wurf,Lancer fou,Tiro loco,乱投', names.join());
   const fx = await page.evaluate(() => {
     const tones = [];
     const orig = playTone;
@@ -6393,7 +6491,8 @@ async function testTrainBonusFx(browser) {
   const duelKnown = await page.evaluate(() => { quitToMenu(); startAdventure(0); stopBot(); renderAll();
     const r = document.getElementById('toggleKnownBtn').classList.contains('hidden'); quitToMenu(); return r; });
   check('в игре против соперника «где может быть» нет', duelKnown);
-  for (const lang of ['en', 'fr', 'de']) {
+  await allTexts(page);
+  for (const lang of LANGS7.slice(1)) {
     const ok = await page.evaluate(l => { const T = i18n[l].train;
       return ['bands', 'best', 'two', 'minus'].every(k => T.drills[k].title && T.drills[k].why && T.drills[k].first) &&
         T.goal && T.strong && T.left && T.distOne; }, lang);
@@ -6487,7 +6586,8 @@ async function testTrialSurprises(browser) {
     return document.getElementById('runStage').textContent;
   });
   check('в итоге — медаль за раунды', /Медаль: серебро/.test(over), over.slice(0, 200));
-  for (const lang of ['en', 'fr', 'de']) {
+  await allTexts(page);
+  for (const lang of LANGS7.slice(1)) {
     const ok = await page.evaluate(l => { const T = i18n[l].trial;
       return TRIAL_MODS.concat(['gift']).every(k => T.mods[k] && T.mods[k][0] && T.mods[k][1]) &&
         TRIAL_REWARDS.every(k => T.rewards[k]) && T.rules.length === 5 && T.rel.warmer && T.dailyTitle && T.medals.gold; }, lang);
@@ -6648,7 +6748,8 @@ async function testDailyCard(browser) {
   const none = await page.evaluate(async () => { quitToMenu(); window.__online = null; await loadOnlineInfo();
     return { card: document.getElementById('olDaily').classList.contains('hidden'), say: sayCodesFor().length === SAY_CODES.length }; });
   check('без миграции карточки нет, фразы обычные', none.card && none.say, JSON.stringify(none));
-  for (const lang of ['en', 'fr', 'de']) {
+  await allTexts(page);
+  for (const lang of LANGS7.slice(1)) {
     const ok = await page.evaluate(l => { const P = i18n[l].pass, W = P.weekend;
       return PASS_FRAMES.every(k => P.frames[k]) && PASS_TITLES.every(k => P.titles[k]) && PASS_PHRASES.every(k => i18n[l].say[k]) &&
         P.chestOpen && P.how && P.locked && P.menuChest && P.frameBase && P.whereLeague && i18n[l].leagues.length === 6 &&
@@ -6826,7 +6927,8 @@ async function testShop(browser) {
   await guest.context().close();
   // Тексты на всех языках, рисунки, рамки, фоны
   const p2 = await newGame(browser, {});
-  const tr = await p2.evaluate(() => ['en', 'fr', 'de', 'ru'].map(l => {
+  await allTexts(p2);
+  const tr = await p2.evaluate(() => LANGS.map(l => l.id).map(l => {
     const S = i18n[l].shop, P = i18n[l].pass;
     const names = { icon: S.icons, color: S.colors, frame: P.frames, title: P.titles, pet: i18n[l].pets.names, gear: S.gear,
       thermo: S.thermos, winfx: S.winfxs, phrase: i18n[l].say };
@@ -6844,7 +6946,7 @@ async function testShop(browser) {
       PET_SLOTS.filter(k => !S.slots[k]).length + SHOP_BUNDLES.filter(b => !S.bundleNames[b.code]).length +
       (S.earn.length === 8 ? 0 : 1) + (i18n[l].navShop ? 0 : 1));
   }).join());
-  check('магазин переведён на 4 языка: разделы, товары, подсказки', tr === 'en:0,fr:0,de:0,ru:0', tr);
+  check('магазин переведён на 7 языков: разделы, товары, подсказки', tr === LANGS7.map(l => l + ':0').join(), tr);
   const art = await p2.evaluate(() => {
     const ring = document.createElement('span');
     ring.className = 'sha-ring';
@@ -7211,10 +7313,11 @@ async function testPets(browser) {
   check('у каждого питомца есть 12 картинок (96 в icons/pets), пять обликов и звёздный, у аур — рисунок на своём питомце, у градусников и эффектов — вид',
     !art.pets && art.files.length === 96 && !absent.length && !art.skinArt && !art.skinItems && !art.auras && !art.slots && !art.fits && !art.drawn && art.same && art.layers && art.ids &&
     !art.thermo && !art.skins && !art.winfx, JSON.stringify(art).slice(0, 400) + ' нет: ' + absent.join(' '));
+  await allTexts(p2);
   const tr = await p2.evaluate(() => {
     const ru = i18n.ru;
     const ph = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
-    return ['en', 'fr', 'de', 'ru'].map(l => {
+    return LANGS.map(l => l.id).map(l => {
       const P = i18n[l].pets, S = i18n[l].shop;
       const keys = ['level', 'lv', 'xp', 'xpHow', 'maxLevel', 'tricksHead', 'star', 'skinsHead', 'skinPlain', 'skinShop', 'hero', 'gearHead', 'gearShop',
         'gearNone', 'withYou', 'takeWith', 'cardNone', 'cardNoneSub', 'cardNext', 'vizPet'];
@@ -7406,11 +7509,12 @@ async function testSplash(browser) {
   check('при уменьшении движения — без анимации: сцена и название на месте, одна подпись', calm.anim === 'none' && calm.at === .93 && calm.title === '1' && calm.step === '0,0,0,0,1', JSON.stringify(calm));
   // Всё, что сцены говорят про игру, — правда: пояса подсказок 1–100, их
   // названия и цвета, названия миров и их число
+  await allTexts(page);
   const lies = await page.evaluate(() => {
     const F = window.__SPLASH.facts, bad = [], meta = buildFeedbackMeta(100);
     ['SNOW', 'CHAM'].forEach(n => F[n].moves.forEach(mv => { const d = Math.abs(F[n].secret - mv[0]), b = meta.find(r => d >= r.min && d <= r.max).labelIndex; if (b !== mv[2]) bad.push(n + ' ' + mv[0] + ': пояс ' + b + ', а в сцене ' + mv[2]); }));
     meta.forEach((r, i) => { if (r.color.toLowerCase() !== F.COL[i]) bad.push('цвет ' + i); });
-    ['ru', 'en', 'fr', 'de'].forEach(l => {
+    LANGS.map(l => l.id).forEach(l => {
       const W = i18n[l], clean = x => x.replace(/^[^\p{L}]+/u, '');
       W.labels.forEach((x, i) => { if (clean(x) !== F.BANDS[l][i]) bad.push(l + ': ' + clean(x) + ' ≠ ' + F.BANDS[l][i]); });
       const st = F.T[l].steps; st[3].slice(0, 4).forEach((x, i) => { if (x !== W.adv.worlds[i]) bad.push(l + ': мир «' + x + '» ≠ «' + W.adv.worlds[i] + '»'); });
@@ -7424,7 +7528,7 @@ async function testSplash(browser) {
     [1, 1, 2, 3].forEach((s, i) => { if (Math.floor(F.SNOW.moves[i][1] / 3) !== s) bad.push('снежок ' + F.SNOW.moves[i][0] + ' не под своей подписью'); });
     return bad;
   });
-  check('всё, что говорят сцены, — как в игре: пояса, цвета, миры, на 4 языках', lies.length === 0, lies.join('; '));
+  check('всё, что говорят сцены, — как в игре: пояса, цвета, миры, на 7 языках', lies.length === 0, lies.join('; '));
   await ctx.close();
 }
 
@@ -7447,9 +7551,10 @@ async function testStreakPay(browser) {
   check('в сундуке 4-го дня: +25 🪙, «завтра: +3 💎»', /\+25 🪙/.test(shown.a) && /За 4-й день серии/.test(shown.a) && /Завтра: \+3 💎/.test(shown.a), shown.a);
   check('в сундуке 10-го дня: +5 💎 и иконка', /\+5 💎/.test(shown.b) && /и иконка: Моховой лягушонок/.test(shown.b) && /Завтра: \+20 🪙/.test(shown.b), shown.b);
   check('база без 066 — сундук как раньше, без награды за день', !/день серии|Завтра/.test(shown.c), shown.c);
-  const tr = await page.evaluate(() => ['en', 'fr', 'de', 'ru'].map(l => { const P = i18n[l].pass;
+  await allTexts(page);
+  const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => { const P = i18n[l].pass;
     return l + ':' + (['payHead', 'payIcon', 'payNext'].filter(k => !P[k]).length + (/\{n\}/.test(P.payHead) && /\{name\}/.test(P.payIcon) && /\{p\}/.test(P.payNext) ? 0 : 1)); }).join());
-  check('тексты награды за день — на 4 языках, подстановки на месте', tr === 'en:0,fr:0,de:0,ru:0', tr);
+  check('тексты награды за день — на 7 языках, подстановки на месте', tr === LANGS7.map(l => l + ':0').join(), tr);
   await page.context().close();
 }
 
@@ -7474,8 +7579,9 @@ async function testGift(browser) {
     !after.again, JSON.stringify(after));
   const nodb = await page.evaluate(async () => { window.__gift = undefined; giftShown = null; await checkGift(); return document.getElementById('giftModal').classList.contains('hidden'); });
   check('база без 068 — окна нет, ошибок нет', nodb);
-  const tr = await page.evaluate(() => ['en', 'fr', 'de', 'ru'].map(l => l + ':' + ['title', 'lead', 'got', 'more', 'ok'].filter(k => !(i18n[l].shop.gift || {})[k]).length).join());
-  check('тексты подарка на 4 языках', tr === 'en:0,fr:0,de:0,ru:0', tr);
+  await allTexts(page);
+  const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => l + ':' + ['title', 'lead', 'got', 'more', 'ok'].filter(k => !(i18n[l].shop.gift || {})[k]).length).join());
+  check('тексты подарка на 7 языках', tr === LANGS7.map(l => l + ':0').join(), tr);
   await page.context().close();
 }
 
@@ -7510,7 +7616,8 @@ async function testKidClarity(browser) {
   check('Приключение: цель «★★★ у всех» — только у открытого мира', adv.goals === 1, String(adv.goals));
   check('Приключение: под сложностью — у кого сколько «⚡ +1 ход» и звёзды',
     adv.hint === '«⚡ +1 ход»: у вас и у соперника по одному · за победу ★★', adv.hint);
-  const words = await page.evaluate(() => ['en', 'ru', 'fr', 'de'].map(l => JSON.stringify(i18n[l]).match(/жетон|jeton|\bMarken?\b|\btokens?\b(?!\")/gi)));
+  await allTexts(page);
+  const words = await page.evaluate(() => LANGS.map(l => l.id).map(l => JSON.stringify(i18n[l]).match(/жетон|jeton|\bMarken?\b|\bfichas?\b|代币|\btokens?\b(?!\")/gi)));
   check('слова «жетон» в текстах больше нет — везде «⚡ +1 ход»', words.every(w => !w), JSON.stringify(words));
   await page.context().close();
 }
@@ -7858,16 +7965,17 @@ async function testAdvRules(browser) {
   console.log('\nПриключение: у каждого соперника своё правило');
   const page = await newGame(browser, { user: 'Максим' });
   await page.evaluate(() => { localStorage.setItem(advKey(), '50'); BOT_SPEED = 1000; });
+  await allTexts(page);
   const cast = await page.evaluate(() => ({
     n: ADV_CAST.length, uniq: new Set(ADV_CAST).size, known: ADV_CAST.every(id => !!ADV_RULES[id]),
-    texts: ['en', 'ru', 'fr', 'de'].map(l => i18n[l].adv.cast.filter((c, n) => n % 10 === 9
+    texts: LANGS.map(l => l.id).map(l => i18n[l].adv.cast.filter((c, n) => n % 10 === 9
       ? c.a1t && c.a1d && c.a2t && c.a2d && c.hi && c.a1 && c.a2 && c.win && c.lose
       : c.t && c.d && c.hi && c.rule && c.luck && c.worry && c.win && c.lose).length),
     titles: new Set(i18n.ru.adv.cast.filter((c, n) => n % 10 !== 9).map(c => c.t)).size,
     bosses: ADV_CAST.filter((id, n) => n % 10 === 9).every(id => ADV_RULES[id].boss) }));
   check('50 соперников — 50 разных правил, у боссов по две способности', cast.n === 50 && cast.uniq === 50 && cast.known && cast.bosses,
     JSON.stringify(cast));
-  check('у всех правила и реплики на 4 языках, названия правил не повторяются', cast.texts.every(k => k === 50) && cast.titles === 45,
+  check('у всех правила и реплики на 7 языках, названия правил не повторяются', cast.texts.every(k => k === 50) && cast.titles === 45,
     JSON.stringify(cast.texts) + ' ' + cast.titles);
 
   // Карточка: правило — вместо прежней «особенности»; у босса — две способности
@@ -8366,7 +8474,8 @@ async function testAdvWorlds(browser) {
   // Тексты — отдельным файлом на язык: всё на месте, {k} — там, где правило говорит
   const packs = await page.evaluate(async () => {
     const out = [];
-    for (const l of ['ru', 'en', 'fr', 'de']) {
+    for (const l of LANGS.map(l => l.id)) {
+      await langLoad(l);
       await advLoadPack(l);
       const P = ADV_PACKS[l], bad = [];
       if (!P) { out.push(l + ':нет'); continue; }
@@ -8387,7 +8496,7 @@ async function testAdvWorlds(browser) {
     }
     return out;
   });
-  check('тексты героев 51–150 на 4 языках — полные, имена не повторяются', packs.every(x => /:ok$/.test(x)), packs.join(' '));
+  check('тексты героев 51–500 на 7 языках — полные, имена не повторяются', packs.every(x => /:ok$/.test(x)), packs.join(' '));
   await done(page);
 
   // Файл текстов грузится, только когда нужен, и только на своём языке
@@ -8679,9 +8788,9 @@ async function testAudit(browser) {
     JSON.stringify(banner));
   await done(page);
 
-  // Узкий телефон (360 px), все четыре языка: длинные надписи не вылезают за край
+  // Узкий телефон (360 px), все языки: длинные надписи не вылезают за край
   // и не обрезаются — ни на кнопках вызова, ни в статусах друзей
-  for (const lang of ['en', 'ru', 'fr', 'de']) {
+  for (const lang of LANGS7) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } });
     const q = await ctx.newPage();
     q.on('pageerror', e => check('без ошибок JS', false, e.message));
@@ -8792,9 +8901,10 @@ async function testAudit(browser) {
     JSON.stringify(chat));
   await done(page);
 
-  // Переводы: в английском кавычки свои, французский — на «tu», немецкий — на «du»,
+  // Переводы: в английском кавычки свои, французский — на «tu», немецкий — на «du», испанский — на «tú»,
   // жетон везде называется одинаково
   page = await newGame(browser);
+  await allTexts(page);
   const tone = await page.evaluate(() => {
     const flat = (o, out = []) => {
       for (const k in o) {
@@ -8811,11 +8921,14 @@ async function testAudit(browser) {
         (s.match(/\b[a-zé]+ez\b/g) || []).some(w => w !== 'chez' && w !== 'assez')),
       // «Ihr seid jetzt Freunde» — «вы оба» на «ты», это правильно; вежливое — Sie/Ihre/Ihnen
       de: flat(i18n.de).filter(s => /\b(Sie|Ihre|Ihren|Ihnen)\b|Jeton|Um Punkte|Gewertet/.test(s)),
+      es: flat(i18n.es).filter(s => /\b(usted(es)?|vuestr[oa]s?)\b/i.test(s)), zh: flat(i18n.zh).filter(s => /您/.test(s)),
       ru: flat(i18n.ru).filter(s => /\((л?а)\)/.test(s)) };
   });
   check('английский: без «ёлочек»', tone.en.length === 0, tone.en.join(' | '));
   check('французский: на «tu», жетон называется одинаково', tone.fr.length === 0, tone.fr.join(' | '));
   check('немецкий: на «du», жетон — «Marke»', tone.de.length === 0, tone.de.join(' | '));
+  check('испанский: на «tú»', tone.es.length === 0, tone.es.join(' | '));
+  check('китайский: на «你»', tone.zh.length === 0, tone.zh.join(' | '));
   check('русский: без «пришёл(ла)»', tone.ru.length === 0, tone.ru.join(' | '));
   await done(page);
 }
@@ -9359,8 +9472,9 @@ async function testStage(browser) {
   // Меню: гость Приключения видит, сколько соперников, игрок — кто следующий
   const adv0 = await page.evaluate(() => { localStorage.removeItem(advKey()); renderModeInfo(); return document.getElementById('tAdvInfo').textContent; });
   check('карточка Приключения у новичка — «500 соперников»', adv0 === '500 соперников' && await page.evaluate(() => ADV_TOTAL) === 500, adv0);
-  const counts = await page.evaluate(() => ['en', 'ru', 'fr', 'de'].map(l => parseInt(T[l].tut.menuSub.adv, 10)).join()).catch(() => 'нет T');
-  check('и на всех языках — столько, сколько есть', counts === '500,500,500,500' || counts === 'нет T', counts);
+  await allTexts(page);
+  const counts = await page.evaluate(() => LANGS.map(l => l.id + (/500/.test(i18n[l.id].tut.menuSub.adv) ? '' : ' НЕТ')).join());
+  check('и на всех языках — столько, сколько есть', counts === LANGS7.join(), counts);
   const adv1 = await page.evaluate(() => { advRemember(6); renderModeInfo();
     return { t: document.getElementById('tAdvInfo').textContent, bar: document.querySelector('#advBar i').style.width, name: advName(6), meta: document.getElementById('tAdvMeta').textContent,
       face: !!document.querySelector('#advFace .icon-art') }; });
@@ -9618,6 +9732,7 @@ async function testIcons(browser) {
     await testTablet(browser);
     await testScreensEverywhere(browser);
     await testSafeArea(browser);
+    await testSevenLangs(browser);
     await testAdvDifficulty(browser);
     await testAdvRules(browser);
     await testAdvWorlds(browser);
