@@ -65,7 +65,7 @@ fitGap(); addEventListener('resize', fitGap);
       ['Adivinamos con bolas de nieve', '90: frío, 60: fresco', '45: ¡uy, caliente!', '37: ¡en el blanco!', '¡Ahora te toca a ti!'],
       ['El 64 está atrapado en el hielo', 'El dragón enciende el fuego', 'El hielo se derrite…', 'Ya casi está', '¡El 64 está libre!'],
       ['¡Al agua, a por el tesoro!', 'Cada vez más hondo', '¡Mira, una ballena!', '50 metros: ¡el fondo!', '¡El cofre está abierto!'],
-      ['Bosque Mágico', 'Jungla', 'Mar Profundo', 'Montañas de Fuego', '¡Y hay 50 mundos!'],
+      ['Bosque mágico', 'Selva', 'Fondo del mar', 'Montañas de fuego', '¡Y hay 50 mundos!'],
       ['10: muy frío', '45: fresco', '60: templado', '71: ¡lava!', '72: ¡en el blanco!'],
       ['Una noche junto a la hoguera', 'Ya están los ocho amigos', 'Las chispas suben a las estrellas', 'Las estrellas forman un número', '¡Hora de jugar!']] },
     zh: { eye: '猜数字游戏', tap: '点一下开始', m: '米', steps: [

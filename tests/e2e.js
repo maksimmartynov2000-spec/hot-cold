@@ -216,11 +216,12 @@ async function registerPlayer(p, name, pin) {
   // Вызвавшего ещё нет: часы стоят, у принявшего — «Ждём …»
   const waiting = await B.page.evaluate(() => ({
     banner: document.getElementById('turnBanner').textContent,
-    input: !document.getElementById('guessSection').classList.contains('hidden')
+    input: !document.getElementById('guessSection').classList.contains('hidden'),
+    text: t().online.waitFor.replace('{name}', 'Тимур')
   }));
   const lobbyRow = (await db.query('select lobby, turn_deadline from matches where id = $1', [match.id])).rows[0];
   check('пока вызвавшего нет — «Ждём», часы не идут',
-    waiting.banner.includes('Ждём') && !waiting.input && lobbyRow.lobby && lobbyRow.turn_deadline === null,
+    waiting.banner.includes(waiting.text) && !waiting.input && lobbyRow.lobby && lobbyRow.turn_deadline === null,
     JSON.stringify({ waiting, lobbyRow }));
 
   // Вызвавший тоже должен открыть матч: у него в списке он стал активным
