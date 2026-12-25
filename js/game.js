@@ -3,12 +3,6 @@
 // Все файлы — обычные скрипты с общими именами: функция из одного видна в другом.
 // Порядок подключения важен только для кода, который выполняется при загрузке.
 
-// Свой файл, который грузится не сразу (тексты миров, QR-код): с отметкой того
-// же комплекта, что и страница, — тогда он точно её версии (sw.js, tools/stamp.js)
-const BUILD_ID = (document.querySelector('meta[name="build"]') || {}).content || '';
-function ownUrl(file) { return BUILD_ID ? file + '?v=' + BUILD_ID : file; }
-
-
 // Восемь цветов шкалы — фиксированы, не зависят от диапазона (это исходная,
 // одобренная палитра). Меняются только числовые границы каждого пояса.
 const TIER_COLORS = [
@@ -106,11 +100,12 @@ function minAttempts(rangeMax) {
   return Math.max(1, Math.ceil(Math.log2(rangeMax)));
 }
 
-// Русский требует трёх форм («1 очко», «2 очка», «5 очков»), остальным хватает двух.
-// Форму выбираем по числу, иначе на экране появляется «133 очков»
+// Русский требует трёх форм («1 очко», «2 очка», «5 очков»), остальным хватает двух,
+// китайскому — одной. Форму выбираем по числу, иначе на экране появляется «133 очков»
 function plural(n, forms) {
   // Во французском единственное число берут и ноль, и единица, в остальных — только единица
   const one = (currentLang === 'fr') ? Math.abs(n) < 2 : Math.abs(n) === 1;
+  if (currentLang === 'zh') return forms[0];
   if (currentLang !== 'ru') return forms[one ? 0 : 1];
   const rest100 = Math.abs(n) % 100, rest10 = rest100 % 10;
   if (rest100 > 10 && rest100 < 20) return forms[2];
@@ -121,9 +116,14 @@ function plural(n, forms) {
 
 function withPlural(n, forms) { return formatNum(n) + ' ' + plural(n, forms); }
 
+// Число по-местному. Испанцы: 3600, но 36 000 — пробел, а не точка: у школьника
+// 36.000 спорит с десятичной дробью. По-китайски разрядов тройками нет
 function formatNum(n) {
-  try { return n.toLocaleString(currentLang === 'en' ? 'en-US' : currentLang); }
-  catch (e) { return String(n); }
+  try {
+    if (currentLang === 'zh') return n.toLocaleString('zh', { useGrouping: false });
+    const s = n.toLocaleString(langInfo(currentLang).html);
+    return currentLang === 'es' ? s.replace(/\./g, '\u00a0') : s;
+  } catch (e) { return String(n); }
 }
 
 let RANGE_MAX = 1000;
@@ -303,7 +303,7 @@ const P_COLORS = ["#6366f1", "#fbbf24"];
 const HISTORY_VISIBLE = 4;
 const HISTORY_SHORT = 2;
 
-let currentLang = localStorage.getItem('hc_lang') || 'en';
+let currentLang = LANG_START;   // js/lang.js
 
 // ---------- общее состояние ----------
 let mode = null;          // 'solo' | 'duel'
@@ -459,9 +459,29 @@ function placeBonuses() {
 function t() { return i18n[currentLang]; }
 
 // ================= ЯЗЫК =================
+// Тексты языка могут ещё не приехать: ждём их, прежний язык на экране. Нет ни
+// сети, ни копии — остаёмся на нём и говорим об этом
 function changeLanguage() {
-  currentLang = document.getElementById('langSwitcher').value;
+  const sel = document.getElementById('langSwitcher'), want = sel.value;
+  const ready = () => i18n[want] && (ADV_PACKS[want] || ADV_TOTAL <= 50);
+  setNote('langNote', ready() || want === currentLang ? '' : '⏳');
+  if (ready()) return useLanguage(want);
+  return Promise.all([langLoad(want), advLoadPack(want)]).then(() => {
+    if (sel.value !== want) return;           // пока ждали, выбрали другой
+    setNote('langNote', '');
+    if (ready()) return useLanguage(want);
+    sel.value = currentLang;
+    setNote('langNote', t().run.langFail, true);
+  });
+}
+function useLanguage(id) {
+  const was = t();
+  currentLang = id;
+  // Партия уже идёт — соперник и «Игрок 1» тоже зовутся по-новому, имена людей не трогаем
+  D.names = D.names.map(n => { const k = ['you', 'defP1', 'defP2'].find(k => was[k] === n); return k ? t()[k] : n; });
+  if (vsBot) D.names[1] = vsBot.adv ? advName(vsBot.adv.n) : botName(vsBot.bot);
   localStorage.setItem('hc_lang', currentLang);
+  langMark(currentLang);
   applyTranslations();
   // Тексты миров 6+ — своим файлом на язык: на карте — дождаться и перерисовать
   if (typeof advLoadPack === 'function') advLoadPack().then(() => { if (screen === 'adventure') renderAdventure(); });
@@ -1976,7 +1996,7 @@ function renderKnownLine() {
   const T = t().train;
   const parts = runs.slice(0, 3).map(([a, b]) => a === b ? formatNum(a) : formatNum(a) + '…' + formatNum(b));
   el.innerHTML = '🔍 ' + escapeHtml(T.left.replace('{n}', withPlural(n, T.numForms))) +
-    (n > 1 ? ': <b>' + escapeHtml(parts.join(T.or)) + (runs.length > 3 ? '…' : '') + '</b>' : '');
+    (n > 1 ? colon() + '<b>' + escapeHtml(parts.join(T.or)) + (runs.length > 3 ? '…' : '') + '</b>' : '');
 }
 
 // Партия с человеком ещё не началась: ждём соперника или идёт отсчёт 3-2-1.
@@ -2017,7 +2037,7 @@ function renderStatus() {
   if (duel) {
     // В Приключении — где идёт бой
     confirmed.textContent = vsBot && vsBot.adv ? advWorldName(vsBot.adv.w) : '';
-    attempts.textContent = L.roundLabel + D.round;
+    attempts.textContent = L.roundLabel.replace('{n}', D.round);
     attempts.className = 'attempts';
     const hold = onlineHold();
     if (hold) {
@@ -2063,7 +2083,7 @@ function renderStatus() {
 
     if (mode === 'run') {
       const best = runBest();
-      confirmed.innerHTML = L.run.round + '<strong>' + RUN.round + '</strong>&nbsp;&nbsp;' +
+      confirmed.innerHTML = L.run.round.replace('{n}', '<strong>' + RUN.round + '</strong>') + '&nbsp;&nbsp;' +
                             L.run.score + '<strong>' + RUN.totalScore + '</strong>' +
                             (best ? '&nbsp;&nbsp;<span class="own-best">' + L.run.best +
                                     formatNum(best) + '</span>' : '');
@@ -2930,11 +2950,24 @@ const LEAGUE_REWARDS = [
   { league: 5, kind: 'icon', value: '👑' }, { league: 5, kind: 'icon', value: '🌟' }, { league: 5, kind: 'color', value: '#d946ef' }
 ];
 
+// Двоеточие между подписью и значением: у французов перед ним пробел, у китайцев оно своё
+function colon() { return currentLang === 'zh' ? '：' : currentLang === 'fr' ? '\u00a0: ' : ': '; }
+// Между предложениями пробел, а по-китайски его нет
+function sentenceGap() { return currentLang === 'zh' ? '' : ' '; }
+
 // Месяц сезона пути словами: «ноябрь»
 function seasonMonth(season) {
   try {
-    return new Intl.DateTimeFormat(currentLang, { month: 'long', timeZone: 'UTC' })
+    return new Intl.DateTimeFormat(langInfo(currentLang).html, { month: 'long', timeZone: 'UTC' })
       .format(new Date(season + '-15T00:00:00Z'));
+  } catch (e) { return season; }
+}
+
+// «Декабрь 2026» в заголовке сезона. У испанцев между ними «de», у китайцев год впереди
+function seasonTitle(season) {
+  if (!/^(es|zh)$/.test(currentLang)) return seasonMonth(season) + ' ' + String(season).slice(0, 4);
+  try {
+    return new Intl.DateTimeFormat(langInfo(currentLang).html, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(season + '-15T00:00:00Z'));
   } catch (e) { return season; }
 }
 
@@ -3921,7 +3954,7 @@ function drillCoachText() {
       : m.min === m.max ? L.distOne.replace('{a}', formatNum(m.min))
       : L.distRange.replace('{a}', formatNum(m.min)).replace('{b}', formatNum(m.max));
     return (zones.length > 1 ? L.twoPlaces : L.onePlace).replace('{d}', dist).replace('{z}', zones.join(L.or)) +
-      (drill.key === 'minus' ? ' ' + L.minusNote : '');
+      (drill.key === 'minus' ? sentenceGap() + L.minusNote : '');
   }
   if (drill.key === 'best' || drill.key === 'two') {
     const rv = analyseGame(history.map(h => ({ guess: h.guess, labelIndex: h.meta.labelIndex })),
@@ -3929,8 +3962,8 @@ function drillCoachText() {
     const m = rv.moves[rv.moves.length - 1];
     if (!m || m.grade === 'hit') return '';
     const left = L.leftNow.replace('{n}', withPlural(m.after, L.numForms));
-    if (drill.key === 'two') return left + ' ' + L.twoNote;
-    return left + ' ' + (['best', 'brilliant'].indexOf(m.grade) >= 0 ? L.wasBest
+    if (drill.key === 'two') return left + sentenceGap() + L.twoNote;
+    return left + sentenceGap() + (['best', 'brilliant'].indexOf(m.grade) >= 0 ? L.wasBest
       : L.bestWas.replace('{n}', formatNum(m.best)));
   }
   return '';
@@ -3979,7 +4012,7 @@ function renderTrainPanel() {
   RANGE_MIN = prevMin; RANGE_MAX = prevMax; FEEDBACK_META = prevMeta;
   document.getElementById('tTrainProg').textContent = T.progHead.replace('{r}', label);
   const stats = document.getElementById('trainStats');
-  const fmt = v => (Math.round(v * 10) / 10).toLocaleString(currentLang === 'en' ? 'en-US' : currentLang);
+  const fmt = v => (Math.round(v * 10) / 10).toLocaleString(langInfo(currentLang).html);
   stats.innerHTML = games.length
     ? '<span><b>' + games.length + '</b>' + escapeHtml(T.games) + '</span>' +
       '<span><b>' + (avg === null ? '—' : fmt(avg)) + '</b>' + escapeHtml(T.avg) + '</span>' +

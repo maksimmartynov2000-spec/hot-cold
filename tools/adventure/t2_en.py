@@ -107,13 +107,13 @@ b('The Panda Emperor', 'Wisdom', 'With his second move he thinks it over and lea
 r('Goop the Alien', 'Signal', 'On the sixth move of the round he picks up a signal from orbit and tells you which half the number is in.',
   'Goop-goop! Hello, Earthling! 👽', 'Goop-goop! The signal says: {k}!', 'Goop! My antennae are tingling!', 'The Earthling got close!', 'Goop-goop! I win!', 'Goop… returning to base.')
 r('Floaty the Tardigrade', 'Zero Gravity', 'After your third move she switches on zero gravity: your next move is made for you — a wild throw.',
-  'I can survive even in outer space! 🚀', 'Zero gravity! Your move drifted off!', 'Floating straight to the answer!', 'Are you floating towards me?!', 'I’m tough — I win!', 'Drifted away…')
+  'I can survive even in outer space! 🚀', 'Zero gravity! Your move drifted off!', 'Floating straight to the answer!', 'Are you floating toward me?!', 'I’m tough — I win!', 'Drifted away…')
 r('Twofer the Martian', 'Two Heads', 'After his fourth move his two heads agree: he moves again right away.',
   'Hi-hi! There are two of us — in one! 🪐', 'Two heads — one more move!', 'Two heads are better than one — very hot!', 'Both heads are worried!', 'A double victory!', 'Both heads are sad…')
 r('Slimy the Space Slug', 'Sticky Trail', 'If you are “Very cold”, you step into his sticky trail and skip a turn. Once per round.',
   'Squelch! Greetings from the nebula! 🌌', 'Squelch! Stuck — you skip a turn!', 'Squelch-squelch, I’m close!', 'Oh, you’re not sticking?!', 'Squelch! I win!', 'Squelch… I melted.')
 r('Zappy the Star Hedgehog', 'Static Shock', 'When he gets warmer, he zaps you: your “⚡ +1 move” burns out. Once per round.',
-  'Don’t pet me — I give shocks! ⚡', 'Bzzz! Your “⚡” burned out!', 'Sparkling with joy!', 'Not afraid of sparks?!', 'Bzzz! I win!', 'My battery’s flat…')
+  'Don’t pet me — I give shocks! ⚡', 'Bzzz! Your “⚡” burned out!', 'Sparkling with joy!', 'Not afraid of sparks?!', 'Bzzz! I win!', 'My battery died…')
 r('Pilot the Mouse Astronaut', 'Launch Supply', 'With her first move she pulls a “⚡ +1 move” out of her spacesuit for herself.',
   'Pilot ready for take-off! 🚀', 'Launch supply — a “⚡ +1 move” for me!', 'Course set for victory!', 'You’re in my orbit!', 'Landing on victory!', 'Flight cancelled…')
 r('Radar the Alien', 'Radar Dish', 'On the second move of the round he catches a signal with his radar and tells you: the number is more or less than that one.',
@@ -167,7 +167,7 @@ r('Barbell the Bull', 'The Strongman', f'When he is “Very hot” or closer, he
 r('Cannonball the Ladybug', 'Out of the Cannon', 'On the second move of the round she flies out of a cannon: her next move is two in a row.',
   'Here I go! 🐞', 'Boom! Flying — two moves!', 'Flying to the goal!', 'You fly farther!', 'Right on target!', 'I overshot…')
 r('Tumble the Hamster', 'Somersault Hint', 'On the fourth move of the round he does a somersault and tells you whether the number is even or odd.',
-  'Somersault! And another! Hi! 🐹', 'Somersault! The number is {k}!', 'My head is spinning — very hot!', 'You’re tumbling towards the answer!', 'A victory somersault!', 'Tumbled out…')
+  'Somersault! And another! Hi! 🐹', 'Somersault! The number is {k}!', 'My head is spinning — very hot!', 'You’re tumbling toward the answer!', 'A victory somersault!', 'Tumbled out…')
 r('Presto the Magic Hat', 'Vanishing Act', 'When he is “Warm” or closer, he vanishes in smoke: you can’t see his moves for the rest of the round. Once per round.',
   'Attention — a magic trick! 🎩', 'Hocus-pocus! I vanish!', 'The magic works!', 'You figured out the trick?!', 'A magical win!', 'The rabbit ran away…')
 b('The Ringmaster', 'Allez-hop!', 'On the fifth move of the round he announces the next act: his next move is two in a row.',
@@ -213,7 +213,7 @@ r('Antlers the Giant Deer', 'Trumpet Call', 'After his third move he trumpets a 
 r('Ambush the Cave Lion', 'Lying in Wait', 'The third move of the round sinks into a snowdrift: you can’t see it.',
   'Grr… you can’t see me in the snow 🦁', 'Shh… that move is lying in wait!', 'Prey is near!', 'Did you find my hiding spot?!', 'A pounce from cover — I win!', 'The ambush failed…')
 r('Shellby the Glyptodont', 'Generous Shell', 'After his third move he opens his shell a little and gives you a “⚡ +1 move”.',
-  'My shell is harder than stone! 🛡️', 'Have a “⚡ +1 move” from under my shell!', 'Crawling towards the answer!', 'Are you knocking on my shell?!', 'A rock-solid victory!', 'I’ll hide in my shell…')
+  'My shell is harder than stone! 🛡️', 'Have a “⚡ +1 move” from under my shell!', 'Crawling toward the answer!', 'Are you knocking on my shell?!', 'A rock-solid victory!', 'I’ll hide in my shell…')
 r('Giant the Ground Sloth', 'Big Hug', 'When you get colder, he gives you a hug: a “⚡ +1 move” each for you and for himself. Once per round.',
   'Hellooo… huuug? 🦥', 'Big hug! A “⚡ +1 move” for each of us!', 'I’m… almost… there…', 'You’re… so… fast…', 'Slowly… but I win!', 'It’s okay… hug?')
 r('Tufty the Lynx Kitten', 'Lynx Leap', f'When he is “Burning”, he leaps and snatches your {K}. Once per round.',

@@ -347,7 +347,7 @@ function renderPetModal() {
   document.getElementById('pmName').textContent = petName(kind);
   document.getElementById('pmRar').textContent = it ? S.rarity[it.rar] : '';
   document.getElementById('pmRar').className = 'pm-rar rar-' + (it ? it.rar : 'common');
-  document.getElementById('pmWho').textContent = petHeroText(kind) + ' ' + P.who[kind];
+  document.getElementById('pmWho').textContent = petHeroText(kind) + sentenceGap() + P.who[kind];
   const stage = document.getElementById('pmStage');
   stage.innerHTML = own ? myPetHtml(kind) : petHtml(kind);
   stage.onclick = () => petReact(stage, 'flip');

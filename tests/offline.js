@@ -70,9 +70,21 @@ async function updates(browser) {
   };
   const saved = page => page.evaluate(async () => { const r = await navigator.serviceWorker.ready; for (let i = 0; i < 100 && r.active.state !== 'activated'; i++) await new Promise(d => setTimeout(d, 100)); });
 
+  // Какие языки лежат в копии последней версии
+  const texts = page => page.evaluate(async () => { const [id] = await (await (await caches.open('hot-cold-code')).match('./saved')).json();
+    return (await (await caches.open('hot-cold-code-' + id)).keys()).map(q => /\/js\/((?:i18n|adv)-[\w-]+)\.js/.exec(q.url)).filter(Boolean).map(m => m[1]).sort().join(' '); });
+  const ALL = ['adv-', 'i18n-'].flatMap(k => ['de', 'en', 'en-GB', 'es', 'fr', 'ru', 'zh'].map(l => k + l)).join(' ');
+  // «Игра давно открыта, докачай остальное» — страница говорит это сама через 20 с
+  const others = async page => { await page.evaluate(async () => (await navigator.serviceWorker.ready).active.postMessage('langs'));
+    for (let i = 0; i < 50 && await texts(page) !== ALL; i++) await page.waitForTimeout(100); };
+
   release('A');
   let r = await launch();
   await saved(r.page);
+  const had = await texts(r.page);
+  check('первым в копию попадает только язык игрока', had === 'adv-en i18n-en', had);
+  await others(r.page);
+  check('остальные языки приезжают следом, в фоне', await texts(r.page) === ALL, await texts(r.page));
   await r.page.close();
 
   net.hang = true;
@@ -102,10 +114,36 @@ async function updates(browser) {
   net.bad = null;
   r = await launch();
   check('связь наладилась — новая версия, целиком', r.got === 'DDD', r.got);
+  // Без сети: язык из копии меняется, которого в ней ещё нет — остаётся прежний
+  const pick = (page, l) => page.evaluate(async l => { const s = document.getElementById('langSwitcher'); s.value = l; await changeLanguage();
+    return currentLang + ' ' + s.value + ' ' + document.getElementById('tModeSolo').textContent + ' ' + advName(60); }, l);
+  net.bad = /^js\/(i18n|adv)-fr\.js$/;
+  const lost = await pick(r.page, 'fr');
+  check('язык ещё не докачан, а сети нет — игра на прежнем', /^en en Practice /.test(lost), lost);
+  net.bad = null;
+  // Сервер уже отдаёт тексты следующей версии: в копию этой они не попадут
+  const real = disk('js/i18n-fr.js');
+  net.files['js/i18n-fr.js'] = real + '\n// следующая версия\n';
+  const alien = await pick(r.page, 'fr');
+  check('тексты другой версии не берём', /^en en Practice /.test(alien) && !/i18n-fr/.test(await texts(r.page)), alien);
+  delete net.files['js/i18n-fr.js'];
+  await others(r.page);
   await context.setOffline(true);
+  const zh = await pick(r.page, 'zh');
+  check('без сети язык меняется: китайский', /^zh zh [\u4e00-\u9fff]+ [\u4e00-\u9fff·]+$/.test(zh), zh);
   await r.page.close();
   r = await launch();
-  check('и без сети открывается она же', r.got === 'DDD', r.got);
+  check('и без сети открывается она же, на выбранном языке', r.got === 'DDD' && await r.page.evaluate(() => currentLang) === 'zh', r.got);
+  await context.setOffline(false);
+  await r.page.close();
+
+  // Обновление: первым снова едет язык игрока, теперь китайский
+  release('E');
+  r = await launch();
+  const now = await texts(r.page);
+  check('обновление приехало с языком игрока', r.got === 'EEE' && now === 'adv-zh i18n-zh', r.got + ' ' + now);
+  await pick(r.page, 'en-GB');
+  check('выбранный язык сразу остаётся в копии, у British English — вместе с основой', await texts(r.page) === 'adv-en adv-en-GB adv-zh i18n-en i18n-en-GB i18n-zh', await texts(r.page));
   await context.close();
   server.closeAllConnections();
   server.close();

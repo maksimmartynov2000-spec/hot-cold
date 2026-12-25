@@ -1,7 +1,7 @@
 // Проверка вёрстки на разных экранах: фон без швов, ничего не вылезает
 // за края, ключевые элементы видны и не перекрывают друг друга.
 const { chromium } = require('playwright');
-const { GAME_URL, launchOptions, applyStub, check, report } = require('./helpers');
+const { GAME_URL, launchOptions, applyStub, check, report, LANGS7 } = require('./helpers');
 
 const DEVICES = [
   { name: 'маленький телефон', width: 360, height: 640 },
@@ -96,7 +96,7 @@ async function desktop(browser) {
 // препинания не висит отдельно от значка, а значок — от своего числа
 async function narrow(browser) {
   const one = async (lang, w, h) => {
-    const page = await screenOf(browser, w, h, true, lang), bad = [];
+    const page = await screenOf(browser, w, h, w < 1200, lang), bad = [];
     const look = async (what, open) => {
       if (open) await page.evaluate(open);
       await page.waitForTimeout(300);
@@ -107,8 +107,8 @@ async function narrow(browser) {
           if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
           const r = e.getBoundingClientRect(), st = getComputedStyle(e);
           if (!r.width || st.display === 'inline' || st.overflowX === 'auto' || e.closest('.history-list, .keypad')) return;
-          // Имя дальнего соперника на карточке меню и титул в бою укорачиваются многоточием нарочно
-          if (e.matches('.m-sub, .p-title')) return;
+          // Имя дальнего соперника на карточке меню и титул в бою укорачиваются многоточием нарочно,
+          if (e.matches('.m-sub, .p-title, .pf-avatar')) return;   // а у буквы в кружке профиля вокруг рамка
           if (e.scrollWidth > e.clientWidth + 1) out.push('«' + e.textContent.trim().slice(0, 24) + '» +' + (e.scrollWidth - e.clientWidth));
         });
         // Знак препинания — на строке своего значка, значок — на строке своего числа
@@ -139,7 +139,8 @@ async function narrow(browser) {
         const n = e.firstChild, g = document.createRange();
         for (const m of n.data.matchAll(/[^\s-]+/g)) {
           g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
-          if (new Set([...g.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(m[0]);
+          // По-китайски перенос — между любыми иероглифами
+          if (currentLang !== 'zh' && new Set([...g.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(m[0]);
         }
         const r = e.getBoundingClientRect(), c = e.closest('.sh-item').getBoundingClientRect();
         if (r.left < c.left + 1 || r.right > c.right - 1 || e.scrollWidth > e.clientWidth + 1) out.push('шире карточки: ' + n.data);
@@ -153,9 +154,13 @@ async function narrow(browser) {
     await look('питомец', () => openPetModal('dragon'));
     await look('подарок', async () => { window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); });
     await look('соперник', () => { openAdventure(); openAdvCard(6); });
-    await page.evaluate(() => startAdventure(6)); await page.waitForTimeout(300);
+    await look('профиль', () => document.getElementById('accountChip').click());
+    await look('Испытание', () => document.querySelector('.mode-btn.run').click());
+    await look('игра с другом', () => { quitToMenu(); document.querySelector('.mode-btn.duel').click(); });
+    await look('урок', () => { quitToMenu(); startLesson(2); });
+    await page.evaluate(() => { quitToMenu(); closeBossIntro(); startAdventure(6); }); await page.waitForTimeout(300);
     await look('бой');
-    check(lang + ' ' + w + ' px: ничего не вылезает', bad.length === 0, bad.join('; '));
+    check(lang + ' ' + w + '×' + h + ': ничего не вылезает', bad.length === 0, bad.join('; '));
     if (lang === 'ru') {
       await page.evaluate(() => { stopBot(); quitToMenu(); openFriends(); }); await page.waitForTimeout(400);
       const pads = await page.evaluate(() => [...document.querySelectorAll('.friend-row')].filter(r => r.offsetParent).map(r => Math.round(r.querySelector('.avatar, .fr-ava, [class*="ava"]').getBoundingClientRect().left - r.getBoundingClientRect().left)));
@@ -163,7 +168,9 @@ async function narrow(browser) {
     }
     await page.context().close();
   };
-  await Promise.all(['ru', 'en', 'fr', 'de'].map(async lang => { await one(lang, 320, 568); await one(lang, 360, 640); }));
+  // Семь языков на шести экранах: телефоны, телефон боком, iPad, компьютер. Четыре потока
+  const jobs = LANGS7.flatMap(lang => [[320, 568], [360, 640], [393, 852], [844, 390], [820, 1180], [1440, 900]].map(s => [lang].concat(s)));
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let j; (j = jobs.shift());) await one(...j); }));
 }
 
 async function run() {

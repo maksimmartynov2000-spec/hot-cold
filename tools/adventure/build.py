@@ -6,7 +6,7 @@ import json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 root = sys.argv[1]
 NB = int(sys.argv[2]) if len(sys.argv) > 2 else 2
-LANGS = ('ru', 'en', 'fr', 'de')
+LANGS = ('ru', 'en', 'fr', 'de', 'es', 'zh')
 def load(name):
     g = {}
     exec(open(os.path.join(here, name), encoding='utf-8').read(), g)
@@ -98,6 +98,8 @@ HEAD = {
     'en': 'Adventure: rival texts for worlds 6–{w} (heroes 51–{n}) in English.',
     'fr': 'Aventure : textes des adversaires des mondes 6 à {w} (héros 51–{n}) en français.',
     'de': 'Abenteuer: Texte der Gegner der Welten 6–{w} (Helden 51–{n}) auf Deutsch.',
+    'es': 'Aventura: textos de los rivales de los mundos 6–{w} (héroes 51–{n}) en español.',
+    'zh': '冒险：第 6–{w} 个世界对手的台词（英雄 51–{n}），简体中文。',
 }
 NBSP = ' '
 def tidy(lang, v):

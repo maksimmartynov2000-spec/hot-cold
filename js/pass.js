@@ -276,7 +276,7 @@ function openPassModal() {
   if (!onlineInfo) return;
   const P = t().pass, I = onlineInfo;
   const lvl = passLevel();
-  document.getElementById('passTitle').textContent = P.pathTitle + ' · ' + seasonMonth(I.season) + ' ' + String(I.season).slice(0, 4);
+  document.getElementById('passTitle').textContent = P.pathTitle + ' · ' + seasonTitle(I.season);
   const days = Math.max(1, Math.ceil(I.seasonLeft / 86400));
   document.getElementById('passSub').textContent = P.pathSub.replace('{n}', lvl).replace('{m}', I.maxLevel)
     .replace('{d}', withPlural(days, P.dayForms));
