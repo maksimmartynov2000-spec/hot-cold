@@ -69,7 +69,7 @@ fitGap(); addEventListener('resize', fitGap);
       ['10: muy frío', '45: fresco', '60: templado', '71: ¡lava!', '72: ¡en el blanco!'],
       ['Una noche junto a la hoguera', 'Ya están los ocho amigos', 'Las chispas suben a las estrellas', 'Las estrellas forman un número', '¡Hora de jugar!']] },
     zh: { eye: '猜数字游戏', tap: '点一下开始', m: '米', steps: [
-      ['用雪球猜数字', '90，冷；60，微凉', '45，已经热了！', '37，正中靶心！', '现在轮到你了！'],
+      ['用雪球猜数字', '猜 90，冷；猜 60，微凉', '45，已经热了！', '37，正中靶心！', '现在轮到你了！'],
       ['数字 64 冻在冰里了', '小龙点起火来', '冰在融化……', '只差一点点了', '数字 64 自由啦！'],
       ['潜水寻宝去！', '越潜越深', '快看，鲸鱼！', '50 米，到底啦！', '宝箱打开了！'],
       ['魔法森林', '丛林', '深海', '火焰山', '一共有 50 个世界！'],

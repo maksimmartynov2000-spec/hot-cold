@@ -32,8 +32,17 @@ ADV_PACKS['en-GB'] = langMix(ADV_PACKS.en, {
   "137": {
    "hi": "My scales are like armour! 🧶"
   },
+  "141": {
+   "worry": "Are you floating towards me?!"
+  },
   "151": {
    "hi": "I’m so cosy on my branch 🐨"
+  },
+  "167": {
+   "worry": "You’re tumbling towards the answer!"
+  },
+  "186": {
+   "luck": "Crawling towards the answer!"
   },
   "195": {
    "hi": "I shimmer in every colour! 🪼"
@@ -47,8 +56,14 @@ ADV_PACKS['en-GB'] = langMix(ADV_PACKS.en, {
   "245": {
    "win": "A marvellous win!"
   },
+  "265": {
+   "worry": "Are you swimming towards me?!"
+  },
   "274": {
    "hi": "I can change colour! 🦑"
+  },
+  "282": {
+   "hi": "I fly towards the moonlight 🌙"
   },
   "308": {
    "worry": "Great defence!"

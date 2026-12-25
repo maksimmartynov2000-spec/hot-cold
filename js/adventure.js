@@ -1635,9 +1635,9 @@ function openAdvCard(n) {
   const bk = c.world.bonus, digit = advBossDigit(c), rule = c.world.rule && A.worldRules[c.world.rule];
   const bonusOf = k => '<b>' + bonusArtHtml(k, BONUS_ICON[k]) + ' ' + escapeHtml(L.bonusNames[k]) + '</b>';
   document.getElementById('acFacts').innerHTML =
-    '<span>' + escapeHtml(A.range) + ': <b>' + range + '</b></span>' +
+    '<span>' + escapeHtml(A.range) + colon() + '<b>' + range + '</b></span>' +
     '<span>' + escapeHtml(A.wins) + ' <b>' + (c.boss ? 2 : 1) + '</b></span>' +
-    '<span class="ac-best">' + escapeHtml(A.best) + ': <b class="s' + best + '">' + advStarRow(best) + '</b></span>' +
+    '<span class="ac-best">' + escapeHtml(A.best) + colon() + '<b class="s' + best + '">' + advStarRow(best) + '</b></span>' +
     '<button type="button" class="ac-bonus" onclick="openBonusGuide(\'' + bk + '\')">' + escapeHtml(A.worldBonus) + colon() +
       bonusOf(bk) + (digit ? ', ' + escapeHtml(A.bossBonus).replace('{b}', bonusOf(digit)) : '') +
       (c.boss || c.R.bonus === 'magic' || c.world.rule === 'traps' ? ' · ' + escapeHtml(A.traps) : '') + '</button>' +
@@ -1793,7 +1793,7 @@ function advResultLine() {
     const parts = [];
     // Сами звёзды — крупно над заголовком (advStarsBig); здесь — сколько прибавилось
     if (w.gained > 0) parts.push('<span class="adv-got s' + w.now + '">★ +' + w.gained + '</span>');
-    else parts.push(escapeHtml(A.best) + ': <span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>');
+    else parts.push(escapeHtml(A.best) + colon() + '<span class="adv-got s' + w.now + '">' + advStarRow(w.now) + '</span>');
     if (w.now < 3) {
       parts.push('<small>' + escapeHtml(A.moreStars.replace('{d}', A.diff[Math.min(2, w.now)])) + '</small>');
     }

@@ -1,5 +1,5 @@
-WORLDS = ['Sabana', 'Valle de los Dragones', 'Abismo Oscuro', 'Bosque de Bambú', 'Estación OVNI',
-          'Australia', 'Circo', 'Cuevas de Cristal', 'Era de los Mamuts', 'País del Arcoíris']
+WORLDS = ['Sabana', 'Valle de los dragones', 'Abismo oscuro', 'Bosque de bambú', 'Estación OVNI',
+          'Australia', 'Circo', 'Cuevas de cristal', 'Era de los mamuts', 'País del arcoíris']
 H = []
 def r(n, t, d, hi, rule, luck, worry, win, lose):
     H.append(dict(n=n, t=t, d=d, hi=hi, rule=rule, luck=luck, worry=worry, win=win, lose=lose))

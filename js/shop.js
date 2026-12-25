@@ -233,7 +233,7 @@ function renderShopWallet() {
   pills.classList.toggle('hidden', !shopWallet);
   if (shopWallet) {
     pills.innerHTML = '<span>' + coinSvg(20) + '<b>' + formatNum(shopWallet.coins) + '</b></span><span>' + gemSvg(20) + '<b>' + formatNum(shopWallet.gems) + '</b></span>';
-    pills.setAttribute('aria-label', t().shop.coinsName + ': ' + shopWallet.coins + ', ' + t().shop.gemsName + ': ' + shopWallet.gems);
+    pills.setAttribute('aria-label', t().shop.coinsName + colon() + shopWallet.coins + ', ' + t().shop.gemsName + colon() + shopWallet.gems);
   }
   const box = document.getElementById('shopWallet');
   if (!box) return;

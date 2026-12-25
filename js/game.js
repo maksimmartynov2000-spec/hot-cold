@@ -1996,7 +1996,7 @@ function renderKnownLine() {
   const T = t().train;
   const parts = runs.slice(0, 3).map(([a, b]) => a === b ? formatNum(a) : formatNum(a) + '…' + formatNum(b));
   el.innerHTML = '🔍 ' + escapeHtml(T.left.replace('{n}', withPlural(n, T.numForms))) +
-    (n > 1 ? ': <b>' + escapeHtml(parts.join(T.or)) + (runs.length > 3 ? '…' : '') + '</b>' : '');
+    (n > 1 ? colon() + '<b>' + escapeHtml(parts.join(T.or)) + (runs.length > 3 ? '…' : '') + '</b>' : '');
 }
 
 // Партия с человеком ещё не началась: ждём соперника или идёт отсчёт 3-2-1.
@@ -2952,6 +2952,8 @@ const LEAGUE_REWARDS = [
 
 // Двоеточие между подписью и значением: у французов перед ним пробел, у китайцев оно своё
 function colon() { return currentLang === 'zh' ? '：' : currentLang === 'fr' ? '\u00a0: ' : ': '; }
+// Между предложениями пробел, а по-китайски его нет
+function sentenceGap() { return currentLang === 'zh' ? '' : ' '; }
 
 // Месяц сезона пути словами: «ноябрь»
 function seasonMonth(season) {
@@ -3952,7 +3954,7 @@ function drillCoachText() {
       : m.min === m.max ? L.distOne.replace('{a}', formatNum(m.min))
       : L.distRange.replace('{a}', formatNum(m.min)).replace('{b}', formatNum(m.max));
     return (zones.length > 1 ? L.twoPlaces : L.onePlace).replace('{d}', dist).replace('{z}', zones.join(L.or)) +
-      (drill.key === 'minus' ? ' ' + L.minusNote : '');
+      (drill.key === 'minus' ? sentenceGap() + L.minusNote : '');
   }
   if (drill.key === 'best' || drill.key === 'two') {
     const rv = analyseGame(history.map(h => ({ guess: h.guess, labelIndex: h.meta.labelIndex })),
@@ -3960,8 +3962,8 @@ function drillCoachText() {
     const m = rv.moves[rv.moves.length - 1];
     if (!m || m.grade === 'hit') return '';
     const left = L.leftNow.replace('{n}', withPlural(m.after, L.numForms));
-    if (drill.key === 'two') return left + ' ' + L.twoNote;
-    return left + ' ' + (['best', 'brilliant'].indexOf(m.grade) >= 0 ? L.wasBest
+    if (drill.key === 'two') return left + sentenceGap() + L.twoNote;
+    return left + sentenceGap() + (['best', 'brilliant'].indexOf(m.grade) >= 0 ? L.wasBest
       : L.bestWas.replace('{n}', formatNum(m.best)));
   }
   return '';

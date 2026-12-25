@@ -138,7 +138,8 @@ async function registerPlayer(p, name, pin) {
 
   const browser = await chromium.launch(launchOptions());
   const A = await openPlayer(browser, db, 'ru');
-  const B = await openPlayer(browser, db, 'ru');
+  // Языки у друзей разные: партия, фразы и разбор — у каждого на своём
+  const B = await openPlayer(browser, db, 'es');
 
   await registerPlayer(A, 'Тимур', '111111');
   await registerPlayer(B, 'Лада', '222222');
@@ -250,6 +251,16 @@ async function registerPlayer(p, name, pin) {
   check('соперник увидел ход сам, без перезахода', sawMove.join() === String(wrong), sawMove.join());
   check('и теперь его очередь', await B.page.locator('#guessSection').isVisible());
 
+  // Второй играет по-испански и меняет язык посреди партии: доска и очередь на месте
+  const board = () => B.page.evaluate(() => JSON.stringify([online.id, online.seat, D.cur, D.round, D.wins, [...document.querySelectorAll('.history-item .h-guess')].map(e => e.textContent)]));
+  const es = await B.page.evaluate(() => [currentLang, document.getElementById('tSubmitGuess').textContent, t().submitGuess].join());
+  const before = await board();
+  await B.page.evaluate(() => { document.getElementById('langSwitcher').value = 'zh'; return changeLanguage(); });
+  await B.page.waitForTimeout(2600);
+  const zh = await B.page.evaluate(() => [currentLang, document.getElementById('tSubmitGuess').textContent, t().submitGuess].join());
+  check('партия идёт на двух языках, смена языка посреди неё ничего не сбила', /^es,(.+),\1$/.test(es) && /^zh,(.+),\1$/.test(zh) && await board() === before && await B.page.locator('#guessSection').isVisible(),
+    es + ' → ' + zh + ' ' + before);
+
   // Фраза
   await B.page.click('#sayBtn');
   await B.page.waitForTimeout(300);
@@ -287,7 +298,7 @@ async function registerPlayer(p, name, pin) {
   const revB = await B.page.evaluate(() => ({ btn: (document.getElementById('reviewBtn') || {}).textContent || '',
     rv: currentReview() && { n: currentReview().moves.length, acc: currentReview().accuracy } }));
   check('после партии у обоих кнопка разбора с точностью',
-    /Разбор/.test(revA.btn) && /Разбор/.test(revB.btn), revA.btn + ' / ' + revB.btn);
+    /Разбор/.test(revA.btn) && revB.btn.includes(await B.page.evaluate(() => t().review.open)), revA.btn + ' / ' + revB.btn);
   check('разобраны все ходы из базы, у обоих одинаково',
     revA.rv && revA.rv.n === dbMoves && JSON.stringify(revA.rv) === JSON.stringify(revB.rv),
     JSON.stringify({ dbMoves, a: revA.rv, b: revB.rv }));

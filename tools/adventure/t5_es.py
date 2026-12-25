@@ -1,4 +1,4 @@
-WORLDS = ['Nueva Zelanda', 'Amazonia', 'Escuela de magia', 'Ciudad de superhéroes', 'Trono del Tiempo']
+WORLDS = ['Nueva Zelanda', 'Amazonia', 'Escuela de magia', 'Ciudad de superhéroes', 'Trono del tiempo']
 H = []
 def r(n, t, d, hi, rule, luck, worry, win, lose):
     H.append(dict(n=n, t=t, d=d, hi=hi, rule=rule, luck=luck, worry=worry, win=win, lose=lose))
