@@ -14,6 +14,7 @@ function look(a, tag) { const W = Toy.skeleton(T, a.p), s = stat[tag] || (stat[t
 const run = (a, sec, tag) => { for (let i = 0; i < sec * 30; i++) { Toy.live(a, 1 / 30); look(a, tag); } }, M = Object.keys(Toy.MOOD);
 for (const m of M) { const a = Toy.actor(name, m); a.auto = false; prev = null; run(a, 2.5, m); }
 for (const x of M) for (const y of M) if (x !== y) { const a = Toy.actor(name, x); a.auto = false; for (let i = 0; i < 40; i++) Toy.live(a, 1 / 30); prev = null; a.state = y; where = x + '→' + y; run(a, .7, 'переходы'); where = ''; }
+if (['owl', 'toucan', 'dragon'].includes(name)) for (const m of ['happy', 'cold', 'hot']) { const a = Toy.actor(name, m); a.auto = false; a.fly = 1; prev = null; run(a, 3, 'полёт ' + m); }
 for (const k of [...Object.keys(Toy.ACT).filter(k => k !== 'glasses' || name === 'badger'), 'own']) { const a = Toy.actor(name, k === 'win' ? 'happy' : k === 'lose' ? 'sad' : 'idle'); a.auto = false; for (let i = 0; i < 40; i++) Toy.live(a, 1 / 30); prev = null; Toy.act(a, k); run(a, a.act.a.d + .4, 'трюк ' + k); }
 let bad = 0; for (const k in stat) { const s = stat[k]; if (s.max > .045) bad++; console.log((s.max > .045 ? 'FAIL ' : 'ok   ') + k.padEnd(14), 'глубже всего', s.max.toFixed(3), '| плечо', s.up.toFixed(3), '| кадров глубже 0,03:', s.deep + ' из ' + s.n, s.max > .03 ? '| ' + s.at : ''); }
 console.log('ниже всего лапа:', floor.toFixed(2), floorAt, '(пол −0.12)'); console.log('самый быстрый сдвиг кисти за 1/30 с:', jump.toFixed(2), jumpAt); process.exitCode = bad ? 1 : 0;

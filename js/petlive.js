@@ -32,7 +32,7 @@ const PetLive = (function () {
     'vec2 d=vec2(p.x-240.,p.y-' + FOOT + '.);d=vec2(d.x*G.y,d.y*G.z);float c=cos(G.x),s=sin(G.x);p=vec2(240.+d.x*c-d.y*s+R.z,' + FOOT + '.+d.x*s+d.y*c+G.w);' +
     'gl_Position=vec4((p.x-240.)/' + V / 2 + '.,(240.-p.y)/' + V / 2 + '.,0.,1.);}';
   const FS = 'precision highp float;varying vec2 v;uniform sampler2D A;uniform float Z,D;uniform vec4 N;' +
-    // Экран телефона плотнее картинки, и простое увеличение её мылит. Крупного питомца
+    // Экран телефона плотнее картинки, и простое увеличение её мылит. Крупный портрет
     // увеличиваем кривой Катмулла — Рома: края чёткие и без лесенки (Z — точек в картинке, 0 — не нужно)
     'vec4 tx(sampler2D s,vec2 u){if(Z<1.)return texture2D(s,u,-.6);vec2 p=u*Z,c=floor(p-.5)+.5,f=p-c;vec2 a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),e=f*(.5+f*(2.-1.5*f)),d=f*f*(-.5+.5*f),m=b+e;' +
     'vec2 l=(c-1.)/Z,h=(c+2.)/Z,q=(c+e/m)/Z;float w1=m.x*a.y,w2=a.x*m.y,w3=m.x*m.y,w4=d.x*m.y,w5=m.x*d.y;' +
@@ -210,7 +210,7 @@ const PetLive = (function () {
     Toy.live(t, dt > 0 ? Math.min(dt, .1) : 0);           // игра стояла или время прыгнуло — продолжаем с того же места
     const p = t.p, u = FIT(T).unit, x = p.x, y = p.y, tint = p.tint;
     // Вниз головой макушка ниже ступней: на это время часть прыжка остаётся в кадре, чтобы её не срезало
-    const up = .24 * (1 - Math.cos(p.flip * Math.PI / 180));
+    const up = .30 * (1 - Math.cos(p.flip * RAD) * Math.cos(p.roll * RAD));
     a.body = { x: x * u, y: (y - up) * u, h: y * u }; p.x = 0; p.y = up; if (o.light !== undefined) p.tint = tint.map(v => v * o.light);
     toyFrame(T, p, px, (px > 330 ? [11, 7, 4] : px > 170 ? [6, 4, 3] : [4, 3, 2])[Math.min(2, o.lv || 0)], a.skin);
     p.x = x; p.y = y; p.tint = tint;

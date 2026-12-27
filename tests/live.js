@@ -190,14 +190,14 @@ function serve() {
     // Прыжок двигает холст и тень и ничего после себя не оставляет
     const jump = await page.evaluate(async () => {
       const el = document.querySelector('#screenMode .pc-pet .pet.live'), cv = el.querySelector('.pet-cv'), sh = el.querySelector('.pet-shadow'); let top = 0, turn = 0, thin = 1;
-      petReact(el, 'flip');
-      for (let i = 0; i < 120; i++) { await new Promise(q => setTimeout(q, 20)); const m = /translate\(([-\d.]+)%, ?([-\d.]+)%\)/.exec(cv.style.transform); if (m) top = Math.min(top, +m[2]); turn = Math.max(turn, Math.abs(el._live.toy.p.flip)); thin = Math.min(thin, +sh.style.opacity || 1); }
+      petReact(el, 'flip'); setTimeout(() => loadLook(), 60);          // пришли свежие данные — трюк не обрывается
+      const t0 = performance.now(); while (performance.now() - t0 < 1700) { await new Promise(q => setTimeout(q, 20)); const m = /translate\(([-\d.]+)%, ?([-\d.]+)%\)/.exec(cv.style.transform); if (m) top = Math.min(top, +m[2]); turn = Math.max(turn, Math.abs(el._live.toy.p.flip)); thin = Math.min(thin, +sh.style.opacity || 1); }
       let still = false; for (let i = 0; i < 400 && !still; i++) { await new Promise(q => setTimeout(q, 20)); still = cv.style.transform === '' && !el.classList.contains('r-flip'); }
-      return { top: Math.round(top), turn: Math.round(turn), thin, still };
+      return { top: Math.round(top), turn: Math.round(turn), thin, still, same: el.isConnected };
     });
     const css = await page.evaluate(async () => { const el = document.querySelector('#screenMode .pc-pet .pet.live'), out = []; for (const c of ['r-element', 'r-win', 'r-lose', 'f-hop']) { el.classList.add(c); out.push(getComputedStyle(el.querySelector('.pet-cv')).animationName, getComputedStyle(el.querySelector('.pet-body')).animationName); el.classList.remove(c); } return [...new Set(out)].join(); });
     check('движения из стилей живому питомцу не мешают', css === 'none', css);
-    check('сальто: взлетел, перевернулся, тень сжалась, потом всё на месте', jump.top < -15 && jump.turn > 250 && jump.thin < .6 && jump.still, JSON.stringify(jump));
+    check('сальто: взлетел, перевернулся, тень сжалась, потом всё на месте; обновление данных его не обрывает', jump.top < -15 && jump.turn > 250 && jump.thin < .6 && jump.still && jump.same, JSON.stringify(jump));
     await page.context().close();
   });
   tasks.push(async () => {
