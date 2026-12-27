@@ -72,14 +72,15 @@ function petHtml(kind, opts) {
     '<span class="pet-body"><img class="pet-img" src="' + petImg(kind, 'idle', skin) + '" alt="" draggable="false"></span>' +
     svg(front, 'pa-front') + '<span class="pet-fx" aria-hidden="true"></span></span>';
 }
-// Картинки эмоций своего питомца — заранее в кеш, чтобы первая реакция не
-// ждала сети (дальше их держит service worker)
+// Подробная модель и картинки эмоций своего питомца — заранее, чтобы первая реакция
+// не ждала сети (дальше их держит service worker)
 const petWarmed = {};
 function petWarm(kind, skin) {
   if (skin === undefined && kind) skin = petSkinOn(kind);
   const key = kind + '/' + (skin || '');
   if (!kind || petWarmed[key] || typeof Image === 'undefined') return;
   petWarmed[key] = true;
+  if (typeof PetLive !== 'undefined') PetLive.warm(kind, true);
   PET_STATES.forEach(s => { const im = new Image(); im.src = petImg(kind, s, skin); });
 }
 

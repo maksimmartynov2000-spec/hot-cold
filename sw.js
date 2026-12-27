@@ -6,12 +6,16 @@
 // (ниже). CACHE — остальное: картинки, шрифты, manifest. Версию CACHE поднимаем,
 // когда меняется что-то из CORE: старое отдаётся сразу, и без смены имени
 // телефон продолжил бы брать прежний manifest
-const CACHE = 'hot-cold-v69';
+const CACHE = 'hot-cold-v70';
 const CODE = 'hot-cold-code';
 
+// Отметка моделей питомцев — та же, что в js/petlive.js; ставит tools/toys/game.py
+const TOY_V = '7c800584';
 // Своё, кроме кода, что нужно для запуска
 const CORE = [
-  // Питомцы из сцены заставки — она видна и без сети
+  // Объёмные питомцы: лёгкие модели. Подробные кладутся в кеш, когда их впервые покажут
+  ...['badger', 'owl', 'toucan', 'cham', 'crab', 'penguin', 'dragon', 'shrimp'].map(p => './icons/pets/' + p + '-s.bin?v=' + TOY_V),
+  // Их же снимки для сцен заставки: она видна и без сети, и на телефоне, где моделей нет
   './icons/pets/badger_idle.webp',
   './icons/pets/penguin_idle.webp',
   './icons/pets/badger_happy.webp',

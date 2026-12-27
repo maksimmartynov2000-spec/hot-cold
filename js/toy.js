@@ -132,7 +132,8 @@ void main(){
   async function load(name, base) {
     init(64); base = base || ''; const [meta, bin] = name.zip ? [name.meta, await unpack(name.meta, name.zip)] : name.bin ? [name.meta, name.bin] : await Promise.all([fetch(base + name + '.json').then(r => r.json()), fetch(base + name + '.bin').then(r => r.arrayBuffer())]);
     if (!meta.ball) meta.ball = [0, 1.36, 0, .56]; const v = gl.createBuffer(), i = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, 0, meta.verts * 20), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, meta.verts * 20), gl.STATIC_DRAW);
-    return { meta, v, i, col: meta.colors };
+    const fur = new Uint8Array(bin, 0, meta.verts * 20); let furry = false; for (let k = 19; k < fur.length && !furry; k += 20) furry = fur[k] > 8;
+    return { meta, v, i, col: meta.colors, furry };
   }
   // ---------- поза ----------
   // Углы в градусах. Руки: raise — вверх, fwd — вперёд, bend — локоть; лицо: lid 0…1, mouth −1…1, open 0…1
