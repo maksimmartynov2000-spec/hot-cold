@@ -1,2 +1,4 @@
 tests/run.only.js
 __pycache__/
+tools/toys/*.bin
+tools/toys/badger.json
