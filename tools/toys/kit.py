@@ -1,7 +1,7 @@
 # Общие детали питомцев: кости, лапы, глаза, шляпы. Сама лепка — в sdf.py, питомцы — в build.py
 from sdf import *
 
-SLOT = dict(rx=0, ry=1, rz=2, tx=3, ty=4, tz=5)
+SLOT = dict(rx=0, ry=1, rz=2, tx=3, ty=4, tz=5, sc=6)                  # sc — прибавка к размеру: ('one', -1) прячет
 Z = V(0, 0, 1)
 def flat(v): return v / np.linalg.norm(v)
 

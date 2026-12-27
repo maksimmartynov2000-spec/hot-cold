@@ -18,25 +18,34 @@ def make():
         F = V(k, 1, 1)
         for i, P in enumerate(LG): A = np.array(P); lo, hi = np.minimum(A.min(0) - .12, A.max(0)), A.max(0) + .12; lo[1] = -.15; s.skin(lambda p: leg(p * F, P), np.minimum(lo * F, hi * F), np.maximum(lo * F, hi * F), .024, LB[(k, i)], lambda v: (-.2,) * 4, 0, 4, both)
     # Глаза на стебельках: красное «веко»-чашка вокруг глаза
-    stalk = lambda q: smin(cap(q, ST, V(.262, 1.22, .03), .092, .070), ell(q, EY, V(.196, .200, .182)), .07)
-    for k, b in ((-1, EL), (1, ER)): F = V(k, 1, 1); s.skin(lambda p: stalk(p * F), V(k * .28 - .24, .90, -.18), V(k * .28 + .24, 1.62, .30), .023, b, lambda v: (-.2,) * 4, 0, 4); s.eye((EY + V(0, .004, .082)) * F, .160, b, k, yaw=k * 3)
+    stalk = lambda q: smin(cap(q, ST, V(.262, 1.22, .03), .092, .070), ell(q, EY, V(.204, .208, .186)), .07)
+    for k, b in ((-1, EL), (1, ER)): F = V(k, 1, 1); s.skin(lambda p: stalk(p * F), V(k * .28 - .24, .90, -.18), V(k * .28 + .24, 1.62, .30), .023, b, lambda v: (-.2,) * 4, 0, 4); s.eye((EY + V(0, .004, .082)) * F, .170, b, k, yaw=k * 3)
     # Клешни: рука, широкая кисть с неподвижным пальцем и вторым — на своей кости
-    L1, L2 = .25, .22; r = (.080, .085, .270, .14); AX = V(.94, -.342, 0); AL = [s.arm(n, k, (.610, .68, .13), AX, L1, L2, r, parent=s.head, tip=.44) for k, n in ((-1, 'L'), (1, 'R'))]; X = L1 + L2
-    def arm(p): return smin(smin(ell(p, V(.02, 0, 0), V(.12, .085, .085)), ell(p, V(L1 * .62, 0, 0), V(.115, .090, .090)), .03), ell(p, V(L1 + .115, 0, 0), V(.110, .082, .082)), .025)
+    L1, L2 = .25, .22; r = (.080, .085, .270, .14); AX = V(.94, -.342, 0); AL = [s.arm(n, k, (.610, .68, .13), AX, L1, L2, r, parent=s.head, tip=.52) for k, n in ((-1, 'L'), (1, 'R'))]; X = L1 + L2
+    def arm(p): return smin(smin(ell(p, V(.02, 0, 0), V(.13, .098, .098)), ell(p, V(L1 * .62, 0, 0), V(.120, .108, .108)), .025), ell(p, V(L1 + .115, 0, 0), V(.115, .098, .098)), .022)
     def claw(p):
-        d = ell(p, V(X + .190, -.02, 0), V(.265, .260, .195)); d = smin(d, chain(p, [V(X + .25, -.115, 0), V(X + .43, -.125, .0), V(X + .615, .01, .0)], [.165, .135, .026], .05), .06); return smin(d, ell(p, V(X - .02, 0, 0), V(.075, .075, .075)), .03)
-    for i in (0, 1): s.limb(lambda p: np.minimum(arm(p), claw(p)), (-.14, -.36, -.24), (1.22, .30, .24), .026, i, lambda v: ((v[:, 0] - X - .54) * .5, -.2, -.2, -.2), 0)
-    finger = lambda p: chain(p * V(1, 1, 1.05), [V(X + .20, .135, 0), V(X + .39, .195, 0), V(X + .58, .105, 0)], [.120, .104, .026], .04)
+        d = ell(p, V(X + .190, -.02, 0), V(.285, .285, .205)); d = smin(d, chain(p, [V(X + .22, -.15, 0), V(X + .41, -.195, .0), V(X + .555, -.10, 0), V(X + .615, .035, 0)], [.185, .150, .092, .022], .05), .07); d = smin(d, chain(p, [V(X + .40, -.070, 0), V(X + .49, -.055, 0)], [.040, .032], .02), .02); return smin(d, ell(p, V(X - .02, 0, 0), V(.075, .075, .075)), .03)
+    for i in (0, 1): s.limb(lambda p: np.minimum(arm(p), claw(p)), (-.14, -.42, -.24), (1.26, .30, .24), .026, i, lambda v: ((v[:, 0] - X - .50) * .6, -.2, -.2, -.2), 0)
+    finger = lambda p: chain(p * V(1, 1, 1.05), [V(X + .19, .150, 0), V(X + .36, .235, 0), V(X + .51, .205, 0), V(X + .600, .105, 0)], [.125, .098, .062, .018], .04)
     LA = np.cross(Z, AX)
     for (k, n), b in zip(((-1, 'L'), (1, 'R')), AL):
         F = V(k, 1, 1); W = lambda x: (x[:, :1] * AX + x[:, 1:2] * LA + x[:, 2:] * Z); SHp = V(.610, .68, .13); cb = s.bone('claw' + n, b + 3, (SHp + AX * (X + .17) + LA * .12) * F, rz=('cl' + n, k))
-        v, t = mesh(finger, V(X - .02, -.02, -.16), V(X + .74, .38, .16), .024); nn = grad(finger, v); s.T.add((SHp + W(v)) * F, W(nn) * F, t if k > 0 else t[:, ::-1], 16 * 4, (cb, cb, 1.), None, np.tile([-.9, -.9, -.9, -.9], (len(v), 1)))
+        v, t = mesh(finger, V(X - .02, -.02, -.16), V(X + .80, .42, .16), .024); nn = grad(finger, v); s.T.add((SHp + W(v)) * F, W(nn) * F, t if k > 0 else t[:, ::-1], 16 * 4, (cb, cb, 1.), None, np.tile([-.9, -.9, -.9, -.9], (len(v), 1)))
+    # Веснушки: светлые пятнышки на панцире и клешнях, цвет — от брюшка, поэтому подходят любому облику
+    def blob(c, n, r): n = n / np.linalg.norm(n); v, _, t = sphere(V(0, 0, 0), V(1, 1, 1), 14, 10)[:3]; return c + r * (v - (v @ n)[:, None] * n * .72), np.tile(n, (len(v), 1)) * .8 + v * .2, t
+    for x, y, r in ((.44, .945, .040), (.33, 1.015, .030), (.535, .865, .026)):
+        for k in (-1, 1): c = seat(head, x, y, 1e-3); s.T.add(*blob(c * V(k, 1, 1), grad(head, c[None])[0] * V(k, 1, 1), r), 16 * 4, (s.head, s.head, 1.), None, np.tile([-.9, -.9, -.9, .9], (11 * 15, 1)))
+    for (k, n), b in zip(((-1, 'L'), (1, 'R')), AL):
+        for a, l, r in ((.10, .13, .046), (.20, .175, .034), (.03, .05, .028)):
+            z0, z1 = -.4, 0.
+            for _ in range(30): zm = (z0 + z1) / 2; z0, z1 = (z0, zm) if claw(V(X + a, l, zm)[None])[0] < 0 else (zm, z1)
+            c = V(X + a, l, z1); g = grad(claw, c[None])[0]; W1 = lambda q: q[0] * AX + q[1] * LA + q[2] * Z; s.T.add(*blob((V(.610, .68, .13) + W1(c)) * V(k, 1, 1), W1(g) * V(k, 1, 1), r), 16 * 4, (b + 3, b + 3, 1.), None, np.tile([-.9, -.9, -.9, .9], (11 * 15, 1)))
     # Бескозырка на левом глазу
     c0 = V(-.275, 1.56, .02); s.shape(lambda p: smin(ell(p, c0 + V(0, .115, 0), V(.150, .110, .150)), smax(cyl(p, c0 + V(0, .055, 0), .215, .215, .062, .03), -cyl(p, c0 + V(0, .10, 0), .165, .165, .05, .01), .02), .03), c0 - V(.26, .06, .26), c0 + V(.26, .30, .26), .020, 'cap', HAT, .12)
     s.shape(lambda p: cyl(p, c0 + V(0, -.018, 0), .176, .176, .034, .012), c0 - V(.22, .08, .22), c0 + V(.22, .06, .22), .020, 'band', HAT, .3)
     s.drops(((-.50, 1.02, .24), (.50, 1.02, .24), (.05, 1.14, .30), (.30, 1.225, .235)))
     s.hard(s.head, *SH); s.hard(s.head, *TOP); s.hard(s.head, EY, V(.21, .21, .21), True); s.hard(s.head, V(.24, 1.14, .03), V(.08, .16, .08), True)
     s.sdf = dict(head=head, body=body)
-    return s.save(dict(base='#d84e27', dark='#c23a18', light='#f3b27c', belly='#f3b27c', pink='#f08a70', iris='#6b3a1c', nose='#1d1a20', blush='#dc2f2c', lid='#de5c33', cap='#f5f6fb', band='#26325f', claw='#d84e27'), dict(
+    return s.save(dict(base='#d84e27', dark='#c23a18', light='#f7bd84', belly='#f7bd84', pink='#f08a70', iris='#6b3a1c', nose='#1d1a20', blush='#dc2f2c', lid='#de5c33', cap='#f5f6fb', band='#26325f', claw='#d84e27'), dict(
         blue=dict(blush='#d678b4', base='#2584d6', dark='#7cc6d0', light='#a5dbdc', lid='#3f9ae4'), sand=dict(blush='#e07a62', base='#cf9f6c', dark='#b98553', light='#ecd2a4', lid='#dbb184', iris='#4a4a56'), neon=dict(blush='#ff6ac0', base='#9a2fe0', dark='#f0318f', light='#d98fe8', lid='#ad4bec', iris='#5a3f86'),
         sunny=dict(blush='#ea5a2a', base='#eda21c', dark='#dd8a10', light='#ef7a2a', lid='#f3b441', iris='#a8521a'), deep=dict(blush='#b0688a', base='#1f4d63', dark='#183c4f', light='#5f9fa6', lid='#2b6178', iris='#1f7f96'), star=dict(blush='#a05ad0', base='#33225f', dark='#4a3590', light='#4a3a86', lid='#4a3a86')))
