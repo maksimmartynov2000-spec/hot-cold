@@ -7472,7 +7472,7 @@ async function testSplash(browser) {
       steps: [...document.querySelectorAll('#splSteps span')].map(x => x.textContent), ready: sp.classList.contains('ready'), on: document.documentElement.classList.contains('spl-on'),
       bg: getComputedStyle(sp).backgroundImage !== 'none', fill: getComputedStyle(sp).position === 'fixed' && sp.getBoundingClientRect().bottom >= innerHeight }; });
   check('заставка: выбранная сцена, название, подписи на языке игры', early.sc === '2' && early.full && early.title === 'Hot or Cold' &&
-    early.eye === 'Игра в числа' && early.steps.length === 5 && early.steps[0] === 'Число 64 вмёрзло в лёд' && early.on && early.bg && early.fill, JSON.stringify(early));
+    early.eye === 'Игра в числа' && early.steps.length === 5 && early.steps[0] === 'Дракон вылетает из вулкана!' && early.on && early.bg && early.fill, JSON.stringify(early));
   // Холст рисует: кадр подробный (пустой градиент сжался бы в пару килобайт) и меняется
   const f1 = await page.screenshot({ clip: { x: 0, y: 240, width: 390, height: 340 } }); await page.waitForTimeout(350);
   const f2 = await page.screenshot({ clip: { x: 0, y: 240, width: 390, height: 340 } });
@@ -7530,7 +7530,7 @@ async function testSplash(browser) {
   await allTexts(page);
   const lies = await page.evaluate(() => {
     const F = window.__SPLASH.facts, bad = [], meta = buildFeedbackMeta(100);
-    ['SNOW', 'CHAM'].forEach(n => F[n].moves.forEach(mv => { const d = Math.abs(F[n].secret - mv[0]), b = meta.find(r => d >= r.min && d <= r.max).labelIndex; if (b !== mv[2]) bad.push(n + ' ' + mv[0] + ': пояс ' + b + ', а в сцене ' + mv[2]); }));
+    ['SNOW', 'FIRE', 'CHAM'].forEach(n => F[n].moves.forEach(mv => { const d = Math.abs(F[n].secret - mv[0]), b = meta.find(r => d >= r.min && d <= r.max).labelIndex; if (b !== mv[2]) bad.push(n + ' ' + mv[0] + ': пояс ' + b + ', а в сцене ' + mv[2]); }));
     meta.forEach((r, i) => { if (r.color.toLowerCase() !== F.COL[i]) bad.push('цвет ' + i); });
     LANGS.map(l => l.id).forEach(l => {
       const W = i18n[l], clean = x => x.replace(/^[^\p{L}¡]+/u, '');
@@ -7538,11 +7538,13 @@ async function testSplash(browser) {
       const st = F.T[l].steps; st[3].slice(0, 4).forEach((x, i) => { if (x !== W.adv.worlds[i]) bad.push(l + ': мир «' + x + '» ≠ «' + W.adv.worlds[i] + '»'); });
       if (!st[3][4].includes(String(ADV_WORLD_MAX))) bad.push(l + ': число миров');
       const low = st.map(a => a.map(x => x.toLowerCase())), has = (sc, i, mv) => { if (!low[sc][i].includes(String(mv[0])) || !low[sc][i].includes(F.BANDS[l][mv[2]].toLowerCase().replace(/ ?!$/, ''))) bad.push(l + ': подпись «' + st[sc][i] + '»'); };
-      const S = F.SNOW.moves, C = F.CHAM.moves; has(0, 1, S[0]); has(0, 1, S[1]); has(0, 2, S[2]); has(0, 3, S[3]); C.forEach((mv, i) => has(4, i, mv));
+      const S = F.SNOW.moves, C = F.CHAM.moves; has(0, 1, S[0]); has(0, 1, S[1]); has(0, 2, S[2]); has(0, 3, S[3]); C.forEach((mv, i) => has(4, i, mv)); F.FIRE.moves.forEach((mv, i) => has(1, i + 1, mv));
       st.forEach((a, i) => { if (a.length !== 5) bad.push(l + ': сцена ' + (i + 1)); });
     });
     // Ход виден именно тогда, когда подпись о нём
     F.CHAM.moves.forEach((mv, i) => { if (Math.floor(mv[1] / 3) !== i) bad.push('хамелеон ' + mv[0] + ' не под своей подписью'); });
+    F.FIRE.moves.forEach((mv, i) => { if (Math.floor(mv[1] / 3) !== i + 1) bad.push('дракон ' + mv[0] + ' не под своей подписью'); });
+    if (!(F.FIRE.moves[2][0] > F.FIRE.secret)) bad.push('дракон не перелетел');
     [1, 1, 2, 3].forEach((s, i) => { if (Math.floor(F.SNOW.moves[i][1] / 3) !== s) bad.push('снежок ' + F.SNOW.moves[i][0] + ' не под своей подписью'); });
     return bad;
   });

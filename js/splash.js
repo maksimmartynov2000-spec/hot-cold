@@ -1,11 +1,11 @@
 // ================= ЗАСТАВКА: ШЕСТЬ МУЛЬТИКОВ =================
 // Полноэкранные сцены на холсте, каждая — маленькая история на 15 секунд:
-//   1 — Барсук и Пингвин угадывают число снежками; 2 — Дракон вытапливает число
-//   изо льда; 3 — Краб и Креветка ныряют к сундуку; 4 — Филин и Тукан летят над
+//   1 — Барсук и Пингвин угадывают число снежками; 2 — Дракон вылетает из вулкана
+//   и ищет число среди облаков; 3 — Краб и Креветка ныряют к сундуку; 4 — Филин и Тукан летят над
 //   мирами Приключения; 5 — Хамелеон меняет цвет, подбираясь к числу; 6 — все
 //   восемь питомцев у костра.
 // Подписей в сцене пять, каждая — ровно про то, что сейчас на экране (по 3 с).
-// Подсказки в сценах 1 и 5 — настоящие, как в игре на 1–100: их сверяет тест.
+// Подсказки в сценах 1, 2 и 5 — настоящие, как в игре на 1–100: их сверяет тест.
 // Каждый запуск — случайная сцена, но не та, что в прошлый раз; ?scene=1…6 —
 // нужная, ?splash=мс — длительность. Питомцев оживляет js/petlive.js. Конец
 // заставки, касание и загрузка — runSplash в js/main.js, разметка — index.html,
@@ -35,50 +35,51 @@ fitGap(); addEventListener('resize', fitGap);
   const T = {
     ru: { eye: 'Игра в числа', tap: 'Коснитесь, чтобы начать', m: 'м', steps: [
       ['Угадываем число снежками', '90 — холодно, 60 — прохладно', '45 — уже жарко!', '37 — в точку!', 'Теперь ваша очередь!'],
-      ['Число 64 вмёрзло в лёд', 'Дракон разжигает огонь', 'Лёд тает…', 'Осталось совсем чуть-чуть', 'Число 64 на свободе!'],
+      ['Дракон вылетает из вулкана!', '40 — холодно', '75 — уже тепло', '95 — жарко, но перелёт!', '88 — в точку!'],
       ['Ныряем за сокровищем!', 'Всё глубже и глубже', 'Смотрите, кит!', '50 метров — дно!', 'Сундук открыт!'],
       ['Волшебный лес', 'Джунгли', 'Морская глубина', 'Огненные горы', 'А всего миров — 50!'],
       ['10 — очень холодно', '45 — прохладно', '60 — тепло', '71 — лава!', '72 — в точку!'],
       ['Вечер у костра', 'Все восемь друзей в сборе', 'Искры летят к звёздам', 'Звёзды складываются в число', 'Пора играть!']] },
     en: { eye: 'A number game', tap: 'Tap to start', m: 'm', steps: [
       ['Guessing with snowballs', '90 — cold, 60 — chilly', '45 — hot already!', '37 — bullseye!', 'Now it’s your turn!'],
-      ['Number 64 is frozen in ice', 'Dragon lights the fire', 'The ice is melting…', 'Almost there', 'Number 64 is free!'],
+      ['Dragon bursts out of the volcano!', '40 — cold', '75 — warm already', '95 — hot, but too high!', '88 — bullseye!'],
       ['Diving for treasure!', 'Deeper and deeper', 'Look, a whale!', '50 meters — the bottom!', 'The chest is open!'],
       ['Magic Forest', 'Jungle', 'Deep Sea', 'Fire Mountains', '50 worlds in all!'],
       ['10 — very cold', '45 — chilly', '60 — warm', '71 — lava!', '72 — bullseye!'],
       ['An evening by the campfire', 'All eight friends are here', 'Sparks fly to the stars', 'Stars turn into a number', 'Time to play!']] },
     fr: { eye: 'Un jeu de nombres', tap: 'Touche pour commencer', m: 'm', steps: [
       ['On devine avec des boules de neige', '90 : froid, 60 : frais', '45 : déjà chaud !', '37 : dans le mille !', 'À toi de jouer !'],
-      ['Le nombre 64 est pris dans la glace', 'Le dragon crache du feu', 'La glace fond…', 'Encore un petit effort', 'Le nombre 64 est libre !'],
+      ['Le dragon jaillit du volcan !', '40 : froid', '75 : déjà tiède', '95 : chaud, mais trop haut !', '88 : dans le mille !'],
       ['On plonge vers le trésor !', 'Toujours plus profond', 'Regarde, une baleine !', '50 mètres : le fond !', 'Le coffre est ouvert !'],
       ['Forêt magique', 'Jungle', 'Fond de la mer', 'Montagnes de feu', '50 mondes en tout !'],
       ['10 : très froid', '45 : frais', '60 : tiède', '71 : lave !', '72 : dans le mille !'],
       ['Une soirée autour du feu', 'Les huit amis sont là', 'Des étincelles vers les étoiles', 'Les étoiles forment un nombre', 'C’est l’heure de jouer !']] },
     de: { eye: 'Ein Zahlenspiel', tap: 'Tippe, um zu starten', m: 'm', steps: [
       ['Zahlenraten mit Schneebällen', '90 — kalt, 60 — kühl', '45 — schon heiß!', '37 — Volltreffer!', 'Jetzt bist du dran!'],
-      ['Die Zahl 64 steckt im Eis', 'Der Drache speit Feuer', 'Das Eis schmilzt…', 'Gleich ist es geschafft', 'Die Zahl 64 ist frei!'],
+      ['Der Drache saust aus dem Vulkan!', '40 — kalt', '75 — schon warm', '95 — heiß, aber zu hoch!', '88 — Volltreffer!'],
       ['Wir tauchen nach dem Schatz!', 'Tiefer und tiefer', 'Schau, ein Wal!', '50 Meter — der Grund!', 'Die Truhe ist offen!'],
       ['Zauberwald', 'Dschungel', 'Tiefsee', 'Feuerberge', 'Insgesamt 50 Welten!'],
       ['10 — sehr kalt', '45 — kühl', '60 — warm', '71 — Lava!', '72 — Volltreffer!'],
       ['Ein Abend am Lagerfeuer', 'Alle acht Freunde sind da', 'Funken fliegen zu den Sternen', 'Sterne bilden eine Zahl', 'Zeit zu spielen!']] },
     es: { eye: 'Un juego de números', tap: 'Toca para empezar', m: 'm', steps: [
       ['Adivinamos con bolas de nieve', '90: frío, 60: fresco', '45: ¡uy, caliente!', '37: ¡en el blanco!', '¡Ahora te toca a ti!'],
-      ['El 64 está atrapado en el hielo', 'El dragón enciende el fuego', 'El hielo se derrite…', 'Ya casi está', '¡El 64 está libre!'],
+      ['¡El dragón sale del volcán!', '40: frío', '75: ya templado', '95: caliente, ¡pero se ha pasado!', '88: ¡en el blanco!'],
       ['¡Al agua, a por el tesoro!', 'Cada vez más hondo', '¡Mira, una ballena!', '50 metros: ¡el fondo!', '¡El cofre está abierto!'],
       ['Bosque mágico', 'Selva', 'Fondo del mar', 'Montañas de fuego', '¡Y hay 50 mundos!'],
       ['10: muy frío', '45: fresco', '60: templado', '71: ¡lava!', '72: ¡en el blanco!'],
       ['Una noche junto a la hoguera', 'Ya están los ocho amigos', 'Las chispas suben a las estrellas', 'Las estrellas forman un número', '¡Hora de jugar!']] },
     zh: { eye: '猜数字游戏', tap: '点一下开始', m: '米', steps: [
       ['用雪球猜数字', '猜 90，冷；猜 60，微凉', '45，已经热了！', '37，正中靶心！', '现在轮到你了！'],
-      ['数字 64 冻在冰里了', '小龙点起火来', '冰在融化……', '只差一点点了', '数字 64 自由啦！'],
+      ['小龙冲出火山啦！', '40，冷', '75，已经温暖了', '95，热，可是飞过头了！', '88，正中靶心！'],
       ['潜水寻宝去！', '越潜越深', '快看，鲸鱼！', '50 米，到底啦！', '宝箱打开了！'],
       ['魔法森林', '丛林', '深海', '火焰山', '一共有 50 个世界！'],
       ['10，很冷', '45，微凉', '60，温暖', '71，岩浆！', '72，正中靶心！'],
       ['篝火旁的夜晚', '八个好朋友都到齐了', '火花飞向星空', '星星连成一个数字', '开始玩吧！']] },
   };
   T['en-GB'] = langMix(T.en, { steps: { 2: { 3: '50 metres — the bottom!' } } });
-  // Что угадывают в сценах 1 и 5: загаданное, ходы, секунда попадания, номер пояса подсказки
+  // Что угадывают в сценах 1, 2 и 5: загаданное, ходы, секунда попадания, номер пояса подсказки
   const SNOW = { secret: 37, moves: [[90, 3.3, 1, 0], [60, 4.9, 2, 1], [45, 6.5, 4, 0], [37, 9.4, 8, 1]] };
+  const FIRE = { secret: 88, moves: [[40, 3.3, 1], [75, 6.5, 3], [95, 9.5, 4], [88, 12.4, 8]] };
   const CHAM = { secret: 72, moves: [[10, 0, 0], [45, 3.1, 2], [60, 6.1, 3], [71, 9.1, 7], [72, 12.1, 8]] };
 
   // ---------- запуск: сцена, язык, длительность ----------
@@ -102,7 +103,7 @@ fitGap(); addEventListener('resize', fitGap);
   el.style.setProperty('--dur', ms + 'ms'); el.style.setProperty('--step', Math.round(ms / 5) + 'ms');
   document.getElementById('splEye').textContent = X.eye; document.getElementById('splTap').textContent = X.tap;
   document.getElementById('splSteps').innerHTML = X.steps[k].map((s, i) => '<span style="animation-delay:calc(var(--step,3s)*' + i + ')">' + s + '</span>').join('');
-  window.__SPLASH = { ms, scene: k + 1, facts: { SNOW, CHAM, BANDS, COL, T } };
+  window.__SPLASH = { ms, scene: k + 1, facts: { SNOW, FIRE, CHAM, BANDS, COL, T } };
 
   // ---------- холст ----------
   const cv = document.getElementById('splCv'), c = cv.getContext('2d');
@@ -222,7 +223,7 @@ fitGap(); addEventListener('resize', fitGap);
   // Какие картинки питомцев нужны каждой сцене — грузим только их
   const PETS = [
     [['badger', null, 'idle'], ['penguin', null, 'idle'], ['badger', null, 'happy'], ['penguin', null, 'happy'], ['badger', null, 'cold'], ['penguin', null, 'cold'], ['badger', null, 'hot']],
-    [['dragon', null, 'idle'], ['dragon', null, 'happy']],
+    [['dragon', null, 'happy'], ['dragon', null, 'cold'], ['dragon', null, 'hot'], ['penguin', null, 'happy']],
     [['crab', null, 'happy'], ['shrimp', null, 'idle'], ['shrimp', null, 'happy'], ['crab', null, 'idle']],
     [['toucan', null, 'happy'], ['owl', null, 'happy']],
     [['cham', null, 'cold'], ['cham', 'ocean', 'idle'], ['cham', 'lemon', 'idle'], ['cham', 'lava', 'idle'], ['cham', null, 'happy']],
@@ -294,63 +295,100 @@ fitGap(); addEventListener('resize', fitGap);
     }
   }
 
-  // ================= 2. ЛЁД И ОГОНЬ =================
-  function ice(t) {
-    put(layer('ice', g => {
-      sky(g, ['#050824', '#0d1c56', '#1c418f', '#2f6db8', '#2a5aa8']);
-      // Дальний зал пещеры
-      ell(g, 0, -120, hw * .9, 210, rad(g, 0, -120, hw * .95, ['rgba(120,190,245,.4)', 'rgba(80,140,220,.2)', 'rgba(60,110,200,0)']));
-      const wall = (s, f) => { g.beginPath(); g.moveTo(s * (hw + 30), top - 10); for (let i = 0; i <= 12; i++) g.lineTo(s * (hw * (.99 - .34 * Math.pow(abs(i - 5.5) / 6, 2.2) - rnd(i + (s > 0 ? 40 : 0) + f) * .11) + (f ? 26 : 0)), mix(top, 60, i / 12)); g.lineTo(s * (hw + 30), 90); g.closePath(); g.fillStyle = lin(g, s * hw * .6, 0, s * hw, 0, f ? ['#3f7dcb', '#17357f'] : ['#5d9fe0', '#2a58ab']); g.fill(); };
-      wall(-1, 0); wall(1, 0);
-      const cr = (x, y, h, a) => { g.save(); g.translate(x, y); g.rotate(a); const ww = h * .2; g.beginPath(); g.moveTo(-ww, 6); g.lineTo(-ww * .9, -h * .74); g.lineTo(0, -h); g.lineTo(ww * .9, -h * .7); g.lineTo(ww, 6); g.closePath(); g.fillStyle = lin(g, -ww, 0, ww, 0, ['#e9fbff', '#8fd3fb', '#3f86d6']); g.fill(); g.beginPath(); g.moveTo(0, -h); g.lineTo(ww * .15, 6); g.lineTo(ww, 6); g.lineTo(ww * .9, -h * .7); g.closePath(); g.fillStyle = 'rgba(38,92,180,.35)'; g.fill(); g.restore(); };
-      // Сосульки
-      for (let i = 0; i < 17; i++) { const x = -hw + i * hw / 8 + (rnd(i) - .5) * 16, h = (port ? 60 : 34) + rnd(i * 3) * (port ? 110 : 62) * (abs(x) > hw * .5 ? 1.4 : .75), ww = 9 + rnd(i * 5) * 9; g.beginPath(); g.moveTo(x - ww, top - 4); g.quadraticCurveTo(x - ww * .3, top + h * .5, x, top + h); g.quadraticCurveTo(x + ww * .35, top + h * .5, x + ww, top - 4); g.closePath(); g.fillStyle = lin(g, x - ww, 0, x + ww, 0, ['#dff6ff', '#8ecbf5', '#4b8bd6']); g.fill(); }
-      hill(g, -14, 7, 3, lin(g, 0, -20, 0, bot, ['#b5dcf7', '#7db6ea', '#3a74c2', '#152f78']), undefined, undefined, 130);
-      [[-.98, 16, 130, .12], [-.86, 24, 84, .3], [-.7, 6, 52, -.1], [.98, 12, 150, -.1], [.84, 26, 92, -.32], [.7, 4, 48, .12]].forEach(p => cr(p[0] * hw, p[1], p[2] * (port ? .85 : 1), p[3]));
-    }));
-    snowfall(t, 26, .5);
-    const ds = port ? 236 : 208, dx = port ? -92 : -134, bx = port ? 98 : 112, gy0 = 16, burst = [[3.1, 5.6], [6.3, 8.7], [9.2, 11.7]], boom = 12.1;
-    const on = burst.some(b => t > b[0] && t < b[1]), melt = burst.reduce((s, b) => s + seg(t, b[0] + .3, b[1] + .2), 0) / 3, warm = on ? .8 + .2 * sin(t * 31) * sin(t * 17) : t > boom ? .55 : .12;
-    glow(bx - 40, -60, 250, '#d9541a', .75 * warm);
-    // Лужа
-    ell(c, bx, gy0 + 9, 50 + 64 * melt, 7 + 11 * melt, lin(c, bx - 90, 0, bx + 90, 0, ['#8edcff', '#d9f6ff', '#5fb6ef'])); c.globalAlpha = .5; ell(c, bx - 20, gy0 + 7, 22 * melt + 6, 3, '#fff'); c.globalAlpha = 1;
-    // Дракон: вдох перед каждым выдохом
-    const inh = burst.reduce((s, b) => s + sin(seg(t, b[0] - .55, b[0]) * PI) * 1, 0), jump = t > boom ? abs(sin((t - boom) * 4.4)) * 20 * cl(17 - t, .5, 1) : 0, st = on || t > boom ? 'happy' : 'idle';
-    pet('s2', 'dragon', null, st, t, dx, gy0 + 6 - jump, ds, { ground: gy0 + 6, shadow: cl(1 - jump / 50), sx: 1 + inh * .07, sy: 1 + inh * .03, head: on ? 5 : 0, rot: on ? .035 : 0, wave: on ? .6 : 1 });
-    const mx = dx + ds * (228 - 240) / 480 + 8, myy = gy0 + 6 - ds * (465 - 236) / 480;
-    // Ледяная глыба: тает, скругляется, число внутри разогревается
-    const bh = mix(176, 104, melt), bw = mix(148, 112, melt), sh = t > 11.2 && t < boom ? sin(t * 60) * 2.4 : 0, by = gy0 + 10;
-    if (t < boom) {
-      c.save(); c.translate(bx + sh, by);
-      const shape = () => { c.beginPath(); const wob = i => (rnd(i) - .5) * 10 * (1 - melt) + sin(i * 2 + t * 1.2) * 2.6 * melt; c.moveTo(-bw / 2, 0); c.bezierCurveTo(-bw / 2 - 3 + wob(1), -bh * .4, -bw / 2 + wob(2), -bh * .8, -bw * .33, -bh + 6 * melt + wob(3)); c.quadraticCurveTo(0, -bh - 12 + wob(4) + 4 * melt, bw * .34, -bh + 8 * melt); c.bezierCurveTo(bw / 2 + wob(5), -bh * .8, bw / 2 + 3 + wob(6), -bh * .4, bw / 2, 0); c.quadraticCurveTo(0, 14, -bw / 2, 0); c.closePath(); };
-      shape(); c.fillStyle = lin(c, -bw / 2, -bh, bw / 2, 0, ['rgba(236,251,255,.96)', 'rgba(150,215,250,.86)', 'rgba(74,150,225,.9)']); c.shadowColor = 'rgba(10,30,90,.5)'; c.shadowBlur = 18 * K; c.shadowOffsetY = 6 * K; c.fill(); c.shadowColor = 'transparent';
-      shape(); c.clip(); c.fillStyle = 'rgba(40,110,200,.28)'; c.beginPath(); c.moveTo(bw * .2, -bh - 20); c.lineTo(bw * .3, 20); c.lineTo(bw, 20); c.lineTo(bw, -bh - 20); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(-bw * .6, -bh * .8); c.lineTo(bw * .2, -bh * .86); c.lineTo(bw * .6, -bh * .76); c.lineTo(bw * .6, -bh * 1.2); c.lineTo(-bw * .6, -bh * 1.2); c.closePath(); c.fill();
-      c.restore();
-      const hot = Math.round(255 * melt); big(bx + sh, by - bh * .47, '64', port ? 78 : 76, ['rgb(' + (110 + (145 * hot / 255 | 0)) + ',' + (170 + (30 * hot / 255 | 0)) + ',' + (255 - (160 * hot / 255 | 0)) + ')', 'rgb(' + (50 + (190 * hot / 255 | 0)) + ',' + (100 - (20 * hot / 255 | 0)) + ',' + (220 - (180 * hot / 255 | 0)) + ')'], melt > .5 ? '#8a2a14' : '#23408f', .55 + .45 * melt);
-      c.save(); c.translate(bx + sh, by); shape(); c.clip(); c.fillStyle = lin(c, -bw / 2, -bh, bw / 2, 0, [[0, 'rgba(255,255,255,.75)'], [.28, 'rgba(255,255,255,.08)'], [.42, 'rgba(255,255,255,.42)'], [.5, 'rgba(255,255,255,.05)'], [1, 'rgba(120,200,255,' + (.42 - .3 * melt) + ')']]); c.fillRect(-bw, -bh - 20, bw * 2, bh + 40);
-      // Трещины перед развязкой
-      const kr = seg(t, 9.6, 11.9); if (kr > 0) { c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2.4; [[0, -1, 5], [1, -.5, 9], [-1, -.35, 13], [.4, 1, 17]].forEach(q2 => { c.beginPath(); let x = 8, y = -bh * .5; c.moveTo(x, y); for (let i = 1; i <= 5; i++) { if (i / 5 > kr + .15) break; x += q2[0] * bw * .12 + (rnd(i + q2[2]) - .5) * 14; y += q2[1] * bh * .12 + (rnd(i * 3 + q2[2]) - .5) * 14; c.lineTo(x, y); } c.stroke(); }); }
-      c.restore(); c.save(); c.translate(bx + sh, by); shape(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(255,255,255,.85)'; c.stroke(); c.restore();
-      for (let i = 0; i < 7; i++) { const p = (t * (.7 + rnd(i) * .5) + rnd(i * 4)) % 1; if (melt < .04) break; const x = bx + (rnd(i * 2) - .5) * bw * .95, y = mix(by - bh * (.2 + rnd(i) * .5), by + 2, p * p); c.globalAlpha = cl(melt * 3) * .95; ell(c, x, y, 2.6, 4.2, '#d9f5ff'); } c.globalAlpha = 1;
-    } else {
-      const a = t - boom, y = by - 62 - 52 * out(seg(a, 0, .5)) - abs(sin(min(a, 1.5) * PI * 1.34)) * 16 * cl(1.5 - a) + sin(t * 2.2) * 4, z = 1 + .22 * (1 - out(seg(a, .1, .8)));
-      for (let i = 0; i < 14; i++) { const an = i / 14 * PI * 2 + t * .25; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .16 * cl(a * 2); c.translate(bx, y); c.rotate(an); c.beginPath(); c.moveTo(0, 0); c.lineTo(190, -15); c.lineTo(190, 15); c.closePath(); c.fillStyle = lin(c, 0, 0, 190, 0, ['#ffd166', 'rgba(255,160,60,0)']); c.fill(); c.restore(); }
-      glow(bx, y, 130, '#ffb02e', .8); c.save(); c.translate(bx, y); c.scale(z, z); big(0, 0, '64', port ? 92 : 88, ['#fff3a8', '#ffb02e', '#ff5a1f'], '#8a2a14'); c.restore();
-      for (let i = 0; i < 26; i++) { const an = rnd(i) * PI * 2, v = 90 + rnd(i * 3) * 190, x = bx + cos(an) * v * a, yy = by - 60 + sin(an) * v * a + 300 * a * a; if (a > 1.3) break; c.save(); c.globalAlpha = cl(1.3 - a); c.translate(x, yy); c.rotate(i + a * 7); c.beginPath(); c.moveTo(-7, 5); c.lineTo(2, -9); c.lineTo(8, 6); c.closePath(); c.fillStyle = i & 1 ? '#dff6ff' : '#8fd0fb'; c.fill(); c.restore(); }
-      confetti(a, bx, y, 34, 180);
+  // ================= 2. ДРАКОН ИЗ ВУЛКАНА =================
+  // Высота — числа от 0 (кратер) до 100: фонарики висят ровно на своих. Дракон ищет 88:
+  // 40, 75, проскочил на 95, вернулся. Мёрзнет и греется он по-настоящему — по поясам игры
+  const RISE = [[-14, .75, 0]].concat(FIRE.moves), HOLD = 1.05;
+  function high(t) {
+    if (t <= .75) return -14;
+    for (let i = 1; i < RISE.length; i++) {
+      const a = i > 1 ? RISE[i - 1][1] + HOLD : .75, b = RISE[i][1]; if (t < a) return RISE[i - 1][0];
+      if (t < b) { const p = (t - a) / (b - a), e = i > 1 ? io(p) : 1 - Math.pow(1 - p, 2.4); return mix(RISE[i - 1][0], RISE[i][0], e); }
     }
-    // Пламя: каждая искра родилась, пока дракон дул
-    if (t > 3 && t < 12.6) {
-      const tx = bx - bw * .34, ty = by - bh * .48, C = [[.0, '#fff6c8'], [.18, '#ffd84a'], [.42, '#ff8a1e'], [.72, '#ff3d12']];
-      const fire = [];
-      for (let i = 0; i < 74; i++) {
-        const life = .55 + rnd(i) * .18, a = (t / life + i / 74 * 7.3) % 1, born = t - a * life; if (!burst.some(b => born > b[0] && born < b[1])) continue;
-        const e = Math.pow(a, .8), x = mix(mx, tx, e * 1.08), y = mix(myy, ty, e) + (rnd(i * 3 + Math.floor(born * 3)) - .5) * 84 * a * a + sin(a * 9 + i + t * 9) * 5 * a - 16 * a * a, r = 11 + 38 * a, col = C.filter(q2 => a >= q2[0]).pop()[1]; fire.push([x, y, r, col, a]);
-      }
-      // Снаружи — красное и рыжее обычной краской, в середине — свет: так огонь не выцветает на льду
-      fire.sort((p, q2) => q2[4] - p[4]).forEach(p => { c.globalAlpha = (1 - p[4] * .6) * .95; c.drawImage(dot(p[4] > .4 ? '#ff3d12' : '#ff7a1e'), p[0] - p[2] * 1.15, p[1] - p[2] * 1.15, p[2] * 2.3, p[2] * 2.3); }); c.globalAlpha = 1;
-      fire.forEach(p => { c.globalAlpha = (1 - p[4]) * .95; c.drawImage(dot(p[4] > .55 ? '#ff9a24' : '#ffd84a'), p[0] - p[2] * .68, p[1] - p[2] * .68, p[2] * 1.36, p[2] * 1.36); if (p[4] < .55) c.drawImage(dot('#fff6c8'), p[0] - p[2] * .34, p[1] - p[2] * .34, p[2] * .68, p[2] * .68); }); c.globalAlpha = 1;
-      if (melt > .02 && t < boom) for (let i = 0; i < 10; i++) { const p = (t * .55 + i / 10) % 1; c.globalAlpha = .28 * sin(p * PI) * cl(melt * 6); ell(c, bx + (rnd(i) - .5) * bw + sin(t * 2 + i) * 8, by - bh - p * 90, 9 + 18 * p, 8 + 15 * p, '#eefaff'); } c.globalAlpha = 1;
+    return FIRE.secret;
+  }
+  function volc(g, z) {
+    // Кратер — в начале координат; гряды на склонах, лава течёт, расширяясь
+    const edge = (k2, y) => k2 * z * (64 + 30 * Math.pow(y / 60, .9) + 26 * Math.pow(y / 130, 2.1)), side = (k2, w) => { for (let y = 0; y <= 620; y += 20) g.lineTo(edge(k2, y) + (rnd(y + w) - .5) * 9, y); };
+    g.beginPath(); g.moveTo(-64 * z, 0); g.quadraticCurveTo(0, 26, 64 * z, 0); side(1, 3); for (let y = 620; y >= 0; y -= 20) g.lineTo(edge(-1, y) + (rnd(y + 9) - .5) * 9, y); g.closePath(); g.fillStyle = lin(g, 0, 0, 0, 460, ['#8a3340', '#55203c', '#2a0f2c', '#170a22']); g.fill(); g.save(); g.clip();
+    for (let i = 0; i < 9; i++) { const a = -1 + i * .25, b = a + .13; g.beginPath(); g.moveTo(edge(a, 0), 4); for (let y = 0; y <= 620; y += 31) g.lineTo(edge(a, y) + sin(y * .06 + i) * 7, y); for (let y = 620; y >= 0; y -= 31) g.lineTo(edge(b, y) + sin(y * .05 + i * 2) * 8, y); g.closePath(); g.fillStyle = i < 4 ? 'rgba(255,140,110,.13)' : 'rgba(18,4,26,.3)'; g.fill(); }
+    g.fillStyle = lin(g, 0, 0, 0, 150, ['rgba(255,120,40,.62)', 'rgba(255,90,30,0)']); g.fillRect(-hw - 40, 0, 2 * hw + 80, 150);
+    [[-.62, 7, 210, 1.5], [-.1, 10, 520, 0], [.42, 8, 330, 2.4], [.8, 5, 170, 4]].forEach(l => { const cx = y => edge(l[0], y) + sin(y * .035 + l[3]) * (4 + y * .05), ww = (y, k2) => l[1] * z * k2 * (1 + y / 190) * (1 - Math.pow(y / l[2], 5) * .75) * (1 + .22 * sin(y * .09 + l[3] * 2));
+      for (let y = 10; y < l[2]; y += 34) glow(cx(y), y, 30 + y * .09, '#ff5a1a', .34, g);
+      [['#c9270b', 1.5], ['#ff6a1f', 1.05], ['#ffbf3f', .55], ['#fff0a8', .2]].forEach(q2 => { g.beginPath(); g.moveTo(cx(0) - ww(0, q2[1]), -6); for (let y = 0; y <= l[2]; y += 10) g.lineTo(cx(y) + ww(y, q2[1]), y); for (let y = l[2]; y >= 0; y -= 10) g.lineTo(cx(y) - ww(y, q2[1]), y); g.closePath(); g.fillStyle = q2[0]; g.fill(); ell(g, cx(l[2]), l[2], ww(l[2], q2[1]), ww(l[2], q2[1]) * .9, q2[0]); }); });
+    g.restore(); g.lineCap = 'round'; g.lineWidth = 7 * z; g.strokeStyle = '#ffb347'; g.beginPath(); g.moveTo(-64 * z, 1); g.quadraticCurveTo(0, 27, 64 * z, 1); g.stroke(); g.lineWidth = 3 * z; g.strokeStyle = '#fff3b0'; g.stroke();
+  }
+  // Небесный фонарик с числом
+  function lamp(x, y, n, z, t) {
+    const f = .85 + .15 * sin(t * 5 + n); glow(x, y, 62 * z, '#ff9a3c', .62 * f); c.save(); c.translate(x, y); c.rotate(sin(t * 1.3 + n) * .07); c.scale(z, z);
+    c.beginPath(); c.moveTo(-15, 22); c.bezierCurveTo(-30, 2, -27, -29, 0, -30); c.bezierCurveTo(27, -29, 30, 2, 15, 22); c.quadraticCurveTo(0, 27, -15, 22); c.closePath(); c.fillStyle = lin(c, 0, -30, 0, 25, ['#ff9b52', '#ffc46b', '#fff0b4']); c.fill();
+    c.strokeStyle = 'rgba(190,70,20,.35)'; c.lineWidth = 1.4; [-11, 11].forEach(d => { c.beginPath(); c.moveTo(d * .55, 24); c.bezierCurveTo(d * 1.5, 4, d * 1.4, -22, 0, -30); c.stroke(); }); ell(c, 0, 24, 12, 3.4, '#8f3a12'); ell(c, 0, 23.4, 8, 2, '#fff7d0');
+    font(c, 21); c.fillStyle = '#7a2a0c'; c.fillText(String(n), 0, -3); c.restore();
+  }
+  // Пингвин на воздушном шаре машет дракону
+  function balloon(x, y, z, t) {
+    c.save(); c.translate(x, y); c.scale(z, z); c.rotate(sin(t * 1.1) * .045);
+    const R = 66, C = ['#ff5d6c', '#fff1dc', '#38bdf8', '#fff1dc', '#ffc93c', '#fff1dc', '#ff5d6c']; c.save(); c.beginPath(); c.moveTo(-17, -66); c.bezierCurveTo(-44, -96, -R, -118, -R, -156); c.bezierCurveTo(-R, -238, R, -238, R, -156); c.bezierCurveTo(R, -118, 44, -96, 17, -66); c.closePath(); c.clip();
+    C.forEach((q2, i) => { const a = (i - 3.5) / 3.5, b = (i - 2.5) / 3.5; c.beginPath(); c.moveTo(0, -222); c.bezierCurveTo(a * 1.34 * R, -226, a * 1.3 * R, -118, a * 17, -60); c.lineTo(b * 17, -60); c.bezierCurveTo(b * 1.3 * R, -118, b * 1.34 * R, -226, 0, -222); c.closePath(); c.fillStyle = q2; c.fill(); });
+    c.fillStyle = rad(c, -24, -186, 116, [[0, 'rgba(255,255,255,.55)'], [.4, 'rgba(255,255,255,0)'], [1, 'rgba(40,10,80,.42)']]); c.fillRect(-90, -240, 180, 190); c.restore();
+    c.strokeStyle = '#6b3f22'; c.lineWidth = 2; [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 16, -66); c.lineTo(d * 25, -20); c.stroke(); });
+    c.save(); c.beginPath(); c.rect(-70, -110, 140, 98); c.clip(); pet('s2p', 'penguin', null, 'happy', t, 0, 6, 88, { shadow: 0, wave: 1.4 }); c.restore();
+    c.beginPath(); c.moveTo(-28, -20); c.lineTo(28, -20); c.lineTo(22, 14); c.quadraticCurveTo(0, 19, -22, 14); c.closePath(); c.fillStyle = lin(c, -28, 0, 28, 0, ['#c98a4a', '#e6b06a', '#8f5526']); c.fill(); c.save(); c.clip(); c.strokeStyle = 'rgba(90,45,14,.45)'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-30, -14 + i * 8); c.lineTo(30, -14 + i * 8); c.stroke(); } for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(-26 + i * 7.4, -20); c.lineTo(-21 + i * 6, 18); c.stroke(); } c.restore(); rr(c, -31, -25, 62, 9, 4.5); c.fillStyle = '#a5622c'; c.fill(); c.restore();
+  }
+  function rise(t) {
+    const n = high(t), PX = port ? 17 : 13, vel = (high(t + .04) - high(t - .04)) / .08, hit = t - FIRE.moves[3][1], mid = mix(port ? max(-262, top + 300) : -84, port ? -92 : 6, io(seg(hit, -.7, .35)));
+    // Камера чуть отстаёт: дракон уходит вперёд и возвращается к середине
+    const cam = max((port ? max(-262, top + 300) : -84) / -PX + (port ? 1.6 : 1), high(t) * .5 + high(t - .16) * .3 + high(t - .34) * .2), Y = (v, par) => mid - (v - cam) * PX * (par || 1), s = cl((cam - 14) / 82), shk = t > .15 && t < 1.7 ? sin(t * 71) * 3.4 * (1 - seg(t, .9, 1.7)) : 0;
+    const sk = [['#170a33', '#2a1a6a', '#07072b'], ['#5b1744', '#5b46b8', '#1a1a5e'], ['#c23c30', '#c583d6', '#5a3aa0'], ['#ff9a45', '#ffc9a6', '#d77aa8']], two = q2 => s < .5 ? rgb(q2[0], q2[1], io(s * 2)) : rgb(q2[1], q2[2], io(s * 2 - 1));
+    c.save(); c.translate(shk, shk * .6); sky(c, sk.map(two)); if (s > .3) { c.globalAlpha = 1; stars(t, 90, -20, 17); }
+    // Северное сияние и луна наверху
+    if (s > .55) { c.save(); c.globalCompositeOperation = 'lighter'; for (let j = 0; j < 3; j++) { const y0 = Y(96 + j * 7, .5) + j * 26; c.beginPath(); for (let x = -hw - 10; x <= hw + 14; x += 12) c.lineTo(x, y0 + sin(x * .012 + t * .5 + j * 2) * 26 + sin(x * .03 - t * .4) * 8); for (let x = hw + 14; x >= -hw - 14; x -= 12) c.lineTo(x, y0 - 92 + sin(x * .012 + t * .5 + j * 2 + .5) * 34); c.closePath(); c.globalAlpha = .3 * seg(s, .55, .85); c.fillStyle = lin(c, 0, y0 - 110, 0, y0 + 24, ['rgba(60,220,190,0)', ['rgba(60,220,190,.75)', 'rgba(120,120,255,.7)', 'rgba(230,110,220,.6)'][j]].concat('rgba(60,220,190,0)')); c.fill(); } c.restore(); }
+    moon(c, port ? 34 : 120, Y(99, .62), port ? 84 : 58);
+    // Дальние горы, дым над кратером
+    const far = Y(0, .45); if (far < bot + 160) { hill(c, far + 120, 40, 2, two(['#7a2440', '#6a4ab0', '#33307a']), undefined, undefined, 58); hill(c, far + 160, 30, 5, two(['#4c1838', '#4a3a98', '#23235f']), undefined, undefined, 84); }
+    const cr = Y(0), boom = seg(t, .55, 1.1) * (1 - seg(t, 3.4, 5));
+    if (cr < bot + 330) {
+      for (let i = 0; i < 16; i++) { const p = (t * .16 + i / 16) % 1; const R = (40 + p * 100) * 1.25; c.globalAlpha = .75 * sin(p * PI); c.drawImage(dot(i & 1 ? '#3a1236' : '#5a2244'), (rnd(i) - .5) * 70 * (1 + p * 3) + sin(t * .7 + i) * 14 - R, cr - p * 330 - R, R * 2, R * 2); } c.globalAlpha = 1;
+      glow(0, cr, 260, '#ff5a1a', .65 + .25 * boom + .08 * sin(t * 9));
+      ell(c, 0, cr + 2, 70, 15, '#ff8a1e'); ell(c, 0, cr + 4, 62, 11, '#ffd24a'); ell(c, 0, cr + 5, 46, 7, '#fff3b0');
+    }
+    // Облака: чем выше, тем светлее; ближние проносятся быстрее
+    const cloudAt = (v, x, z, par, a) => { const y = Y(v, par); if (y < top - 90 || y > bot + 90) return; const xx = x + sin(t * .4 + v) * 12; c.globalAlpha = a; cloud(c, xx, y + 5 * z, z * 1.03, two(['#5a2a4a', '#8f7fd0', '#8f84d8'])); cloud(c, xx, y, z, lin(c, 0, y - 32 * z, 0, y + 28 * z, [two(['#d98a7a', '#f6efff', '#ffffff']), two(['#8d4a5e', '#c3b2f0', '#c9bdf6'])])); c.globalAlpha = 1; };
+    for (let i = 0; i < 15; i++) cloudAt(12 + i * 8.2, (i & 1 ? 1 : -1) * hw * (.62 + rnd(i) * .5), .9 + rnd(i * 3) * .7, .78, .72);
+    // Клин гусей и шар с пингвином
+    const gy2 = Y(57, .85); if (gy2 > top - 60 && gy2 < bot + 40) for (let i = 0; i < 7; i++) { const k2 = i - 3, x = mix(hw + 70, -hw - 110, seg(t, 4.3, 7.4)) + abs(k2) * 20, y = gy2 + k2 * 13, f = sin(t * 11 + i) * 7; c.strokeStyle = '#2a1a4e'; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 11, y - f); c.quadraticCurveTo(x - 4, y - 4, x, y); c.quadraticCurveTo(x + 4, y - 4, x + 11, y - f); c.stroke(); }
+    const by = Y(66); if (by > top - 40 && by < bot + 250) balloon((port ? hw - 74 : 190) + sin(t * .8) * 10, by + 60 + sin(t * 1.4) * 7, port ? 1.05 : .85, t);
+    // Фонарики с числами: через десять, то слева, то справа
+    for (let v = 10; v <= 100; v += 10) { const y = Y(v); if (y > top - 50 && y < bot + 50) lamp((v / 10 & 1 ? -1 : 1) * (port ? hw - 40 : 250) + sin(t * .9 + v) * 6, y, v, port ? 1.05 : .95, t); }
+    // Вулкан и фонтан лавы — ближе всего к нам
+    const x = t < .75 ? 0 : sin((t - .75) * 1.5) * (port ? 46 : 110) * cl(abs(vel) / 14 + .25) * seg(t, .9, 2), band = t < FIRE.moves[0][1] ? -1 : FIRE.moves.reduce((b, m2) => t >= m2[1] ? m2[2] : b, 0);
+    const tint = band < 0 ? '#ff7a2e' : COL[band];
+    if (t > 1) glow(x, mid - (n - cam) * PX, port ? 230 : 180, hit > 0 ? '#ffc93c' : tint, (.42 + .12 * sin(t * 4)) * (1 - .6 * seg(s, .6, .85)));
+    // Огненный след: каждая искра осталась там, где дракон был
+    if (t > .75) for (let i = 0; i < 64; i++) { const life = .62 + rnd(i) * .3, a = (t / life + i / 64 * 5.3) % 1, born = t - a * life; if (born < .75) continue; const v = abs(high(born + .03) - high(born - .03)) / .06, pw = cl(v / 26); if (pw < .06) continue; const px = (born < .75 ? 0 : sin((born - .75) * 1.5) * (port ? 46 : 110) * cl(v / 14 + .25) * seg(born, .9, 2)) + (rnd(i * 3) - .5) * (22 + 46 * a), py = Y(high(born)) + 34 + a * 46, r = (27 - 19 * a) * (.5 + pw * .5); const R = r * 1.7; c.globalAlpha = (1 - a) * .95; c.drawImage(dot(a > .45 ? '#ff3d12' : '#ff7a1e'), px - R, py - R, R * 2, R * 2); if (a < .6) { c.globalAlpha = 1 - a / .6; c.drawImage(dot('#ffd84a'), px - R * .6, py - R * .6, R * 1.2, R * 1.2); } c.globalAlpha = 1; }
+    if (cr < bot + 330) {
+      if (t > .55 && t < 4.6) for (let i = 0; i < 58; i++) { const t0 = .55 + rnd(i) * 2.3, a = t - t0; if (a < 0 || a > 2) continue; const an = (rnd(i * 3) - .5) * 1.25, v = 330 + rnd(i * 7) * 260, px = sin(an) * v * a, py = cr - cos(an) * v * a + 330 * a * a; if (py > cr + 40) continue; const r = 5 + rnd(i * 5) * 8; glow(px, py, r * 2.6, '#ff6a1f', .9); ell(c, px, py, r, r, i % 3 ? '#ff7a1e' : '#ffc545'); ell(c, px - r * .25, py - r * .25, r * .45, r * .45, '#fff0a8'); }
+      const v = layer('volc', g => { g.setTransform(K * U, 0, 0, K * U, g.canvas.width / 2, 40 * K * U); volc(g, port ? 1.12 : 1); }); c.drawImage(v, -v.width / 2 / K / U, cr - 40, v.width / K / U, v.height / K / U);
+    }
+    // Дракон
+    const snowy = band === 1 ? seg(t, FIRE.moves[0][1], FIRE.moves[0][1] + .4) * (1 - seg(t, 4.9, 5.7)) : 0; if (snowy > 0) { c.globalAlpha = snowy * .32; c.fillStyle = '#5aa8ff'; c.fillRect(-hw - 5, top, 2 * hw + 10, bot - top); c.globalAlpha = 1; }
+    const ps = port ? 198 : 158, dy = mid - (n - cam) * PX + sin(t * 2.6) * 7 * seg(t, 2.6, 3.4), cold = band === 1 && vel < 6, st = hit > 0 ? 'happy' : cold && t > FIRE.moves[0][1] + .12 ? 'cold' : band === 4 && t > FIRE.moves[2][1] + .12 && vel > -4 ? 'hot' : 'happy';
+    const loop = hit > .25 && hit < 1.15 ? io(seg(hit, .25, 1.15)) * PI * 2 : 0, lean = cl(vel / 60, -1, 1), joy = hit > 1.15 ? abs(sin((hit - 1.15) * 4.4)) * 18 : 0;
+    if (t > .72) { c.save(); if (t < 1.5 && cr < bot) { c.beginPath(); c.rect(-hw - 10, top - 10, hw * 2 + 20, cr - top + 14); c.clip(); } pet('s2', 'dragon', null, st, t, x, dy + ps * .42 - joy, ps, { shadow: 0, wave: 1.5 + abs(lean) * 1.1, turn: cos((t - .75) * 1.5) * .16 * cl(abs(vel) / 14) + loop + (vel < -3 ? -.5 * cl(-vel / 6) : 0), sx: 1 - abs(lean) * .07, sy: 1 + abs(lean) * .1 }); c.restore(); }
+    // Холодный пояс — метель, жаркий — марево и искры
+    if (band === 1) { const a = snowy; for (let i = 0; i < 46; i++) { const p = (t * (.5 + rnd(i) * .4) + rnd(i * 3)) % 1, xx = mix(hw + 30, -hw - 30, p), y = mix(top, 40, rnd(i * 7)) + p * 150; c.globalAlpha = a * .9; star(c, xx, y, 3 + rnd(i * 5) * 5, '#ffffff', a, t * 2 + i); } c.globalAlpha = 1; }
+    // Встречный ветер
+    const wd = cl(abs(vel) / 22) * (t > 1.2 ? 1 : 0); if (wd > .05) { c.lineCap = 'round'; c.strokeStyle = '#fff'; c.lineWidth = 2.2; for (let i = 0; i < 16; i++) { const p = (t * (1.5 + rnd(i) * .8) + rnd(i * 3)) % 1, xx = (rnd(i * 7) * 2 - 1) * hw, y = vel > 0 ? mix(top - 60, bot, p) : mix(bot, top - 60, p); c.globalAlpha = .34 * wd * sin(p * PI); c.beginPath(); c.moveTo(xx, y); c.lineTo(xx, y - 46 - rnd(i) * 50); c.stroke(); } c.globalAlpha = 1; }
+    // Близкие облака
+    [[24, -.7, 1.7], [51, .8, 1.9], [62, -.9, 1.6], [86, .9, 1.5], [83, -.86, 1.9]].forEach(q2 => cloudAt(q2[0], q2[1] * hw, q2[2], 1.35, .9));
+    c.restore();
+    // Числа: волна цвета подсказки и табличка у головы
+    FIRE.moves.forEach((m2, i) => { const a = t - m2[1], end = i < 3 ? HOLD + .35 : 9; if (a < 0 || a > end + .3) return; const hy = Y(m2[0]); if (a < .7) { c.globalAlpha = (1 - a / .7) * .9; c.lineWidth = 9 * (1 - a / .7) + 1; c.strokeStyle = COL[m2[2]]; c.beginPath(); c.arc(x, hy, 40 + 230 * out(a / .7), 0, PI * 2); c.stroke(); c.globalAlpha = 1; } if (i < 3) tag(port ? x : x - 122, port ? dy - ps * .47 : dy + 16, m2[0], BANDS[LANG_START][m2[2]], COL[m2[2]], min(seg(a, 0, .28), 1 - seg(a, end, end + .25)), port ? 1.25 : 1.1); });
+    // В точку: лучи, салют, золотое число
+    if (hit > 0) {
+      const hy = (port ? max(-318, top + 236) : top + 118), p = back(seg(hit, 0, .4)); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { c.save(); c.globalAlpha = .15 * cl(hit * 3); c.translate(0, hy); c.rotate(i / 16 * PI * 2 + t * .2); c.beginPath(); c.moveTo(0, 0); c.lineTo(430, -30); c.lineTo(430, 30); c.closePath(); c.fillStyle = lin(c, 0, 0, 430, 0, ['#ffe27a', 'rgba(255,180,80,0)']); c.fill(); c.restore(); } c.restore();
+      [[-.6, -150, .15, '#ff5d8f'], [.62, -190, .5, '#4cc9f0'], [-.3, -300, .95, '#ffd166'], [.35, -60, 1.35, '#4ade80'], [-.7, -30, 1.7, '#c9a5ff'], [.1, -270, 2.05, '#ff7a45']].forEach((f, j) => { const a = hit - f[2]; if (a < 0 || a > 1.2) return; for (let i = 0; i < 22; i++) { const an = i / 22 * PI * 2 + j, v = (104 + (i & 1) * 34) * out(a / 1.2), xx = f[0] * hw + cos(an) * v, y = hy + 130 + f[1] + sin(an) * v + 46 * a * a; glow(xx, y, 9 * (1 - a / 1.3) + 2, f[3], 1 - a / 1.25); if (a < .7) ell(c, xx, y, 2, 2, '#fff'); } });
+      glow(0, hy, 150, '#ffb02e', .75); c.save(); c.translate(0, hy + sin(t * 2.4) * 4); c.scale(p, p); big(0, 0, '88', port ? 116 : 84, ['#fff3a8', '#ffb02e', '#ff5a1f'], '#8a2a14'); c.restore(); confetti(hit, 0, hy + 40, 44, 230);
     }
   }
 
@@ -567,7 +605,7 @@ fitGap(); addEventListener('resize', fitGap);
   }
 
   // ---------- кадр ----------
-  const scenes = [snow, ice, dive, fly, cham, camp];
+  const scenes = [snow, rise, dive, fly, cham, camp];
   PETS[k].forEach(p => need(p[0], p[1], p[2]));
   size(); addEventListener('resize', size);
   let raf = 0, was = 0; const pace = PL ? PL.governor(2) : () => 0;
