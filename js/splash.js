@@ -109,14 +109,14 @@ fitGap(); addEventListener('resize', fitGap);
   const calm = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   let W = 0, H = 0, U = 1, K = 1, port = true, hw = 195, top = -500, bot = 200, gy = 0;
   const cache = {};
-  let lazy = 0;                       // 0…2: насколько упростить картинку, если телефон не успевает
+  let lazy = 0, beat = 1, mean = 17;  // lazy 0…2: насколько упростить картинку, если телефон не успевает; beat — через сколько кадров рисовать питомцев
   // Единица рисунка: экран телефона стоя — 390 единиц в ширину. Начало координат —
   // земля посередине экрана: x от −hw до hw, y вверх до top, вниз до bot
   function size() {
     W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight; port = H > W;
     U = port ? Math.min(W / 390, H / 720) : Math.min(W / 700, H / 400); gy = H * (port ? .69 : .64);
     hw = W / 2 / U; top = -gy / U; bot = (H - gy) / U;
-    const d = window.devicePixelRatio || 1; K = Math.max(.6, Math.min(d, 2, Math.sqrt(2.4e6 / (W * H))) * [1, .76, .56][lazy]);
+    const d = window.devicePixelRatio || 1; K = Math.max(.6, Math.min(d, 2.4, Math.sqrt(2.4e6 / (W * H))) * [1, .8, .62][lazy]);
     cv.width = Math.round(W * K); cv.height = Math.round(H * K);
     Object.keys(cache).forEach(n => delete cache[n]);
   }
@@ -206,10 +206,10 @@ fitGap(); addEventListener('resize', fitGap);
   const need = (kind, skin, st) => { if (PL) PL.image(PL.file(kind, skin, st)); };
   // id — чтобы одно и то же лицо жило своей жизнью: моргало и меняло эмоции
   function pet(id, kind, skin, st, t, x, y, ww, o) {
-    o = Object.assign({ every: (k === 5 ? 2 : 1) + lazy }, o); const a = o.a === undefined ? 1 : o.a; if (a <= 0 || !PL) return;
+    o = Object.assign({ every: beat }, o); const a = o.a === undefined ? 1 : o.a; if (a <= 0 || !PL) return;
     if (o.shadow !== 0) { const s = o.shadow === undefined ? 1 : o.shadow, sy = o.ground === undefined ? y : o.ground; c.globalAlpha = .34 * s * a; ell(c, x, sy + ww * .005, ww * .3 * (.6 + .4 * s), ww * .045, '#07051f'); c.globalAlpha = 1; }
     let A = acts[id]; if (!A) { A = acts[id] = PL.actor(kind, skin, st); A.seed = rnd(id.length * 7 + id.charCodeAt(0)) * 40; }
-    if (A.skin !== skin) { A.skin = skin; A.prev = null; }
+    if (A.skin !== skin) { A.skin = skin; }
     const now = t + 100; PL.setState(A, st, now);
     c.save(); c.globalAlpha = a;
     if (!PL.draw(c, A, now, x, y, ww, o)) {            // нет WebGL: просто картинка, покачивается
@@ -570,7 +570,7 @@ fitGap(); addEventListener('resize', fitGap);
   const scenes = [snow, ice, dive, fly, cham, camp];
   PETS[k].forEach(p => need(p[0], p[1], p[2]));
   size(); addEventListener('resize', size);
-  let raf = 0, was = 0, sum = 0, cnt = 0;
+  let raf = 0, was = 0; const pace = PL ? PL.governor(2) : () => 0;
   function frame() {
     // Ушла — отдаём память холстов сразу: Safari сам делает это не скоро
     if (!el.isConnected) { removeEventListener('resize', size); Object.keys(cache).forEach(n => { cache[n].width = 0; delete cache[n]; }); cv.width = 0; return; }
@@ -578,9 +578,12 @@ fitGap(); addEventListener('resize', fitGap);
     if (cv.width < 2) return;
     const t = (window.__SPLASH.at !== undefined ? window.__SPLASH.at : (performance.now() / ms)) * 15;
     base(c); c.globalAlpha = 1; scenes[k](t);
-    // Кадры идут реже 40 в секунду — рисуем мельче, а питомцев обновляем через кадр
-    const nw = performance.now(), gap = nw - was; was = nw;
-    if (gap < 400 && nw > 1200) { sum += gap; if (++cnt === 36) { if (sum / cnt > 25 && lazy < 2) { lazy++; size(); } sum = cnt = 0; } }
+    // Телефон не успевает — рисуем мельче, а питомцев обновляем через кадр; если от этого
+    // не легче (экономия заряда сама держит 30 кадров), возвращаем как было
+    const nw = performance.now(), gap = was ? nw - was : 0; was = nw; mean += (Math.min(gap, 60) - mean) * .06;
+    if (nw > 1200) { const v = pace(gap, nw); if (v !== lazy) { lazy = v; size(); } }
+    // Питомцы — не реже 30 раз в секунду, иначе движение рвётся
+    beat = (k === 5 || lazy) && mean < 22 ? 2 : 1;
     if (calm) { cancelAnimationFrame(raf); setTimeout(() => { if (el.isConnected) frame(); }, 400); }
   }
   // Меньше движения — стоп-кадр с развязкой

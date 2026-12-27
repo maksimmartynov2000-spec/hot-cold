@@ -1,10 +1,12 @@
 // ================= ЖИВЫЕ ПИТОМЦЫ =================
-// Питомец — одна картинка, а двигается как живой: дышит, моргает, качает
-// головой, машет хвостом, крыльями и клешнями, плавно меняет эмоции; у особых
+// Питомец — одна картинка, а двигается как живой: дышит, моргает, оглядывается,
+// машет хвостом, крыльями и клешнями, прыгает и приземляется; у особых
 // обликов течёт лава, бегает блик по золоту, мерцают звёзды. Картинка натянута
 // на сетку, и у каждой позы есть «кости» — где хвост, где крыло и вокруг чего
-// они поворачиваются (POSE). Считает видеокарта: один WebGL-холст на всю игру
-// (на iPhone их мало), готовый кадр копируется в маленький холст питомца.
+// они поворачиваются (POSE). Всё, что движется, — пружины (MOVE, ACT): у них нет
+// скачков, что бы ни случилось, есть разгон, отставание и мягкая остановка.
+// Считает видеокарта: один WebGL-холст на всю игру (на iPhone их мало), готовый
+// кадр копируется в маленький холст питомца.
 // Нет WebGL, просят меньше движения или игра открыта файлом — остаётся обычная
 // картинка с движением из styles.css, ничего не ломается.
 // Координаты — точки картинки 480×480. Файл не зависит от остальных скриптов:
@@ -13,6 +15,7 @@ const PetLive = (function () {
   'use strict';
   const S = 480, FOOT = 465, GRID = 40, BONES = 8;
   const PAD = 36, V = S + PAD * 2;   // поля вокруг картинки: взмах крыла не должен упереться в край холста
+  const MAXPX = 720;                 // самый крупный кадр в точках экрана
 
   // ---------- кости ----------
   // Кость: линия по середине части (точки через запятую), толщина, точка
@@ -45,6 +48,10 @@ const PetLive = (function () {
   // Портрет соперника: рисунков сотни и все разные, поэтому кость одна — верх качается
   // над низом, плечи дышат; настроение — движением и цветом (MOOD)
   POSE.face = { face: 1, head: [240, 170, 260, 230, 240, 400], b: [] };
+  // Какие кости — руки, крылья и клешни (номера в b): они отстают от тела в прыжке
+  // и доигрывают смену позы. Остальное, что не на голове, — хвосты и лапы: виляют
+  const ARMS = { badger: [2, 3], badger_happy: [0, 1], owl: [3, 4], owl_happy: [0, 1], toucan: [1], toucan_happy: [0, 1], cham: [1, 2], cham_happy: [1, 2], crab: [2, 3], crab_up: [2, 3], crab_happy: [2, 3],
+    penguin: [0, 1], penguin_happy: [0, 1], dragon: [2, 3], dragon_happy: [0, 1], shrimp: [1, 2], shrimp_happy: [1, 2] };
   const UP = { crab: { sand: 1, sunny: 1, deep: 1, star: 1 } };   // у этих обликов краба клешни подняты и в покое
   function poseOf(kind, skin, state) {
     if (kind === 'face') return 'face';
@@ -72,17 +79,25 @@ const PetLive = (function () {
   function fxOf(kind, skin) { return !skin ? null : skin === 'star' ? [4, .86, .93, 1] : FX[kind + '_' + skin] || null; }
 
   // ---------- WebGL ----------
-  const VS = 'precision highp float;attribute vec2 P;attribute vec4 W0,W1;uniform vec4 U[' + BONES * 2 + '];uniform vec4 R;uniform vec4 G;varying vec2 v;' +
+  const VS = 'precision highp float;attribute vec2 P;attribute vec4 W0,W1;uniform vec4 U[' + BONES * 2 + '];uniform vec4 R,G,H;uniform vec2 Q;varying vec2 v;' +
     'vec2 bone(vec2 p,float w,vec4 b,vec4 t){float a=b.z*w,c=cos(a),s=sin(a);vec2 d=(p-b.xy)*(1.+b.w*w);return b.xy+vec2(d.x*c-d.y*s,d.x*s+d.y*c)+t.xy*w;}' +
-    'void main(){v=P;vec2 p=P;' + Array.from({ length: BONES }, (_, i) => 'p=bone(p,W' + (i >> 2) + '.' + 'xyzw'[i & 3] + ',U[' + i * 2 + '],U[' + (i * 2 + 1) + ']);').join('') +
+    // Поворот головы: середина лица выпуклая и уходит в сторону взгляда дальше краёв
+    'float dome(vec2 e){float q=max(0.,1.-dot(e,e));return q*q;}' +
+    'void main(){v=P;vec2 p=P+Q*(dome((P-H.xy)/H.zw)*vec2(17.,11.)+dome((P-vec2(240.,350.))/125.)*vec2(5.,2.));' + Array.from({ length: BONES }, (_, i) => 'p=bone(p,W' + (i >> 2) + '.' + 'xyzw'[i & 3] + ',U[' + i * 2 + '],U[' + (i * 2 + 1) + ']);').join('') +
     // Дыхание: живот шире, всё выше него чуть поднимается
     'float h=clamp((' + FOOT + '.-p.y)/380.,0.,1.);p.x+=(p.x-240.)*R.x*.022*exp(-pow((p.y-R.y)/78.,2.));p.y-=R.x*5.*h*h;' +
     // Весь питомец: наклон, сжатие, сдвиг — от ступней
     'vec2 d=vec2(p.x-240.,p.y-' + FOOT + '.);d=vec2(d.x*G.y,d.y*G.z);float c=cos(G.x),s=sin(G.x);p=vec2(240.+d.x*c-d.y*s+R.z,' + FOOT + '.+d.x*s+d.y*c+G.w);' +
     'gl_Position=vec4((p.x-240.)/' + V / 2 + '.,(240.-p.y)/' + V / 2 + '.,0.,1.);}';
-  const FS = 'precision highp float;varying vec2 v;uniform sampler2D A,C;uniform float M,T,L;uniform vec4 E0,E1,F;uniform vec4 K;uniform float D;uniform vec4 N;' +
+  const FS = 'precision highp float;varying vec2 v;uniform sampler2D A;uniform float T,L,Z;uniform vec4 E0,E1,F;uniform vec4 K;uniform float D;uniform vec4 N;' +
     'float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}' +
     'float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}' +
+    // Экран телефона плотнее картинки, и простое увеличение её мылит. Крупного питомца
+    // увеличиваем кривой Катмулла — Рома: края чёткие и без лесенки (Z — точек в картинке, 0 — не нужно)
+    'vec4 tx(sampler2D s,vec2 u){if(Z<1.)return texture2D(s,u,-.6);vec2 p=u*Z,c=floor(p-.5)+.5,f=p-c;vec2 a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),e=f*(.5+f*(2.-1.5*f)),d=f*f*(-.5+.5*f),m=b+e;' +
+    'vec2 l=(c-1.)/Z,h=(c+2.)/Z,q=(c+e/m)/Z;float w1=m.x*a.y,w2=a.x*m.y,w3=m.x*m.y,w4=d.x*m.y,w5=m.x*d.y;' +
+    'vec4 r=(texture2D(s,vec2(q.x,l.y),-8.)*w1+texture2D(s,vec2(l.x,q.y),-8.)*w2+texture2D(s,q,-8.)*w3+texture2D(s,vec2(h.x,q.y),-8.)*w4+texture2D(s,vec2(q.x,h.y),-8.)*w5)/(w1+w2+w3+w4+w5);' +
+    'r.a=clamp(r.a,0.,1.);r.rgb=clamp(r.rgb,0.,r.a);return r;}' +
     // Искорка о четырёх лучах: в каждой клетке своя, вспыхивает в своё время
     'float gl(vec2 p,float c,float n,float t){vec2 i=floor(p/c);float h=hs(i),k=pow(max(0.,sin(t*(.9+h)+h*40.)),14.)*step(n,hs(i+7.));vec2 d=abs(p-(i+.3+.4*vec2(hs(i+3.),hs(i+5.)))*c);' +
     'return k*(exp(-d.x*.32-d.y*1.5)+exp(-d.y*.32-d.x*1.5)+exp(-dot(d,d)*.12));}' +
@@ -90,7 +105,7 @@ const PetLive = (function () {
     'vec3 lid(vec3 c,vec4 e,vec2 k){if(e.z<1.)return c;vec2 q=(v-e.xy)/e.zw;float r=length(q);if(r>1.12)return c;vec4 z=texture2D(A,k/480.,2.5);vec3 s=z.rgb/max(z.a,.01);' +
     'float w=sqrt(max(0.,1.-q.x*q.x)),y=w*mix(-1.08,.62,L),a=smoothstep(1.1,1.02,r);float on=smoothstep(.06,-.02,q.y-y);on=max(on,smoothstep(.8,.97,L));' +
     's*=1.04-.13*r*r+.05*(-q.y);float ln=smoothstep(.16,.05,abs(q.y-y))*smoothstep(1.02,.86,abs(q.x));s=mix(s,s*.26,ln);return mix(c,s,on*a*step(.01,L));}' +
-    'void main(){vec2 u=v/480.;vec4 a=texture2D(A,u);if(M>0.)a=mix(a,texture2D(C,u),M);if(a.a<.06)discard;vec3 c=a.rgb/a.a;if(L>.01){c=lid(c,E0,K.xy);c=lid(c,E1,K.zw);}' +
+    'void main(){vec2 u=v/480.;vec4 a=tx(A,u);if(a.a<.06)discard;vec3 c=a.rgb/a.a;if(L>.01){c=lid(c,E0,K.xy);c=lid(c,E1,K.zw);}' +
     'float l=dot(c,vec3(.3,.59,.11));vec3 f=F.yzw;' +
     'if(F.x>5.5){vec2 p=v*.034;float n=ns(p+vec2(T*.35,T*.2)),m=ns(p*1.3-vec2(T*.25,-T*.3)+9.);float w=pow(1.-abs(n-m)*1.6,9.);c+=f*w*.34*(.35+l)*smoothstep(460.,120.,v.y);c+=f*gl(v,64.,.6,T)*.5;}' +
     'else if(F.x>4.5){float b=v.x*.8+v.y*.6-mod(T*150.,1500.)+260.;c+=f*exp(-b*b/1400.)*.16;c+=f*gl(v,46.,.45,T*1.3)*.95;}' +
@@ -107,7 +122,7 @@ const PetLive = (function () {
     if (gl || bad) return !bad;
     if (location.protocol === 'file:' || typeof document === 'undefined') { bad = true; return false; }
     try {
-      glc = document.createElement('canvas'); glc.width = glc.height = V;
+      glc = document.createElement('canvas'); glc.width = glc.height = MAXPX;
       const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' };
       gl = glc.getContext('webgl2', o); npot = !!gl; if (!gl) gl = glc.getContext('webgl', o);
       if (!gl) throw 0;
@@ -115,13 +130,13 @@ const PetLive = (function () {
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
       gl.bindAttribLocation(prog, 0, 'P'); gl.bindAttribLocation(prog, 1, 'W0'); gl.bindAttribLocation(prog, 2, 'W1');
       gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
-      gl.useProgram(prog); loc = {}; ['U', 'R', 'G', 'A', 'C', 'M', 'T', 'L', 'E0', 'E1', 'F', 'K', 'D', 'N'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
+      gl.useProgram(prog); loc = {}; ['U', 'R', 'G', 'A', 'T', 'L', 'E0', 'E1', 'F', 'K', 'D', 'N', 'H', 'Q', 'Z'].forEach(n => { loc[n] = gl.getUniformLocation(prog, n); });
       const n = GRID + 1, P = new Float32Array(n * n * 2), I = new Uint16Array(GRID * GRID * 6);
       for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++) { P[k++] = x * S / GRID; P[k++] = y * S / GRID; }
       for (let y = 0, k = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) { const a = y * n + x; I[k++] = a; I[k++] = a + 1; I[k++] = a + n; I[k++] = a + 1; I[k++] = a + n + 1; I[k++] = a + n; }
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW);
       idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); idxN = I.length;
-      gl.uniform1i(loc.A, 0); gl.uniform1i(loc.C, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.uniform1i(loc.A, 0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
       glc.addEventListener('webglcontextlost', e => { e.preventDefault(); drop(); }, false);
     } catch (e) { bad = true; gl = null; }
@@ -152,7 +167,8 @@ const PetLive = (function () {
       if (h) { W[k + list.length] = smooth(1.34, .84, r) * smooth(h[5] + 26, h[5] - 34, Y); }
     }
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, W, gl.STATIC_DRAW);
-    return (poses[name] = { buf, list, head: p.head, swim: p.swim, lie: p.lie, face: p.face });
+    const arms = ARMS[name] || [];
+    return (poses[name] = { buf, list, head: p.head, swim: p.swim, lie: p.lie, face: p.face, up: /_(happy|up)$/.test(name), part: list.map((b, i) => arms.includes(i) ? 'arm' : own[i] ? 'ear' : 'tail') });
   }
 
   // Настроение портрета: оттенок (r, g, b) и выцветание
@@ -181,10 +197,10 @@ const PetLive = (function () {
   function sound(t) {
     const p = pose('face');
     gl.viewport(0, 0, TRY, TRY); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
     wire(p);
     gl.uniform4fv(loc.U, ZERO); gl.uniform4f(loc.R, 0, 345, 0, 0); gl.uniform4f(loc.G, 0, 1, 1, 0); gl.uniform4f(loc.N, 1, 1, 1, 0); gl.uniform4f(loc.F, 0, 0, 0, 0);
-    gl.uniform1f(loc.M, 0); gl.uniform1f(loc.T, 0); gl.uniform1f(loc.L, 0); gl.uniform1f(loc.D, 1);
+    gl.uniform1f(loc.T, 0); gl.uniform1f(loc.L, 0); gl.uniform1f(loc.D, 1); gl.uniform1f(loc.Z, 0); gl.uniform2f(loc.Q, 0, 0); gl.uniform4f(loc.H, 240, 205, 175, 190);
     gl.drawElements(gl.TRIANGLES, idxN, gl.UNSIGNED_SHORT, 0);
     gl.readPixels(0, 0, TRY, TRY, gl.RGBA, gl.UNSIGNED_BYTE, dots);
     let clear = 0, full = 0, black = 0;
@@ -206,8 +222,8 @@ const PetLive = (function () {
     let t = texs[src];
     const now = Date.now();
     // Память могли отобрать и потом (игру свернули): то, что на экране, перепроверяем раз в
-    // несколько секунд, по одной за раз — чтобы витрина не дёргалась; после возврата — всё сразу
-    if (t && (now - t.seen < 6000 || (t.seen && now - looked < 200))) { t.at = ++clock; return t.t; }
+    // двадцать секунд, по одной за раз: проверка ждёт видеокарту и стоит кадра; после возврата — всё сразу
+    if (t && (now - t.seen < 20000 || (t.seen && now - looked < 200))) { t.at = ++clock; return t.t; }
     if (later[src] > now) return null;
     try {
       if (!t) {
@@ -239,50 +255,171 @@ const PetLive = (function () {
     } catch (e) { give(); return null; }
   }
 
+  // ---------- движение ----------
+  // Пружина: тянется к цели, разгоняется и тормозит сама. w — насколько быстрая,
+  // z — насколько гасит качание (1 — без качания)
+  const sp = () => ({ x: 0, v: 0 });
+  const pull = (c, to, w, z, h) => { c.v += (w * w * (to - c.x) - 2 * z * w * c.v) * h; c.x += c.v * h; };
+  const rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const RAD = Math.PI / 180, TAU = Math.PI * 2;
+  // Эмоция: br — вдох-выдох в секундах, deep — глубина, wave — размах лап и хвоста,
+  // gaze — как часто и далеко смотрит по сторонам, nod — голова ниже (точек), st — выше ростом
+  const MOVE = {
+    idle: { br: 2.6, deep: 1, wave: 1, gaze: 1, nod: 0, st: 0 }, think: { br: 2.2, deep: 1, wave: 1, gaze: .8, nod: 0, st: 0 },
+    happy: { br: 1.1, deep: 1, wave: 1, gaze: .35, nod: -3, st: .012 }, hot: { br: .58, deep: 1.35, wave: .9, gaze: .35, nod: 3, st: 0 },
+    cold: { br: 1, deep: .6, wave: .35, gaze: .25, nod: 7, st: -.03 }, sad: { br: 3.2, deep: 1.1, wave: .35, gaze: .35, nod: 10, st: -.025 },
+    sleepy: { br: 3.8, deep: 1.7, wave: .3, gaze: 0, nod: 9, st: -.02 },
+  };
+  // Насколько руки опущены, когда появляется картинка с поднятыми: у широких крыльев меньше
+  const LOW = { owl: -20, toucan: -28, dragon: -26, crab: -24, shrimp: -30 };
+  const DIP = .075;                    // столько питомец приседает, прежде чем сменить картинку эмоции
+  const hop = (t, t0, d, h) => { const p = (t - t0) / d; return p > 0 && p < 1 ? 4 * h * p * (1 - p) : 0; };
+  const fade = (t, a, b, k) => clamp(Math.min((t - a) / k, (b - t) / k), 0, 1);
+  // Трюки и ужимки. t — секунды от начала, c — чего хотим: y — прыжок и x — шаг в долях ширины
+  // питомца, rot — поворот вокруг середины, g — крупнее, остальное — цели пружин. at(T) — «сейчас
+  // ровно T»: толчок и приземление — это удар по пружине роста, дальше она доиграет сама.
+  // Названия — классы r-… и f-… из js/pets.js
+  const jump = (m, at, t0, d, k) => { if (at(t0)) m.st.v += 2.5 * k; if (at(t0 + d)) m.st.v -= 3.4 * k; };
+  const ACT = {
+    flip: { d: 1.25, f(t, c, m, at) { if (t < .13) c.st = -.2; jump(m, at, .13, .62, 1); jump(m, at, .88, .2, .4); c.y = hop(t, .13, .62, .36) + hop(t, .88, .2, .04); c.rot = 360 * m.dir * smooth(.15, .7, t); } },
+    win: { d: 2.5, f(t, c, m, at) {
+      // Три подскока из стороны в сторону и большой прыжок
+      const H = [[.12, -.055], [.52, .055], [.92, -.055]]; let from = 0;
+      if (t < .12 || (t > 1.3 && t < 1.5)) c.st = t < 1 ? -.13 : -.22;
+      H.forEach(([t0, x]) => { jump(m, at, t0, .32, .75); c.y += hop(t, t0, .32, .13); if (t >= t0) { const p = clamp((t - t0) / .32, 0, 1); c.x = from + (x - from) * p; c.lean = Math.sign(x) * 7 * Math.sin(p * Math.PI); } from = x; });
+      jump(m, at, 1.5, .56, 1.15); c.y += hop(t, 1.5, .56, .3); if (t >= 1.5) c.x = -.055 * (1 - clamp((t - 1.5) / .56, 0, 1)); if (t > 1.5 && t < 2.06) c.nod = -12;
+    } },
+    element: { d: 1.8, f(t, c, m, at) {
+      // Сжался, взлетел, повисел и упал
+      if (t < .2) { c.st = -.2; c.x = .008 * Math.sin(t * 70); }
+      jump(m, at, .2, 1.25, 1.1);
+      if (t > .2 && t < 1.45) { const u = t - .2; c.y = u < .32 ? .2 * (1 - Math.pow(1 - u / .32, 2)) : u < 1.05 ? .2 + .014 * Math.sin((u - .32) * 8.6) : .2 * (1 - Math.pow((u - 1.05) / .2, 2)); c.g = .07 * fade(t, .2, 1.45, .25); c.nod = -9; c.look = Math.sin(u * 6) * .9; c.arms = 9 * Math.sin(u * 20); }
+    } },
+    roar: { d: 1.4, f(t, c, m, at) {
+      if (t < .34) { c.st = .06; c.nod = -13; c.lean = -5 * m.dir; } else if (t < 1) { const k = 1 - (t - .34) / .66; c.nod = 7; c.lean = 5 * m.dir; c.x = .014 * k * Math.sin(t * 88); c.g = .12 * k; }
+      if (at(.34)) m.st.v += 2.4;
+    } },
+    lose: { d: 2.5, f(t, c, m, at) { c.st = t < 2.1 ? -.055 : 0; c.nod = 17; c.arms = -8; c.look = t < .55 ? 0 : t < .95 ? -.9 : t < 1.35 ? .9 : t < 1.75 ? -.7 : 0; if (at(1.95)) m.st.v += .7; } },
+    sleep: { d: 2.9, f(t, c, m, at) { const s = t < 1.35 ? t / 1.2 : t < 1.75 ? 0 : (t - 1.75) / 1.1; c.nod = t > 1.35 && t < 1.75 ? -5 : 24 * Math.min(1, s * s); c.tilt = t > 1.35 && t < 1.75 ? 0 : 9 * m.dir * Math.min(1, s); c.look = 0; if (at(1.35)) m.st.v += 1.1; } },
+    hot: { d: 1.8, f(t, c) { c.lean = 3.6 * Math.sin(t * 7.4) * fade(t, 0, 1.8, .25); c.arms = 13 * Math.sin(t * 19) * fade(t, .1, 1.8, .2); } },
+    cold: { d: 2.1, f(t, c) { c.st = -.055; c.nod = 12; c.arms = -9; c.look = Math.sin(t * 3) * .5; } },
+    hop: { d: .9, f(t, c, m, at) { if (t < .11) c.st = -.13; jump(m, at, .11, .36, .8); c.y = hop(t, .11, .36, .12); } },
+    look: { d: 1.15, f(t, c) { c.look = t < .5 ? -1.35 * m1(t) : t < 1 ? 1.35 : 0; c.lean = c.look * 1.6; c.tilt = c.look * 3; } },
+    wiggle: { d: .95, f(t, c) { c.lean = t < .8 ? 5 * Math.sin(t * 15.7) * (1 - t * .7) : 0; } },
+  };
+  const m1 = t => Math.min(1, t / .06);
+  function fresh() {
+    return { t: null, bp: Math.random(), brf: .4, wave: 0, look: sp(), nod: sp(), tilt: sp(), lean: sp(), st: sp(), step: sp(), arms: sp(), hp: 0, bob: 0, sh: 0, shp: 0, wag: 0, wagAt: rnd(1, 3), wagTo: 0, flap: 9, flapAt: rnd(1, 4), twitch: rnd(1, 3),
+      gx: 0, gy: 0, gt: 0, gAt: rnd(.3, 1.5), b: Array.from({ length: BONES }, sp), ph: Array.from({ length: BONES }, Math.random), clock: 0, act: null, dir: 1, y: 0, vy: 0, out: { x: 0, y: 0, rot: 0, g: 0 }, rest: { x: 0, y: 0, rot: 0, g: 0 } };
+  }
+  // Новая ужимка или трюк. Прежний не закончен — его остаток гаснет плавно, а не пропадает
+  function perform(a, name) {
+    const m = a.m || (a.m = fresh()); if (!ACT[name]) return;
+    let r = m.out.rot % 360; if (r > 180) r -= 360; if (r < -180) r += 360;
+    m.rest = { x: m.out.x, y: m.out.y, rot: r, g: m.out.g }; m.act = { a: ACT[name], t: 0 }; m.dir = Math.random() < .5 ? -1 : 1;
+  }
+  const C = { x: 0, y: 0, rot: 0, g: 0, st: 0, nod: 0, tilt: 0, lean: 0, look: null, arms: 0 };
+  function move(a, now, st, p, o) {
+    const m = a.m || (a.m = fresh()), E = MOVE[st] || MOVE.idle, face = p.face, calm = st === 'idle' || st === 'think';
+    // Игра стояла или время прыгнуло — продолжаем с того же места, а не догоняем рывком
+    let left = m.t === null ? 0 : clamp(now - m.t, 0, .1); m.t = now;
+    while (left > 1e-6) {
+      const h = Math.min(left, 1 / 120); left -= h; m.clock += h;
+      const T = m.clock, slow = 1 - Math.exp(-h / .12);
+      m.brf += (1 / E.br - m.brf) * slow; m.bp += m.brf * h; m.wave += (E.wave - m.wave) * slow;
+      // Взгляд: раз в пару секунд — быстрый поворот в новую точку и пауза, часто с морганием
+      if (T > m.gAt) {
+        const mid = Math.random() < .38, k = E.gaze;
+        m.gx = mid ? rnd(-.15, .15) : (Math.random() < .5 ? -1 : 1) * rnd(.5, 1.05) * k; m.gy = mid ? 0 : rnd(-.7, .6) * k; m.gt = mid ? rnd(-1, 1) : rnd(-5.5, 5.5) * k;
+        m.gAt = T + (st === 'think' ? rnd(.7, 1.6) : rnd(1.1, 3.3)); if (Math.random() < .5) a.blink = Math.min(a.blink, now);
+      }
+      C.x = C.y = C.rot = C.g = C.arms = C.lean = 0; C.look = null; C.st = E.st; C.nod = E.nod; C.tilt = 0;
+      if (m.act) {
+        const A = m.act, was = A.t; A.t += h;
+        A.a.f(A.t, C, m, x => was < x && A.t >= x);
+        if (A.t >= A.a.d) m.act = null;
+      }
+      // Присел перед сменой картинки
+      if (a.dip) C.st = Math.min(C.st, -.2);
+      const look = C.look === null ? m.gx : C.look;
+      pull(m.look, look, 13, .72, h); pull(m.nod, C.nod + (C.look === null ? m.gy * 5 : 0), 12, .66, h); pull(m.tilt, C.tilt + (C.look === null ? m.gt : 0), 11, .6, h);
+      pull(m.lean, C.lean + look * .8, m.act ? 20 : 8, .7, h); pull(m.st, C.st, C.st < -.1 ? 30 : 18, C.st < -.1 ? .8 : .36, h); pull(m.step, look, 15, .7, h); pull(m.arms, C.arms, 24, .7, h);
+      m.st.x = clamp(m.st.x, -.26, .2);
+      // Радость: пританцовывает; холод: дрожит — силу набирают и теряют плавно
+      m.bob += ((st === 'happy' ? 1 : 0) - m.bob) * slow; m.hp += h * (face ? 1.9 : 1.05); m.sh += ((st === 'cold' ? 1 : 0) - m.sh) * slow; m.shp += h * 8.4;
+      const f = Math.exp(-h / .07); for (const n in m.rest) m.rest[n] = Math.abs(m.rest[n]) < 1e-3 ? 0 : m.rest[n] * f;
+      const y = C.y + m.rest.y; m.vy = (y - m.y) / h; m.y = y;
+      m.out.x = C.x + m.rest.x; m.out.y = y; m.out.rot = C.rot + m.rest.rot; m.out.g = C.g + m.rest.g;
+      // Хвост виляет порывами, крылья иногда делают пару взмахов, ухо дёргается
+      if (T > m.wagAt) { m.wagTo = T + rnd(.9, 2); m.wagAt = m.wagTo + rnd(1.6, 4.5); }
+      m.wag += ((T < m.wagTo && calm ? 1 : 0) - m.wag) * (1 - Math.exp(-h / .18));
+      m.flap += h; if (T > m.flapAt) { m.flap = 0; m.flapAt = T + rnd(3, 7); }
+      if (T > m.twitch) { m.twitch = T + rnd(1.4, 5); const ears = p.part.map((x, i) => x === 'ear' ? i : -1).filter(i => i >= 0); if (ears.length) { const i = ears[Math.floor(Math.random() * ears.length)]; m.b[i].v += p.list[i].deg * RAD * 34; } }
+      const flap = calm && m.flap < .84 ? Math.pow(Math.sin(m.flap / .84 * Math.PI * 3), 2) * 1.7 : 0, lift = clamp(-m.vy * 15, p.up ? -20 : -10, p.up ? 6 : 30) * (LOW[a.kind] ? .65 : 1);
+      p.list.forEach((b, i) => {
+        const part = p.part[i], side = b.pivot[0] < 240 ? 1 : -1, tail = part === 'tail';
+        m.ph[i] += h / b.sec * (tail && calm ? 1 + 1.5 * m.wag : 1);
+        const w = Math.sin(m.ph[i] * TAU);
+        const to = part === 'ear' ? b.deg * .12 * w + side * lift * .3 : tail ? b.deg * w * m.wave * (calm ? .5 + .75 * m.wag : 1) - side * lift * .25
+          : b.deg * (b.kind === 'f' ? w * .5 + flap : w) * m.wave + side * (lift + m.arms.x);
+        pull(m.b[i], to * RAD * (o.wave || 1), part === 'ear' ? 26 : tail ? 16 : 21, part === 'ear' ? .26 : .5, h);
+      });
+    }
+    return m;
+  }
+  // Картинка сменилась — встык, в нижней точке приседа: наложенные рисунки двоились бы.
+  // Дальше питомец распрямляется, а руки доводят взмах от прежней позы к новой
+  function swap(a) {
+    const m = a.m || (a.m = fresh()), P = pose(poseOf(a.kind, a.skin, a.state)), Q = a.shown && !a.src ? pose(poseOf(a.kind, a.skin, a.shown)) : P;
+    if (P !== Q) P.part.forEach((x, i) => { m.b[i].v = 0; m.b[i].x = x === 'arm' && P.up !== Q.up ? (P.list[i].pivot[0] < 240 ? 1 : -1) * (P.up ? LOW[a.kind] || -44 : 24) * RAD : 0; });
+    m.st.v += a.src ? 1.1 : 1.5; m.wave *= .5;
+    a.shown = a.state;
+  }
+
   // ---------- кадр ----------
   // Состояние одного живого питомца: что показываем, что сменяем, когда моргнёт
-  function actor(kind, skin, state) { return { kind, skin: skin || null, state: state || 'idle', prev: null, from: -9, seed: Math.random() * 60, blink: 1 + Math.random() * 3, twice: false, twitch: 0 }; }
-  function setState(a, state, now) { if (a.state === state) return; a.was = a.state; a.prev = a.src ? null : a.state; a.state = state; a.from = now; }
-  const NONE = [[0, 0, 0, 0, 0, 0]];
-  const U = new Float32Array(BONES * 8), RAD = Math.PI / 180;
-  // Рисует питомца в общий холст размером px×px (левый верхний угол). true — нарисовал
+  function actor(kind, skin, state) { return { kind, skin: skin || null, state: state || 'idle', shown: null, from: -9, dip: false, seed: Math.random() * 60, blink: 1 + Math.random() * 3, twice: false, m: null, mood: null }; }
+  function setState(a, state, now) { if (a.state === state) return; a.state = state; a.from = now; }
+  const NONE = [[0, 0, 0, 0, 0, 0]], HEAD = { face: [240, 205, 175, 190], lie: [240, 300, 150, 125] };
+  const U = new Float32Array(BONES * 8);
+  // Рисует питомца в общий холст размером px×px (левый верхний угол). true — нарисовал.
+  // o.free — прыжки и сильное сжатие не рисовать, а отдать в a.body: их сделает страница
   function render(a, now, px, o) {
     if (!init() || !gl) return false;
     o = o || {};
     const tNow = tex(src(a, a.state));
-    const tPrev = a.prev ? tex(src(a, a.prev)) : null;
-    let shown = a.state, mix = 0;
-    if (!tNow) { if (!tPrev || !gl || fails[src(a, a.state)] > 2) return false; shown = a.prev; a.from = now; }           // новая эмоция ещё грузится — держим прежнюю
-    else if (tPrev) { mix = 1 - Math.min(1, (now - a.from) / .16); if (mix <= 0) { a.prev = null; mix = 0; } }
-    const p = pose(poseOf(a.kind, a.skin, shown)), t = now + a.seed, k = o.k === undefined ? 1 : o.k;
-    // Смена эмоции: присел — распрямился
-    const q = now - a.from, sq = q < .5 && q >= 0 && a.from > 0 ? Math.sin(Math.min(1, q / .5) * Math.PI * 2) * (1 - q / .5) * .09 : 0;
-    const cold = shown === 'cold', hot = shown === 'hot', sleepy = shown === 'sleepy', sad = shown === 'sad', happy = shown === 'happy';
-    const br = Math.sin(t * (hot ? 5.4 : sleepy ? 1.25 : sad ? 1.6 : happy ? 4 : 2)), ease = Math.min(1, .25 + q / .4);
+    if (a.shown === null) { if (!tNow) return false; a.shown = a.state; }
+    let tOld = null; a.dip = false;
+    if (a.shown !== a.state) {
+      if (a.src) swap(a);
+      else {
+        tOld = tex(src(a, a.shown));
+        if (!tNow) { if (!tOld || !gl || fails[src(a, a.state)] > 2) return false; a.from = now; }                         // новая эмоция ещё грузится — держим прежнюю
+        else if (!tOld || now - a.from >= DIP || now < a.from) { swap(a); tOld = null; }
+        else a.dip = true;
+      }
+    }
+    if (!tNow && !tOld) return false;
+    const shown = a.shown, main = tOld || tNow;
+    const p = pose(poseOf(a.kind, a.skin, shown)), t = now + a.seed, k = o.k === undefined ? 1 : o.k, m = move(a, now, shown, p, o);
+    const br = Math.sin(m.bp * TAU + .35 * Math.sin(m.bp * TAU)), E = MOVE[shown] || MOVE.idle, bob = Math.sin(m.hp * TAU) * m.bob;
     U.fill(0);
-    p.list.forEach((b, i) => {
-      let w = Math.sin((t / b.sec + b.ph) * 6.2832);
-      if (b.kind === 't') { const c = (t / b.sec + b.ph) % 1; w = c < .12 ? Math.sin(c / .12 * 6.2832 * 1.5) * (1 - c / .12) : w * .12; }                       // ухо дёрнулось
-      else if (b.kind === 'f') { const c = (t / 5.2 + b.ph) % 1; w = w * .45 + (c < .16 ? Math.max(0, Math.sin(c / .16 * 9.42)) * 1.9 : 0); }                   // пара взмахов
-      const z = (cold || sleepy || sad ? .45 : 1) * ease * k * (o.wave || 1);
-      U[i * 8] = b.pivot[0]; U[i * 8 + 1] = b.pivot[1]; U[i * 8 + 2] = b.deg * RAD * w * z;
-    });
+    p.list.forEach((b, i) => { U[i * 8] = b.pivot[0]; U[i * 8 + 1] = b.pivot[1]; U[i * 8 + 2] = clamp(m.b[i].x * k + (p.lie && i < 2 ? m.look.x * .09 * k : 0), -.9, .9); });
     if (p.head) {
-      const i = p.list.length, h = p.head, sw = Math.sin(t * (happy ? 6 : hot ? 3.4 : .95)) * (happy ? 3.2 : sleepy ? 2.4 : 2.2) + Math.sin(t * .37) * 1.6;
-      U[i * 8] = h[4]; U[i * 8 + 1] = h[5]; U[i * 8 + 2] = (sw * k + (o.head || 0)) * RAD; U[i * 8 + 5] = -br * 1.6 * k + (sleepy ? 3 : 0);
+      const i = p.list.length, h = p.head;
+      U[i * 8] = h[4]; U[i * 8 + 1] = h[5]; U[i * 8 + 2] = ((m.tilt.x + bob * (p.face ? 6 : 3.4)) * k + (o.head || 0)) * RAD;
+      U[i * 8 + 4] = m.look.x * 4 * k; U[i * 8 + 5] = (m.nod.x * (p.face ? 1.3 : 1) - br * (p.face ? 3 : 1.6)) * k;
     }
-    let rot = Math.sin(t * .8) * (p.swim ? 3 : p.lie ? 1.4 : .7) * RAD * k, dy = p.swim ? Math.sin(t * 1.7) * 6 * k - 6 : 0, dx = cold ? Math.sin(t * 46) * 2.2 : p.lie ? Math.sin(t * .8) * 2.5 : 0;
-    let sx = 1, sy = 1, N = MOOD.idle;
-    if (p.face) {
-      const s = a.state, q2 = Math.min(1, Math.max(0, (now - a.from) / .3)), A = MOOD[s] || N, P = MOOD[a.was] || N; N = A.map((v, i) => P[i] + (v - P[i]) * q2);
-      // Наклон головы и характер: думает — медленно склоняет голову, радуется — пританцовывает, проиграл — сник
-      const tilt = s === 'think' ? Math.sin(t * 1.7) * 6 + Math.sin(t * .6) * 3 : s === 'happy' ? Math.sin(t * 9) * 7 : s === 'sad' ? 9 + Math.sin(t * 1.2) : s === 'hot' ? Math.sin(t * 6) * 3 : Math.sin(t * 1.1) * 3.2 + Math.sin(t * .43) * 2;
-      U[2] = tilt * RAD * k; U[4] = 0; U[5] = -br * 3.4 * k + (s === 'sad' ? 16 * q2 : 0);
-      rot = s === 'happy' ? Math.sin(t * 4.5) * .06 : Math.sin(t * .8) * .012; dy = s === 'happy' ? -Math.abs(Math.sin(t * 6)) * 20 : 0; dx = s === 'cold' ? Math.sin(t * 46) * 4 : 0;
-      // Раз в несколько секунд — живой жест: кивок с приседанием
-      const c = (t / 6.3) % 1; if ((s === 'idle' || s === 'think') && c < .09) { const w = Math.sin(c / .09 * Math.PI); sy = 1 - w * .05; sx = 1 + w * .035; U[5] += w * 9; }
-      if (s === 'sad') { sy = 1 - .05 * q2; sx = 1 + .03 * q2; }
-    }
+    let N = MOOD.idle;
+    if (p.face) { const A = MOOD[a.state] || N; N = a.mood = (a.mood || A).map((v, i) => v + (A[i] - v) * Math.min(1, (now - (a.moodAt || now)) / .11)); a.moodAt = now; }
+    const shiver = Math.sin(m.shp * TAU) * m.sh * (p.face ? 3.6 : 2.4);
+    let rot = (m.lean.x + (p.swim ? Math.sin(t * 1.1) * 2.4 : 0)) * RAD * k, st = m.st.x, dy = p.swim ? Math.sin(t * 1.9) * 6 * k - 6 : 0;
+    const dx = shiver + (p.lie ? m.step.x * 6 * k : 0);
+    if (p.face) dy -= Math.abs(Math.sin(m.hp * Math.PI)) * 18 * m.bob;
+    // Прыжок, сальто и сильное сжатие выходят за поля холста — их делает transform холста на странице
+    const B = m.out, free = o.free && (B.y || B.x || B.rot || B.g || Math.abs(st) > .05 || Math.abs(rot) > .07);
+    a.body = o.free ? { x: B.x, y: B.y, rot: B.rot, lean: free ? rot / RAD : 0, sx: free ? (1 - st * .75) * (1 + B.g) : 1, sy: free ? (1 + st) * (1 + B.g) : 1 } : null;
+    if (free) { rot = 0; st = 0; }
     // Моргание
     let lid = 0; const ek = EYES[a.kind + '_' + a.skin] || EYES[a.kind] || NONE;
     if (shown === 'idle' && ek !== NONE) {
@@ -294,13 +431,15 @@ const PetLive = (function () {
     }
     gl.viewport(0, glc.height - px, px, px);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tNow || tPrev); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mix > 0 ? tPrev : (tNow || tPrev));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, main);
     wire(p);
     gl.uniform4fv(loc.U, U);
-    gl.uniform4f(loc.R, br * (hot ? 1.5 : sleepy ? 1.7 : 1) * k, p.lie ? 330 : 345, dx, 0);
-    gl.uniform4f(loc.G, rot + (o.rot || 0), (1 + sq) * sx * (o.sx || 1), (1 - sq) * sy * (o.sy || 1), dy);
-    gl.uniform4f(loc.N, N[0], N[1], N[2], N[3]);
-    gl.uniform1f(loc.M, mix); gl.uniform1f(loc.T, t); gl.uniform1f(loc.L, lid); gl.uniform1f(loc.D, o.light === undefined ? 1 : o.light);
+    const H = p.face ? HEAD.face : p.lie ? HEAD.lie : p.head;
+    gl.uniform4f(loc.H, H[0], H[1], H[2], H[3]); gl.uniform2f(loc.Q, m.look.x * k, (m.nod.x - E.nod) * .09 * k);
+    gl.uniform4f(loc.R, br * E.deep * k, p.lie ? 330 : 345, dx, 0);
+    gl.uniform4f(loc.G, rot + (o.rot || 0), (1 - st * .75) * (o.sx || 1), (1 + st) * (o.sy || 1), dy);
+    gl.uniform4f(loc.N, N[0], N[1], N[2], N[3]); gl.uniform1f(loc.Z, px > V * .9 ? (npot ? S : 512) : 0);
+    gl.uniform1f(loc.T, t); gl.uniform1f(loc.L, lid); gl.uniform1f(loc.D, o.light === undefined ? 1 : o.light);
     const e0 = ek[0], e1 = ek[1] || [0, 0, 0, 0, 0, 0], f = fxOf(a.kind, a.skin) || [0, 0, 0, 0];
     gl.uniform4f(loc.E0, e0[0], e0[1], e0[2], e0[3]); gl.uniform4f(loc.E1, e1[0], e1[1], e1[2], e1[3]); gl.uniform4f(loc.K, e0[4], e0[5], e1[4], e1[5]); gl.uniform4f(loc.F, f[0], f[1], f[2], f[3]);
     gl.drawElements(gl.TRIANGLES, idxN, gl.UNSIGNED_SHORT, 0);
@@ -309,7 +448,7 @@ const PetLive = (function () {
   // Питомец в чужой холст (заставка): x, y — середина ступней, w — ширина картинки, o.flip — смотрит влево, o.turn — поворот всего
   function draw(ctx, a, now, x, y, w, o) {
     o = o || {};
-    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0 }, px = Math.max(64, Math.min(V, Math.ceil(w * V / S * Math.hypot(m.a, m.b) / 32) * 32));
+    const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0 }, px = Math.max(64, Math.min(MAXPX, Math.ceil(w * V / S * Math.hypot(m.a, m.b) / 32) * 32));
     // every: перерисовывать не каждый кадр — толпе питомцев и слабому телефону так легче
     let src = glc;
     if (o.every > 1) {
@@ -327,14 +466,40 @@ const PetLive = (function () {
   }
 
   // ---------- питомцы на странице ----------
-  // Каждый .pet на экране получает холст поверх своей картинки. У холста тот же
-  // класс pet-img, поэтому прыжки и сальто из styles.css двигают и его
+  // Каждый .pet на экране получает холст поверх своей картинки. Прыжки и сальто —
+  // transform этого холста, в том же кадре, что и рисунок. Движения r-… и f-… из
+  // styles.css — для обычной картинки, когда живых питомцев нет
   const live = new Set();
-  let raf = 0, slow = 0, prevMs = 0, gapSum = 0, gapN = 0;
-  function off(el) { const a = el._live; el.classList.remove('live'); if (a && a.cv) a.cv.remove(); el._live = null; live.delete(el); }
+  let raf = 0, slow = 0, prevMs = 0;
+  // Насколько упростить картинку (0…max), если телефон не успевает. Редкие кадры бывают и не
+  // по нашей вине: экономия заряда держит ровно 30 в секунду, что-то грузится. Поэтому
+  // упрощение — проба: не стало плавнее — возвращаем как было, стало — потом пробуем обратно.
+  // Раньше упрощение было навсегда, и питомцы оставались мутными и рваными
+  function governor(max) {
+    let lv = 0, sum = 0, n = 0, even = 0, skip = 30, base = 0, trial = 0, free = 0, wait = 10000;
+    const go = (d, now) => { lv += d; trial = d; skip = 8; free = now + 3000; };
+    return (gap, now) => {
+      if (gap <= 0) return lv;
+      if (gap > 300) { sum = n = even = 0; skip = 10; return lv; }          // игра стояла
+      if (skip) { skip--; return lv; }
+      sum += gap; if (gap > 29 && gap < 38) even++;
+      if (++n < 40) return lv;
+      const avg = sum / n, calm = avg < 21 || even >= n * .85; sum = n = even = 0;
+      const undo = () => { const d = -trial; go(d, now); trial = 0; free = now + wait; wait = Math.min(wait * 2, 120000); };
+      if (trial > 0) { if (avg > base * .87) undo(); else trial = 0; }                                // проще не помогло — дело не в нас
+      else if (trial < 0) { if (!calm && avg > base * 1.12) undo(); else trial = 0; }                 // подробнее не тянет
+      else if (now > free) { base = avg; if (!calm && lv < max) go(1, now); else if (lv) go(-1, now); }
+      return lv;
+    };
+  }
+  const pace = governor(2);
+  function off(el) { const a = el._live; el.classList.remove('live'); if (a && a.cv) a.cv.remove(); if (a && a.sh) a.sh.style.transform = a.sh.style.opacity = ''; el._live = null; live.delete(el); }
   function scan() {
     if (bad || document.hidden || still() || document.documentElement.classList.contains('spl-on')) { live.forEach(off); return; }
     const W = innerWidth, H = innerHeight, seen = new Set();
+    // Кадр точка в точку с экраном; ширина — без учёта анимации окна вокруг, чтобы холст не менял размер на ходу
+    const dense = Math.min([3, 2, 1.5][slow], devicePixelRatio || 1);
+    const size = (a, el, r, q) => { const n = Math.min(MAXPX, Math.max(64, Math.round((el.offsetWidth || r.width) * q * V / S * dense))); if (!a.px || Math.abs(n - a.px) > 2) a.px = n; };
     // Открыто окно — под ним всё затемнено: те питомцы замирают на последнем
     // кадре, телефон рисует только тех, кто в верхнем окне
     const wins = document.querySelectorAll('.modal-backdrop:not(.hidden)'), win = wins[wins.length - 1];
@@ -355,7 +520,7 @@ const PetLive = (function () {
       seen.add(el); busy++;
       let a = el._live;
       if (!a) { if (!init()) return; a = el._live = actor(el.dataset.pet, el.dataset.skin || null, el.dataset.state || 'idle'); a.cv = null; }
-      a.px = Math.min(V, Math.max(64, Math.round(r.width * V / S * Math.min(2 - slow * .4, devicePixelRatio || 1) / 16) * 16));
+      size(a, el, r, 1);
       a.small = r.width < 90; a.hold = false;
       live.add(el);
     });
@@ -369,7 +534,7 @@ const PetLive = (function () {
       let a = el._live;
       if (a && (a.src !== pic || (a.cv && a.cv.parentNode !== el))) { off(el); a = null; }
       if (!a) { if (!init()) return; a = el._live = actor('face', null, el.dataset.state || 'idle'); a.src = pic; a.cv = null; }
-      a.px = Math.min(V, Math.max(64, Math.round(r.width * .94 * V / S * Math.min(2, devicePixelRatio || 1) / 16) * 16)); a.hold = false;
+      size(a, el, r, .94); a.small = r.width < 90; a.hold = false;
       live.add(el);
     });
     live.forEach(el => { if (!seen.has(el)) off(el); });
@@ -390,34 +555,46 @@ const PetLive = (function () {
     if (!live.size || !gl || document.hidden) return;
     const on = awake(); if (!on.length) return;
     raf = requestAnimationFrame(frame);
-    // Телефон не успевает (кадры реже 35 в секунду) — питомцы обновляются реже и мельче, игра важнее
-    if (ms - prevMs < 300) { gapSum += ms - prevMs; if (++gapN === 45) { if (gapSum / gapN > 28 && slow < 2) slow++; gapSum = gapN = 0; } }
-    prevMs = ms;
-    // Спокойно дышит, один из многих или мелкий на витрине — через кадр: глазу
-    // хватает, телефон не греется. Радость и реакции крупного — каждый кадр
-    const now = ms / 1000, many = on.length > 2;
-    const every = a => (a.small && on.length > 6 ? 60 : many || (a.state === 'idle' && now - a.from > .5) ? 30 : 15) + slow * 14;
+    slow = pace(ms - prevMs, ms); prevMs = ms;
+    // Крупные — каждый кадр (не чаще 60 в секунду), витрина магазина — 30: при более редких
+    // кадрах движение читается рваным. Реже — только когда телефон правда не успевает
+    const now = ms / 1000, crowd = on.length > 6;
+    const every = a => a.small && crowd ? [30, 45, 75][slow] : [13, 30, 30][slow];
     // Слабый телефон: за кадр — сколько успели за 7 мс, остальные в следующем.
     // Первым тот, кто дольше ждёт; крупный — втрое важнее мелких. Питомцы чуть
     // реже, зато меню, прокрутка и нажатия не дёргаются
     const wait = a => (ms - (a.at || 0)) / every(a) * (a.small ? 1 : 3);
-    const due = on.filter(el => ms - (el._live.at || 0) >= every(el._live) - 2 || (el.dataset.state || 'idle') !== el._live.state).sort((x, y) => wait(y._live) - wait(x._live));
+    const due = on.filter(el => ms - (el._live.at || 0) >= every(el._live) - 2 || (el.dataset.state || 'idle') !== el._live.state || el._act !== el._live.actOf).sort((x, y) => wait(y._live) - wait(x._live));
     const t0 = performance.now();
     for (const el of due) {
       if (performance.now() - t0 > 7) break;
       const a = el._live;
       a.at = ms;
       setState(a, el.dataset.state || 'idle', now);
+      if (el._act !== a.actOf) { a.actOf = el._act; if (el._act && ms - el._act.at < 900) perform(a, el._act.name); }   // трюк или ужимка из js/pets.js
       // Картинка этой эмоции не загружается совсем — показываем обычную
-      if (!render(a, now, a.px)) { if (a.on && fails[src(a, a.state)] > 2) off(el); continue; }
+      if (!render(a, now, a.px, a.src ? FACE : FREE)) { if (a.on && fails[src(a, a.state)] > 2) off(el); continue; }
       if (!a.cv) {
         const body = a.src ? el : el.querySelector('.pet-body'); if (!body) continue;
         a.cv = document.createElement('canvas'); a.cv.className = a.src ? 'face-cv' : 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
       }
       if (a.cv.width !== a.px) a.cv.width = a.cv.height = a.px; else a.ctx.clearRect(0, 0, a.px, a.px);
       a.ctx.drawImage(glc, 0, 0, a.px, a.px, 0, 0, a.px, a.px);
+      if (a.body) carry(a, el);
       if (!a.on) { a.on = true; el.classList.add('live'); }
     }
+  }
+  const FREE = { free: true }, FACE = {};
+  // Прыжок, поворот и сжатие — сдвигом холста; тень на земле меньше, пока питомец в воздухе.
+  // Проценты — от холста: он шире питомца на поля
+  function carry(a, el) {
+    const b = a.body, q = 100 * S / V, still = !b.x && !b.y && !b.rot && !b.lean && b.sx === 1 && b.sy === 1;
+    const mid = 230 / V * 100;                      // середина тела над ступнями: вокруг неё сальто
+    const css = still ? '' : 'translate(' + (b.x * q).toFixed(2) + '%,' + (-b.y * q - mid).toFixed(2) + '%) rotate(' + b.rot.toFixed(2) + 'deg) translateY(' + mid.toFixed(2) + '%) rotate(' + b.lean.toFixed(2) + 'deg) scale(' + b.sx.toFixed(4) + ',' + b.sy.toFixed(4) + ')';
+    if (css !== a.css) { a.cv.style.transform = a.css = css; }
+    if (!a.sh) a.sh = el.querySelector('.pet-shadow'); if (!a.sh) return;
+    const up = Math.max(0, b.y), sh = 'translateX(' + (b.x * 190).toFixed(1) + '%) scaleX(' + ((1 - up * 1.3) * b.sx).toFixed(3) + ')';
+    if (sh !== a.shCss) { a.sh.style.transform = a.shCss = sh; a.sh.style.opacity = (1 - up * 1.9).toFixed(2); }
   }
   let timer = 0;
   function start() {
@@ -427,5 +604,5 @@ const PetLive = (function () {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) order.forEach(k => { texs[k].seen = 0; }); });
   }
   function warm(kind, skin) { if (kind) ['idle', 'happy', 'sad', 'cold', 'hot', 'sleepy'].forEach(s => image(file(kind, skin, s))); }
-  return { start, scan, draw, render, actor, setState, file, image, warm, fxOf, ready: () => init(), canvas: () => glc, live: () => live.size, POSE, EYES };
+  return { start, scan, draw, render, actor, setState, perform, governor, file, image, warm, fxOf, ready: () => init(), canvas: () => glc, live: () => live.size, POSE, EYES };
 })();

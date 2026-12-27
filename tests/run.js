@@ -5226,6 +5226,24 @@ async function testSevenLangs(browser) {
   }
   check('язык меняется посреди боя: слова новые, партия та же', seen.join() === LANGS7.join() && (await game()) === was, seen.join('; '));
 
+  // Меню: после смены языка на экране не осталось прежних слов — с питомцем и без
+  const left = [];
+  for (const pet of [null, 'dragon']) {
+    await page.evaluate(async pet => { quitToMenu(); window.__look = { pet, gear: {}, xp: pet ? { [pet]: 40 } : {}, thermo: null, winfx: null, dealsLeft: 3600, deals: [] };
+      window.__online = Object.assign({}, window.__online, { owned: pet ? [{ kind: 'pet', code: pet }] : [] }); await loadOnlineInfo(); await loadLook(); showScreen('mode'); }, pet);
+    for (let i = 0; i < LANGS7.length; i++) {
+      const r = await page.evaluate(l => {
+        const words = () => { const o = []; const w = document.createTreeWalker(document.getElementById('screenMode'), NodeFilter.SHOW_TEXT); while (w.nextNode()) { const e = w.currentNode.parentElement; if (e.checkVisibility && !e.checkVisibility()) continue; const x = w.currentNode.data.trim(); if (/\p{L}{3}/u.test(x)) o.push(x); } return o; };
+        const card = () => { const e = document.querySelector('#petCard .pc-text'); return e ? e.textContent : ''; };
+        const a = words(), c = card(); document.getElementById('langSwitcher').value = l; changeLanguage(); const now = words(), fresh = card();
+        renderPetCard(); showScreen('mode'); const want = words();
+        return { stale: now.filter(x => !want.includes(x)), card: fresh === card() && !!fresh, same: c === fresh };
+      }, LANGS7[(i + 1) % LANGS7.length]);
+      if (r.stale.length || !r.card) left.push((pet || 'без питомца') + ' → ' + LANGS7[(i + 1) % LANGS7.length] + ': ' + r.stale.join(' / '));
+    }
+  }
+  check('сменили язык в меню — ни одного слова на прежнем, с питомцем и без', !left.length, left.slice(0, 4).join('; '));
+
   // Числа — как принято: у испанцев пробел только с пяти цифр, у китайцев без разрядов
   const nums = await page.evaluate(() => LANGS.map(l => { currentLang = l.id; return formatNum(3600) + '/' + formatNum(36000); }).join('; ').replace(/[\u00a0\u202f]/g, '_'));
   check('числа записаны по-местному', nums === '3600/36_000; 3,600/36,000; 3,600/36,000; 3.600/36.000; 3_600/36_000; 3600/36_000; 3600/36000' ||
