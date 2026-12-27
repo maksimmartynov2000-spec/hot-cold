@@ -450,7 +450,7 @@ const PetLive = (function () {
     o = o || {};
     const m = ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0 }, px = Math.max(64, Math.min(MAXPX, Math.ceil(w * V / S * Math.hypot(m.a, m.b) / 32) * 32));
     // every: перерисовывать не каждый кадр — толпе питомцев и слабому телефону так легче
-    let src = glc;
+    let src = null;                 // общий холст появляется при первом render — раньше его брать нельзя
     if (o.every > 1) {
       const b = a.buf || (a.buf = document.createElement('canvas')); a.tk = a.tk === undefined ? Math.floor(a.seed * 7) : a.tk + 1;
       if (!a.bufOk || b.width !== px || a.tk % o.every === 0) {
@@ -461,7 +461,7 @@ const PetLive = (function () {
       src = b;
     } else if (!render(a, now, px, o)) return false;
     ctx.save(); ctx.translate(x, y); if (o.turn) { ctx.translate(0, -w * .42); ctx.rotate(o.turn); ctx.translate(0, w * .42); } if (o.flip) ctx.scale(-1, 1);
-    const q = w / S; ctx.drawImage(src, 0, 0, px, px, -V / 2 * q, -(FOOT + PAD) * q, V * q, V * q);
+    const q = w / S; ctx.drawImage(src || glc, 0, 0, px, px, -V / 2 * q, -(FOOT + PAD) * q, V * q, V * q);
     ctx.restore(); return true;
   }
 

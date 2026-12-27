@@ -103,7 +103,10 @@ function serve() {
     await page.waitForTimeout(600);
     check('…и через секунду-другую успокаивается', ['idle', 'think'].includes((await foe()).st));
     // Другой соперник — другой портрет, холст прежнего не остаётся
-    const swap = await page.evaluate(async () => { const src = () => document.querySelector('#foe .foe-face image').getAttribute('href'), a = src(); quitToMenu(); startAdventure(3); closeBossIntro(); stopBot(); await new Promise(r => setTimeout(r, 900));
+    const swap = await page.evaluate(async () => { const src = () => document.querySelector('#foe .foe-face image').getAttribute('href'), a = src(); quitToMenu(); startAdventure(3); closeBossIntro(); stopBot();
+      // Ждём само событие, а не время: обычно хватает 0,2 с, на занятой машине — почти секунда
+      const ok = () => { const f = document.querySelector('#foe .foe-face'); return f && f.classList.contains('live') && f.querySelectorAll('.face-cv').length === 1; };
+      for (let i = 0; i < 100 && !ok(); i++) await new Promise(r => setTimeout(r, 50));
       const f = document.querySelector('#foe .foe-face'); return { diff: a !== src(), cvs: f.querySelectorAll('.face-cv').length, live: f.classList.contains('live') }; });
     check('у нового соперника — свой живой портрет', swap.diff && swap.cvs === 1 && swap.live, JSON.stringify(swap));
     // Победа: салют на холсте, сам убирается; ушли с доски — его нет сразу
