@@ -98,9 +98,9 @@ class Toy:
         k = len(v); b0, b1, w = (np.full(k, x) if np.isscalar(x) else x for x in bones); s.p.append(v); s.n.append(n); s.ao.append(np.ones(k) if ao is None else ao)
         s.m.append(np.zeros((k, 4)) if masks is None else masks); s.b.append(np.stack([b0, b1, w * 255, (np.zeros(k) if fur is None else fur) * 255], -1)); s.mat.append(np.full(k, mat)); s.t.append(t + s.c); s.c += k
     def save(s, name, meta):
-        p, n, ao, m, b, mat, t = (np.concatenate(x) for x in (s.p, s.n, s.ao, s.m, s.b, s.mat, s.t)); k = len(p); sc = 2.2
+        p, n, ao, m, b, mat, t = (np.concatenate(x) for x in (s.p, s.n, s.ao, s.m, s.b, s.mat, s.t)); k = len(p); sc = max(2.2, float(np.abs(p).max()) * 1.001)
         # Порядок треугольников — по материалу: мех рисуется отдельно, стёкла последними
-        o = np.argsort(mat[t[:, 0]], kind='stable'); t = t[o]; mt = mat[t[:, 0]]; ranges = {int(x): [int(np.argmax(mt == x)) * 3, int((mt == x).sum()) * 3] for x in np.unique(mt)}
+        o = np.argsort(mat[t[:, 0]] % 16, kind='stable'); t = t[o]; mt = mat[t[:, 0]] % 16; ranges = {int(x): [int(np.argmax(mt == x)) * 3, int((mt == x).sum()) * 3] for x in np.unique(mt)}
         buf = np.zeros(k, dtype=[('p', '<i2', 4), ('n', 'i1', 4), ('m', 'i1', 4), ('b', 'u1', 4)]); buf['p'][:, :3] = np.round(p / sc * 32767); buf['p'][:, 3] = mat
         buf['n'][:, :3] = np.round(n * 127); buf['n'][:, 3] = np.round(ao * 127); buf['m'] = np.round(np.clip(m, -1, 1) * 127); buf['b'] = np.clip(np.round(b), 0, 255)
         here = os.path.dirname(os.path.abspath(__file__)); big = k > 65535

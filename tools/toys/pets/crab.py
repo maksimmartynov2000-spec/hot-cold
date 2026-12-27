@@ -1,0 +1,42 @@
+from kit import *
+
+def make():
+    s = Rig('crab', ['cap', 'band', 'claw', 'nose'], waist=(0, .50, 0), neck=(0, .56, 0), ball=[0, .70, 0, .40], turn=.45, zoom=.93, mouth=[.835, .20, .99, 1.12, 0], jaw=[1.1, .05], cheek=[.360, .800, .115, .078], cheekUp=[.34, .79, .14, .09], eye=[.80, .34, -.25], skin=[.30, 30], blush=3.6, mid=.45)
+    SH = (V(0, .66, 0), V(.660, .430, .460)); TOP = (V(0, .74, -.02), V(.590, .375, .42)); head = lambda p: smin(ell(p, *SH), ell(p, *TOP), .10)
+    ST, EY = V(.205, 1.00, .03), V(.275, 1.375, .045)
+    # Ножки: по три с каждой стороны, тонкие, коленом вверх
+    LG = [((.40, .42, .10), (.56, .30, .24), (.56, .06, .30), (.50, -.10, .32)), ((.50, .44, .0), (.72, .32, .04), (.75, .08, .07), (.70, -.10, .08)), ((.46, .44, -.16), (.74, .36, -.22), (.84, .12, -.26), (.82, -.10, -.28))]
+    leg = lambda q, P: smax(chain(q, [V(*x) for x in P], [.080, .066, .046, .018], .025), -q[..., 1] - .12, .01)
+    def body(p): q = mirror(p); return np.min([leg(q, P) for P in LG], 0)
+    both = lambda p: np.minimum(head(p), body(p)); LB = {}
+    for k, n in ((-1, 'L'), (1, 'R')):
+        for i, P in enumerate(LG): LB[(k, i)] = s.bone('leg' + n + str(i), s.hips, V(*P[0]) * V(k, 1, 1), rz=[('lgA' if (i + (k > 0)) % 2 else 'lgB', k * 1.), ('l' + n, k * .5)], rx=('lgB' if (i + (k > 0)) % 2 else 'lgA', .5))
+    EL, ER = (s.bone('ear' + n, s.head, ST * V(k, 1, 1), rz=('e' + n, k * .30), ry=('gx', 7), rx=('gy', -6)) for k, n in ((-1, 'L'), (1, 'R'))); HAT = s.bone('hat', EL, (-.275, 1.50, .02), ty=('hat', .1), rz=[('hatR', 1), ('one', 9)], rx=('one', -4))
+    def hm(v): y, z = v[:, 1], v[:, 2]; return -.2, np.where(z < .0, -.3, disc2(np.abs(v[:, 0]), y, (0, .335), (.385, .300)) * .30), -.2, -.2
+    s.skin(head, (-.76, .16, -.56), (.76, 1.20, .56), .027, s.head, hm, 0, 1, both)
+    for k in (-1, 1):
+        F = V(k, 1, 1)
+        for i, P in enumerate(LG): A = np.array(P); lo, hi = np.minimum(A.min(0) - .12, A.max(0)), A.max(0) + .12; lo[1] = -.15; s.skin(lambda p: leg(p * F, P), np.minimum(lo * F, hi * F), np.maximum(lo * F, hi * F), .024, LB[(k, i)], lambda v: (-.2,) * 4, 0, 4, both)
+    # Глаза на стебельках: красное «веко»-чашка вокруг глаза
+    stalk = lambda q: smin(cap(q, ST, V(.262, 1.22, .03), .092, .070), ell(q, EY, V(.196, .200, .182)), .07)
+    for k, b in ((-1, EL), (1, ER)): F = V(k, 1, 1); s.skin(lambda p: stalk(p * F), V(k * .28 - .24, .90, -.18), V(k * .28 + .24, 1.62, .30), .023, b, lambda v: (-.2,) * 4, 0, 4); s.eye((EY + V(0, .004, .082)) * F, .160, b, k, yaw=k * 3)
+    # Клешни: рука, широкая кисть с неподвижным пальцем и вторым — на своей кости
+    L1, L2 = .25, .22; r = (.080, .085, .245, .13); AX = V(.94, -.342, 0); AL = [s.arm(n, k, (.575, .66, .13), AX, L1, L2, r, parent=s.head, tip=.44) for k, n in ((-1, 'L'), (1, 'R'))]; X = L1 + L2
+    def arm(p): return smin(smin(ell(p, V(.02, 0, 0), V(.12, .085, .085)), ell(p, V(L1 * .62, 0, 0), V(.115, .090, .090)), .03), ell(p, V(L1 + .115, 0, 0), V(.110, .082, .082)), .025)
+    def claw(p):
+        d = ell(p, V(X + .180, -.02, 0), V(.245, .225, .165)); d = smin(d, chain(p, [V(X + .25, -.115, 0), V(X + .43, -.125, .0), V(X + .615, .01, .0)], [.145, .112, .022], .05), .06); return smin(d, ell(p, V(X - .02, 0, 0), V(.075, .075, .075)), .03)
+    for i in (0, 1): s.limb(lambda p: np.minimum(arm(p), claw(p)), (-.14, -.36, -.24), (1.22, .30, .24), .026, i, lambda v: ((v[:, 0] - X - .54) * .5, -.2, -.2, -.2), 0)
+    finger = lambda p: chain(p * V(1, 1, 1.05), [V(X + .20, .135, 0), V(X + .39, .195, 0), V(X + .58, .105, 0)], [.098, .083, .020], .04)
+    LA = np.cross(Z, AX)
+    for (k, n), b in zip(((-1, 'L'), (1, 'R')), AL):
+        F = V(k, 1, 1); W = lambda x: (x[:, :1] * AX + x[:, 1:2] * LA + x[:, 2:] * Z); SHp = V(.575, .66, .13); cb = s.bone('claw' + n, b + 3, (SHp + AX * (X + .17) + LA * .12) * F, rz=('cl' + n, k))
+        v, t = mesh(finger, V(X - .02, -.02, -.16), V(X + .74, .38, .16), .024); nn = grad(finger, v); s.T.add((SHp + W(v)) * F, W(nn) * F, t if k > 0 else t[:, ::-1], 16 * 4, (cb, cb, 1.), None, np.tile([-.9, -.9, -.9, -.9], (len(v), 1)))
+    # Бескозырка на левом глазу
+    c0 = V(-.275, 1.56, .02); s.shape(lambda p: smin(ell(p, c0 + V(0, .115, 0), V(.150, .110, .150)), smax(cyl(p, c0 + V(0, .055, 0), .215, .215, .062, .03), -cyl(p, c0 + V(0, .10, 0), .165, .165, .05, .01), .02), .03), c0 - V(.26, .06, .26), c0 + V(.26, .30, .26), .020, 'cap', HAT, .12)
+    s.shape(lambda p: cyl(p, c0 + V(0, -.018, 0), .176, .176, .034, .012), c0 - V(.22, .08, .22), c0 + V(.22, .06, .22), .020, 'band', HAT, .3)
+    s.drops(((-.50, 1.02, .24), (.50, 1.02, .24), (.05, 1.14, .30), (.30, 1.225, .235)))
+    s.hard(s.head, *SH); s.hard(s.head, *TOP); s.hard(s.head, EY, V(.21, .21, .21), True); s.hard(s.head, V(.24, 1.14, .03), V(.08, .16, .08), True)
+    s.sdf = dict(head=head, body=body)
+    return s.save(dict(base='#e0441f', dark='#c93a18', light='#f3b98a', belly='#f3b98a', pink='#f08a70', iris='#6b3a1c', nose='#1d1a20', blush='#a81410', lid='#e85a34', cap='#f5f6fb', band='#26325f', claw='#e0441f'), dict(
+        blue=dict(base='#2584d6', dark='#7cc6d0', light='#a5dbdc', lid='#3f9ae4'), sand=dict(base='#cf9f6c', dark='#b98553', light='#ecd2a4', lid='#dbb184', iris='#4a4a56'), neon=dict(base='#9a2fe0', dark='#f0318f', light='#d98fe8', lid='#ad4bec', iris='#5a3f86'),
+        sunny=dict(base='#eda21c', dark='#dd8a10', light='#ef7a2a', lid='#f3b441', iris='#a8521a'), deep=dict(base='#1f4d63', dark='#183c4f', light='#5f9fa6', lid='#2b6178', iris='#1f7f96'), star=dict(base='#33225f', dark='#4a3590', light='#4a3a86', lid='#4a3a86')))
