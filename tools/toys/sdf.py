@@ -89,7 +89,7 @@ def tube(pts, r, nu=10, closed=False):
     B = np.cross(T, N); a = np.linspace(0, 2 * np.pi, nu + 1); R = np.broadcast_to(np.asarray(r, float), (m,)); n = np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None]
     v = P[:, None] + n * R[:, None, None]
     if closed: v = np.concatenate([v, v[:1]]); n = np.concatenate([n, n[:1]]); m += 1
-    return v.reshape(-1, 3), n.reshape(-1, 3), grid(nu, m - 1)
+    return v.reshape(-1, 3), n.reshape(-1, 3), grid(nu, m - 1)[:, ::-1]
 
 class Toy:
     """Копит куски сетки и пишет их одним файлом: 20 байт на вершину"""
