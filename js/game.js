@@ -488,6 +488,8 @@ function useLanguage(id) {
   // Язык меняют в окне профиля — оно должно сразу заговорить по-новому
   if (!document.getElementById('logoutModal').classList.contains('hidden')) fillProfile();
   updateAccountChip();
+  // Карточка питомца в меню: свой заголовок у неё только при рисовании
+  if (typeof renderPetCard === 'function') renderPetCard();
 }
 
 // Фора — только лишний жетон. «Всегда ходит первым» убрано: первый ход

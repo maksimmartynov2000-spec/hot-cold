@@ -49,7 +49,7 @@ function serve() {
   const tasks = [];
 
   // ---------- питомец и соперник ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     const page = await open();
     const lists = await page.evaluate(() => { const L = []; PETS.forEach(k => [null].concat(PET_SKINS[k], [PET_STAR]).forEach(s => PET_STATES.forEach(st => L.push(petImg(k, st, s))))); return L; });
     const lost = lists.filter(f => !fs.existsSync(path.join(ROOT, f)));
@@ -113,10 +113,10 @@ function serve() {
     await page.evaluate(() => { const k = myPet(), was = {}; was[k] = 0; petLook.xp[k] = 900; petLevelUp(was); });
     check('новый уровень: карточка и вспышка', await page.waitForFunction(() => !!document.getElementById('petUp') && Fx.count() > 10, null, { timeout: 3000 }).then(() => true, () => false));
     await page.context().close();
-  })());
+  });
 
   // ---------- видеокарта молча не рисует ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     const page = await open({}, () => { ['WebGLRenderingContext', 'WebGL2RenderingContext'].forEach(n => { if (window[n]) window[n].prototype.drawElements = () => {}; }); });
     await page.waitForTimeout(700);
     check('…и пока игра пробует ещё раз, пустого холста поверх нет', await page.evaluate(() => !document.querySelector('.pet-cv, .face-cv')));
@@ -124,10 +124,10 @@ function serve() {
     const r = await page.evaluate(() => ({ live: PetLive.live(), cvs: document.querySelectorAll('.pet-cv, .face-cv').length, img: getComputedStyle(document.querySelector('#screenMode .pet img.pet-img')).visibility }));
     check('видеокарта рисует пустоту — питомец остаётся обычной картинкой', r.live === 0 && r.cvs === 0 && r.img === 'visible', JSON.stringify(r));
     await page.context().close();
-  })());
+  });
 
   // ---------- картинка не легла в видеопамять (так было на iPhone: чёрный квадрат) ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     // Краб не грузится никогда, креветка — первые два раза, остальные — как обычно
     const page = await open({}, () => {
       const P = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, C = CanvasRenderingContext2D.prototype, up = P.texImage2D, dr = C.drawImage; let n = 0;
@@ -154,10 +154,95 @@ function serve() {
     });
     check('вернулись в игру, а память стёрта — картинки загрузились заново', back.textures >= 5 && back.black < .05 && back.live >= 5, JSON.stringify(back));
     await page.context().close();
-  })());
+  });
+
+  // ---------- плавно и чётко (27.12.2026: «замыленно, отрывисто, как в слоумо») ----------
+  // Часы кадров — свои: ровно 30 в секунду, так iPhone работает при экономии заряда. Раньше игра
+  // принимала это за слабый телефон, рисовала питомца вдвое реже и в 2,5 раза мельче — и навсегда
+  const at30 = clock => { const R = window.requestAnimationFrame.bind(window); let T = 0; window.__frames = 0; R(function f() { T += 1000 / 30; window.__frames++; R(f); });
+    window.requestAnimationFrame = f => R(() => f(T)); if (clock) performance.now = () => T; };
+  tasks.push(async () => {
+    const page = await open({ deviceScaleFactor: 3 }, `(${at30})(true)`);
+    await page.waitForFunction(() => document.querySelector('#screenMode .pc-pet .pet.live .pet-cv'), null, { timeout: 15000 });
+    await page.waitForFunction(n => __frames > n, await page.evaluate(() => __frames + 130), { timeout: 30000 });
+    const r = await page.evaluate(async () => {
+      const el = document.querySelector('#screenMode .pc-pet .pet.live'), cv = el.querySelector('.pet-cv'), C = CanvasRenderingContext2D.prototype, was = C.drawImage; let n = 0;
+      C.drawImage = function () { if (this.canvas === cv) n++; return was.apply(this, arguments); };
+      const f0 = __frames; while (__frames < f0 + 40) await new Promise(q => setTimeout(q, 20)); C.drawImage = was;
+      return { share: +(n / (__frames - f0)).toFixed(2), px: cv.width, need: Math.round(el.offsetWidth * 1.15 * 3) };
+    });
+    check('30 кадров в секунду — питомец обновляется в каждом, холст точка в точку с экраном', r.share > .9 && Math.abs(r.px - Math.min(720, r.need)) < 6, JSON.stringify(r));
+    // Прыжок двигает холст и тень и ничего после себя не оставляет
+    const jump = await page.evaluate(async () => {
+      const el = document.querySelector('#screenMode .pc-pet .pet.live'), cv = el.querySelector('.pet-cv'), sh = el.querySelector('.pet-shadow'); let top = 0, turn = 0, thin = 1;
+      petReact(el, 'flip');
+      for (let i = 0; i < 120; i++) { await new Promise(q => setTimeout(q, 20)); const m = /translate\(([-\d.]+)%,([-\d.]+)%\) rotate\(([-\d.]+)deg/.exec(cv.style.transform.replace(/ ,|, /g, ',')); if (m) { top = Math.min(top, +m[2] + 41.67); turn = Math.max(turn, Math.abs(+m[3])); } thin = Math.min(thin, +sh.style.opacity || 1); }
+      let still = false; for (let i = 0; i < 400 && !still; i++) { await new Promise(q => setTimeout(q, 20)); still = cv.style.transform === '' && !el.classList.contains('r-flip'); }
+      return { top: Math.round(top), turn: Math.round(turn), thin, still };
+    });
+    const hue = await page.evaluate(async () => { const el = document.querySelector('#screenMode .pc-pet .pet.live'); el.classList.add('pet-cham', 'r-element'); const n = getComputedStyle(el.querySelector('.pet-cv')).animationName; el.classList.remove('pet-cham', 'r-element'); return n + ' ' + getComputedStyle(el.querySelector('.pet-cv')).animationName; });
+    check('хамелеон в «Стихии» переливается, остальные движения стилей живому питомцу не мешают', hue === 'petRainbow none', hue);
+    check('сальто: взлетел, перевернулся, тень сжалась, потом всё на месте', jump.top < -20 && jump.turn > 250 && jump.thin < .6 && jump.still, JSON.stringify(jump));
+    await page.context().close();
+  });
+  tasks.push(async () => {
+    const page = await open({}, () => {
+      const P = WebGL2RenderingContext.prototype, gu = P.getUniformLocation, u4 = P.uniform4f, uv = P.uniform4fv, nm = new Map(); window.__u = {};
+      P.getUniformLocation = function (p, n) { const l = gu.call(this, p, n); nm.set(l, n); return l; };
+      P.uniform4f = function (l, a, b, c, d) { __u[nm.get(l)] = [a, b, c, d]; return u4.call(this, l, a, b, c, d); };
+      P.uniform4fv = function (l, v) { __u.U = Array.from(v); return uv.call(this, l, v); };
+    });
+    const r = await page.evaluate(async () => {
+      const G = PetLive.governor, run = (g, gap, s) => { let lv = 0; for (let t = 0; t < s * 1000; t += gap(lv)) lv = g(gap(lv), run.now += gap(lv)); return lv; }; run.now = 5000;
+      const save = G ? run(G(2), () => 1000 / 30, 60) : 9;                                  // экономия заряда: ровно 30
+      const g = G && G(2); let seen = 0; if (g) { for (let i = 0; i < 120; i++) seen = Math.max(seen, g(48, run.now += 48)); }
+      const back = G ? run(g, () => 1000 / 60, 12) : 9;                                     // подвисла на загрузке, потом всё хорошо
+      const weak = G ? run(G(2), lv => [45, 27, 18][lv], 3.5) : 9;                          // слабый телефон: проще — быстрее
+      const alien = G ? (() => { const q = G(2); let low = 0, n = 0; for (let t = 0; t < 60000; t += 45) { if (q(45, run.now += 45)) low++; n++; } return low / n; })() : 9;   // тормозит не из-за питомцев
+      // Скачок позы: самый большой поворот любой кости за один кадр при смене эмоции
+      const D = 180 / Math.PI, worst = {}; await new Promise(q => setTimeout(q, 200));
+      for (const [k, st] of [['dragon', 'hot'], ['badger', 'cold'], ['owl', 'sad']]) {
+        const A = PetLive.actor(k, null, 'idle'); let now = 50, w = 0, last = null;
+        for (let i = 0; i < 400; i++) { const a = PetLive.render(A, now, 64), b = PetLive.render(PetLive.actor(k, null, st), now, 64); if (a && b) break; await new Promise(q => setTimeout(q, 25)); }
+        for (let i = 0; i < 720; i++) {
+          now += 1 / 60; if (i % 60 === 0) PetLive.setState(A, i % 120 ? 'idle' : st, now);
+          if (!PetLive.render(A, now, 64)) continue;
+          const u = __u.U.slice(); if (last) for (let j = 2; j < 64; j += 8) w = Math.max(w, Math.abs(u[j] - last[j]) * D); last = u;
+        }
+        worst[k] = +w.toFixed(1);
+      }
+      return { save, seen, back, weak, alien: +alien.toFixed(2), worst };
+    });
+    check('экономия заряда — не повод рисовать хуже; подвисла и отвисла — качество вернулось', r.save === 0 && r.seen > 0 && r.back === 0, JSON.stringify(r));
+    check('…слабому телефону картинка проще, а если дело не в питомцах — нет', r.weak > 0 && r.weak < 3 && r.alien < .25, JSON.stringify(r));
+    check('смена эмоции — без рывка: ни одна часть не прыгает за кадр больше чем на 7°', Object.values(r.worst).every(w => w > .2 && w < 7), JSON.stringify(r.worst));
+    await page.context().close();
+  });
+  // Ни крыло, ни клешня не упираются в край холста: все питомцы, самые размашистые движения
+  for (const part of [0, 1]) tasks.push(async () => {
+    const page = await open();
+    const cut = await page.evaluate(async part => {
+      const out = [], c = document.createElement('canvas'), N = 92; c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); let seen = 0;
+      if (!PetLive.perform) return { out: ['нет движений'], seen };
+      for (const k of PETS.filter((x, i) => i % 2 === part)) for (const act of ['win', 'element']) {
+        const A = PetLive.actor(k, null, 'idle'); let now = 50, bad = 0;
+        for (let i = 0; i < 400; i++) { A.state = 'idle'; A.shown = null; const a = PetLive.render(A, now, 16), b = PetLive.render(PetLive.actor(k, null, 'happy'), now, 16); if (a && b) break; await new Promise(q => setTimeout(q, 25)); }
+        PetLive.setState(A, 'happy', now); PetLive.perform(A, act);
+        for (let i = 0; i < 130; i++) {
+          now += 1 / 60; const look = i % 5 === 1; if (!PetLive.render(A, now, look ? N : 16, { free: true }) || !look) continue;
+          g.clearRect(0, 0, N, N); g.drawImage(PetLive.canvas(), 0, 0, N, N, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, at = (x, y) => d[(y * N + x) * 4 + 3] > 60; seen++;
+          let e = 0; for (let j = 0; j < N; j++) e += at(0, j) + at(N - 1, j) + at(j, 0) + at(j, N - 1); if (e > 2) bad++;
+        }
+        if (bad) out.push(k + '/' + act + ':' + bad);
+      }
+      return { out, seen };
+    }, part);
+    check('крылья, клешни и усы целиком на холсте (' + (part + 1) + ' из 2)', !cut.out.length && cut.seen > 150, cut.out.join() + ' кадров ' + cut.seen);
+    await page.context().close();
+  });
 
   // ---------- полоса внизу на iPhone ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     const page = await open({}, () => { Object.defineProperty(navigator, 'standalone', { value: true }); Object.defineProperty(window.screen, 'height', { value: 844 + 59 }); Object.defineProperty(window.screen, 'width', { value: 390 }); });
     const r = await page.evaluate(() => {
       dispatchEvent(new Event('resize'));
@@ -167,19 +252,37 @@ function serve() {
     });
     check('игра с иконки на iPhone: меню и затемнение доходят до края экрана, кнопки не ниже окна', r.bar === 903 && r.dim === 903 && r.tab <= 844 && r.card <= 844 && r.bg === 'rgb(9, 10, 28)', JSON.stringify(r));
     await page.context().close();
-  })());
+  });
 
   // ---------- меньше движения ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     const page = await open({ reducedMotion: 'reduce' });
     const r = await page.evaluate(async () => { await new Promise(q => setTimeout(q, 900)); startAdventure(6); closeBossIntro(); stopBot(); celebrate('t2', ['🎉'], true); await new Promise(q => setTimeout(q, 600));
       return { live: PetLive.live(), fx: document.querySelectorAll('.fx-layer').length, img: getComputedStyle(document.querySelector('#gamePet img.pet-img')).visibility, foe: getComputedStyle(document.querySelector('#foe .icon-art')).visibility }; });
     check('просят меньше движения — обычные картинки и никаких эффектов', r.live === 0 && r.fx === 0 && r.img === 'visible' && r.foe === 'visible', JSON.stringify(r));
     await page.context().close();
-  })());
+  });
+
+  // ---------- заставка при 30 кадрах в секунду ----------
+  tasks.push(async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, serviceWorkers: 'block' }), page = await ctx.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    await page.addInitScript(at30, true); await applyStub(page, { lang: 'ru', user: 'Максим' });
+    await page.goto('http://127.0.0.1:' + port + '/index.html?splash=60000&scene=2');
+    await page.waitForFunction(() => window.__frames > 190, null, { timeout: 40000 });
+    const r = await page.evaluate(async () => {
+      const P = WebGL2RenderingContext.prototype, d = P.drawElements, D = CanvasRenderingContext2D.prototype, di = D.drawImage, cv = document.getElementById('splCv'); let gl = 0, put = 0;
+      P.drawElements = function () { gl++; return d.apply(this, arguments); };
+      D.drawImage = function (im) { if (this.canvas === cv && (im === PetLive.canvas() || (im.width === im.height && im.width > 96 && im !== cv && !im.src))) put++; return di.apply(this, arguments); };
+      const f0 = __frames; while (__frames < f0 + 24) await new Promise(q => setTimeout(q, 20));
+      return { share: +(gl / Math.max(1, put)).toFixed(2), gl, dense: +(cv.width / 390).toFixed(2) };
+    });
+    check('заставка при экономии заряда: питомцы в каждом кадре, холст не мельчает', r.gl > 20 && r.share > .9 && r.dense > 2.3, JSON.stringify(r));
+    await ctx.close();
+  });
 
   // ---------- заставка с живыми питомцами ----------
-  tasks.push((async () => {
+  tasks.push(async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const page = await ctx.newPage(), miss = [];
     page.on('pageerror', e => check('без ошибок JS', false, e.message));
@@ -198,9 +301,11 @@ function serve() {
     }
     check('все шесть заставок рисуются от начала и дольше 15 секунд, на немецком', !thin.length && !miss.length, thin.concat(miss).join());
     await ctx.close();
-  })());
+  });
 
-  await Promise.all(tasks);
+  // Страниц с видеокартой сразу — не больше трёх: в проверках её считает процессор
+  const next = async () => { while (tasks.length) await tasks.shift()(); };
+  await Promise.all([next(), next(), next()]);
   await browser.close(); server.close();
   report();
 })().catch(e => { console.error(e); process.exit(1); });

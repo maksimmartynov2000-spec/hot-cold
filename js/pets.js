@@ -157,6 +157,8 @@ function petClearReact(pet) {
   const fx = pet.querySelector('.pet-fx');
   if (fx) fx.innerHTML = '';
 }
+// Живой питомец (js/petlive.js) сам играет движение с этим именем; новый объект — новый показ
+function petAct(pet, name) { pet._act = { name, at: performance.now() }; }
 function petReact(el, name) {
   const R = PET_REACT[name];
   if (!el || !R) return;
@@ -169,6 +171,7 @@ function petReact(el, name) {
   if (img) img.src = petImg(kind, R.img, pet.dataset.skin);
   pet.dataset.state = R.img;
   pet.classList.add('r-' + name, 'e-' + R.img);
+  petAct(pet, name);
   const fx = pet.querySelector('.pet-fx');
   if (fx && R.fx) fx.innerHTML = petFxHtml(kind, R.fx);
   // Голос (js/sound.js): в партии — тише и вдогонку ноте хода
@@ -189,6 +192,7 @@ setInterval(() => {
     if (!pet.offsetParent || /\br-/.test(pet.className) || /\bf-/.test(pet.className) || Math.random() > 0.2) return;
     const f = PET_FIDGETS[Math.floor(Math.random() * PET_FIDGETS.length)];
     pet.classList.add(f);
+    petAct(pet, f.slice(2));
     setTimeout(() => pet.classList.remove(f), 1100);
   });
 }, 1600);
