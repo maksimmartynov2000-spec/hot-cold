@@ -1,5 +1,8 @@
-// Объёмный питомец: сетка из build.py, кости, свет, мех и лицо. Пока проба — игра это не грузит.
-//   const toy = await Toy.load('badger');  const st = Toy.pose();  Toy.render(toy, st, px)
+// ================= ОБЪЁМНЫЕ ПИТОМЦЫ =================
+// Питомец — настоящая объёмная модель: сетка, кости, свет, мех и нарисованное кодом лицо.
+// Модели собирает tools/toys/build.py (там же описание), лежат они в icons/pets/*.bin.
+// Здесь — чтение модели, поза, лапы, движение и рисование; куда и когда рисовать, решает
+// js/petlive.js, он же даёт общий холст (attach). Отдельно: tools/toys/view.html
 const Toy = (() => {
   'use strict';
   const RAD = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t;
@@ -92,10 +95,16 @@ void main(){
   if(T>.5&&T<1.5){ c+=vec3(.55,.62,.8)*pow(max(dot(N,normalize(vec3(-.25,.85,.5))),0.),14.)*.42; }
   c+=vec3(.85,.9,1.)*star;
   c=c/(1.+max(c-.82,0.)*.55); c=pow(max(c,0.),vec3(1./2.2)); gl_FragColor=vec4(c*al,al); }`;
-  let cv, gl, pr, loc = {}, at = {};
+  let cv, gl, pr, loc = {}, at = {}, shared = false;
+  // Общий холст с соперниками: у него постоянный размер, питомец рисуется в левый верхний угол
+  function attach(g, c) { gl = g; cv = c; shared = true; loc = {}; at = {}; build(); }
+  function detach() { gl = null; }
   function init(px) {
-    if (gl) { if (cv.width !== px) cv.width = cv.height = px; return; }
+    if (gl) { if (!shared && cv.width !== px) cv.width = cv.height = px; return; }
     cv = document.createElement('canvas'); cv.width = cv.height = px; gl = cv.getContext('webgl2', { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }) || cv.getContext('webgl', { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+    build();
+  }
+  function build() {
     const two = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext; if (!two) { gl.getExtension('OES_standard_derivatives'); gl.getExtension('OES_element_index_uint'); }
     const sh = (t, s) => { if (two) s = '#version 300 es\n' + (t === gl.VERTEX_SHADER ? s.replace(/attribute/g, 'in').replace(/varying/g, 'out') : s.replace('precision highp float;', 'precision highp float; out vec4 oC;').replace(/varying/g, 'in').replace(/gl_FragColor/g, 'oC')); else if (t === gl.FRAGMENT_SHADER) s = '#extension GL_OES_standard_derivatives : enable\n' + s; const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
     pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); ['p', 'n', 'm', 'b'].forEach((a, i) => { at[a] = i; gl.bindAttribLocation(pr, i, a); }); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);
@@ -118,6 +127,8 @@ void main(){
     for (let c = 6; c < 20; c++) { let a = 0; for (let i = 0; i < n; i++) { a = (a + u[o + i]) & 255; out[i * 20 + c] = a; } o += n; }
     let a = 0; for (let i = 0; i < m; i++) for (let c = 0; c < 3; c++) { a = (a + u[o + 2 * c * m + i] + (u[o + (2 * c + 1) * m + i] << 8)) & 65535; dv[i * 3 + c] = a; }
     return out.buffer; }
+  // Файл игры: длина описания (4 байта), описание, сжатая сетка
+  async function open(buf) { const n = new DataView(buf).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); return load({ meta, zip: new Uint8Array(buf, 4 + n) }); }
   async function load(name, base) {
     init(64); base = base || ''; const [meta, bin] = name.zip ? [name.meta, await unpack(name.meta, name.zip)] : name.bin ? [name.meta, name.bin] : await Promise.all([fetch(base + name + '.json').then(r => r.json()), fetch(base + name + '.bin').then(r => r.arrayBuffer())]);
     if (!meta.ball) meta.ball = [0, 1.36, 0, .56]; const v = gl.createBuffer(), i = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, 0, meta.verts * 20), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, meta.verts * 20), gl.STATIC_DRAW);
@@ -186,7 +197,7 @@ void main(){
   }
   function render(T, s, px, o) {
     o = o || {}; init(px); const M = T.meta, W = skeleton(T, s), B = new Float32Array(96 * 4); W.forEach((m, i) => B.set(m, i * 12));
-    gl.viewport(0, 0, px, px); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(pr);
+    const oy = shared ? cv.height - px : 0; gl.viewport(0, oy, px, px); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, oy, px, px); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, T.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.i); [['p', gl.SHORT, 0], ['n', gl.BYTE, 8], ['m', gl.BYTE, 12], ['b', gl.UNSIGNED_BYTE, 16]].forEach(a => { gl.enableVertexAttribArray(at[a[0]]); gl.vertexAttribPointer(at[a[0]], 4, a[1], true, 20, a[2]); });
     const el = Math.atan2(CAM.up - CAM.y, CAM.z), eye = [0, CAM.up, CAM.z], ce = Math.cos(el), se = Math.sin(el), view = [1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, -ce * eye[1] + se * eye[2], -se * eye[1] - ce * eye[2], 1], pv = m4(persp(CAM.fov / (o.zoom || 1), 1, 30), view);
     if (o.dy) for (let c = 0; c < 4; c++) pv[c * 4 + 1] += o.dy * pv[c * 4 + 3];
@@ -227,24 +238,27 @@ void main(){
   const RIME = { base: '#eef7ff', dark: '#d3e6f3', light: '#f6fbff', belly: '#f6fbff', lid: '#eef7ff' };
   const ICE = { base: '#9fd3ea', dark: '#6fb0d2', light: '#e4f5fc', belly: '#dff1fa', lid: '#b4def0', claw: '#9fd3ea', blush: '#e58fa6' };
   // Цвет от «горячо» и «холодно». Купленный облик не перекрашивается, а бледнеет, как от инея (RIME)
-  const CAMO = { cham: { hot: 'lava', cold: 'ocean' }, dragon: { cold: 'frost' }, crab: { hot: { base: '#b3261a', dark: '#8f1a12', lid: '#c23a2a', claw: '#b3261a' }, cold: ICE }, shrimp: { cold: { ...ICE, base: '#c3d3dd', dark: '#93b3c6', lid: '#cfdde6' } } };
+  const CAMO = { cham: { hot: 'lava', cold: 'ocean' }, dragon: { cold: { ...ICE, base: '#a3bdd8', dark: '#c4d4e6', light: '#dfeaf4', belly: '#eaf2f8', lid: '#b9cde0', web: '#c9d9ea', spike: '#86a8cb', brow: '#5f80a4', claw: '#4f6680' } }, crab: { hot: { base: '#b3261a', dark: '#8f1a12', lid: '#c23a2a', claw: '#b3261a' }, cold: ICE }, shrimp: { cold: { ...ICE, base: '#c3d3dd', dark: '#93b3c6', lid: '#cfdde6' } } };
   const SWING = { shrimp: .12, crab: .22, cham: .8 };
   const BASE = pose({}), KEYS = Object.keys(BASE).filter(k => k !== 'tint' && k !== 'x' && k !== 'y' && k !== 'yaw' && k !== 'roll' && k !== 'tong' && k !== 'flip' && k !== 'br'), FAST = { gx: 26, gy: 26, lid: 30, low: 22, open: 24, mouth: 18, wide: 18, brow: 18, browT: 16, pupil: 14, cheek: 16, blush: 5, sweat: 5, tear: 5, hdX: 9.5, hdY: 9.5, hdZ: 8, chX: 9, chY: 9, chZ: 9, sx: 22, sy: 22, tail: 12, tip: 9, eL: 22, eR: 22 }, SOFT = { sx: .34, sy: .34, eL: .3, eR: .3, tip: .35, tail: .5 };
   const cl = (x, a, b) => Math.max(a, Math.min(b, x)), seg = (t, a, b) => cl((t - a) / (b - a), 0, 1), io = p => p * p * (3 - 2 * p), rnd = (a, b) => a + Math.random() * (b - a);
   // Прыжок: присел — взлетел по параболе — приземлился. Высота в долях роста
   const jump = (t, t0, air, h) => { const p = (t - t0) / air; return p <= 0 || p >= 1 ? 0 : 4 * h * p * (1 - p); };
   const up = (h, air) => ({ d: .24 + air + .30, f(t, C, G) { const a = .24; if (t < a) { C.sy = 1 - .17 * io(seg(t, 0, .2)); C.sx = 1 + .09 * io(seg(t, 0, .2)); C.hz = -.10; C.hdX = 6; } G.y = jump(t, a, air, h); if (t >= a && t < a + air) { const v = 1 - 2 * (t - a) / air; C.sy = 1 + .09 * Math.abs(v); C.sx = 1 - .05 * Math.abs(v); C.hx = .12; C.hy = v > 0 ? .10 : .30; C.legs = 22 * v; C.hdX = -7 * v; } else if (t >= a + air) { C.sy = 1 - .15 * (1 - seg(t, a + air, a + air + .24)); C.sx = 1 + .08 * (1 - seg(t, a + air, a + air + .24)); } } });
+  const io2 = (t, a, b, c, d) => io(seg(t, a, b)) * (1 - io(seg(t, c, d)));
   const ACT = {
     hop: up(.20, .36),
     flip: { d: 1.42, f(t, C, G) { const a = .30, air = .74; if (t < a) { const p = io(seg(t, 0, .24)); C.sy = 1 - .22 * p; C.sx = 1 + .11 * p; C.hz = -.42 * p; C.hy = .08 * p; C.hdX = 8 * p; } G.y = jump(t, a, air, .92); const q = seg(t, a + .03, a + air - .03); G.flip = -360 * (q < .5 ? 2 * q * q * .8 + q * .2 : 1 - (2 * (1 - q) * (1 - q) * .8 + (1 - q) * .2)); if (t >= a && t < a + air) { const tuck = Math.sin(q * Math.PI); C.legs = 46 * tuck; C.hz = .34 * tuck; C.hx = .10; C.hy = .10 * tuck + .22 * (1 - tuck); C.hdX = 10 * tuck; C.sy = 1 + .08 * (1 - tuck); } else if (t >= a + air) { const p = 1 - seg(t, a + air, a + air + .3); C.sy = 1 - .20 * p; C.sx = 1 + .10 * p; } } },
     win: { d: 2.5, f(t, C, G) { G.y = jump(t, .2, .42, .34) + jump(t, .74, .42, .34) + jump(t, 1.34, .62, .62); G.yaw = 360 * io(seg(t, 1.38, 1.92)); const land = Math.max(...[[0, .2], [.62, .74], [1.16, 1.34], [1.96, 2.2]].map(q => t >= q[0] && t < q[1] ? Math.sin(seg(t, q[0], q[1]) * Math.PI) : 0)); C.sy = 1 - .17 * land + (G.y > .03 ? .06 : 0); C.sx = 1 + .09 * land; C.hy = land ? -.34 * land : .05 + .08 * Math.sin(t * 14); C.hx = -.04 * land; C.chZ = 7 * Math.sin(t * 5.8); C.hdZ = -6 * Math.sin(t * 5.8); } },
     wave: { d: 1.9, f(t, C, G, a) { const w = io(seg(t, 0, .25)) * (1 - io(seg(t, 1.55, 1.9))); const H = Object.assign({}, MOOD.happy, KIND[a.kind].happy); C.set = { ...HK.reduce((o, k) => (o['R' + k] = H['R' + k], o), {}), RX: H.RX + .09 * Math.sin(t * 12), RY: H.RY + .04 - .05 * Math.abs(Math.sin(t * 12)), clR: 10 + 14 * Math.sin(t * 12), open: .55, mouth: 1, wide: .155, cheek: .8, low: .25, hdZ: -8, brow: .5 }; C.w = w; } },
     glasses: { d: 1.75, f(t, C) { const w = io(seg(t, 0, .34)) * (1 - io(seg(t, 1.3, 1.7))), push = Math.sin(seg(t, .55, .95) * Math.PI); C.set = { ...hand('R', .50, 1.205 + .035 * push, .60, [-.45, .35, -.8], [.9, -.6, .5], 1, 10), hdX: 12 - 10 * push, lid: .74 - .25 * push, brow: .3 + .5 * push, mouth: .9, hdZ: 4 }; C.w = w; } },
+    // Рык и сон — ответы на касания (js/pets.js)
+    roar: { d: 1.5, f(t, C, G) { const p = io(seg(t, 0, .3)) * (1 - io(seg(t, .3, .42))), b = io2(t, .32, .42, 1.0, 1.35); C.sy = 1 - .10 * p + .07 * b; C.sx = 1 + .06 * p - .02 * b; C.hdX = 9 * p - 8 * b; C.set = { ...both(.98, .86, .20, [-.2, .2, -1], [.8, -.6, .1], 0, 0), open: 1, mouth: .6, brow: .8, browT: -10, lid: 1 }; C.w = b; C.hdY = 3 * Math.sin(t * 46) * b; C.wing = 24 * b; } },
+    nod: { d: 2.9, f(t, C) { const s = t < 1.35 ? t / 1.2 : t < 1.75 ? 0 : (t - 1.75) / 1.1; C.hdX = 16 * Math.min(1, s * s); C.hdZ = 6 * Math.min(1, s); } },
     look: { d: 2.2, f(t, C) { const s = t < 1.05 ? -1 : 1, w = 1 - io(seg(t, 1.9, 2.2)); C.gaze = [s * 1, .1]; C.chY = s * 13 * w; C.hdZ = s * 4 * w; } },
     lose: { d: 2.2, f(t, C) { const p = Math.sin(seg(t, .1, 1.1) * Math.PI); C.sy = 1 - .07 * p; C.hdX = 8 * p; C.hdY = 13 * Math.sin(seg(t, .9, 2.1) * Math.PI * 3) * (1 - seg(t, 1.7, 2.2)); } },
   };
   // Свой трюк каждого. set — куда ведёт w, G — весь питомец целиком
-  const io2 = (t, a, b, c, d) => io(seg(t, a, b)) * (1 - io(seg(t, c, d)));
   const OWN = {
     badger: { own: ACT.glasses },
     owl: { own: { d: 2.3, f(t, C) { const w = io2(t, 0, .34, 1.15, 1.5), push = Math.sin(seg(t, .5, .9) * Math.PI); C.set = { ...hand('R', .56, 1.185 + .03 * push, .52, [-.5, .4, -.75], [.9, -.6, .4], 1, 4), lid: .8 - .25 * push, brow: .6 + .5 * push }; C.w = w; C.hdZ = 13 * Math.sin(seg(t, 0, 1.1) * Math.PI) - 24 * Math.sin(seg(t, 1.15, 2.3) * Math.PI); } } },
@@ -270,6 +284,7 @@ void main(){
       if (T > a.wagAt) { a.wagTo = T + rnd(1, 2.2); a.wagAt = a.wagTo + rnd(1.5, 4); } a.wag += (((T < a.wagTo && calm) || a.state === 'happy' ? 1 : .22) - a.wag) * (1 - Math.exp(-h / .2));
       a.bp += h / (a.state === 'hot' ? .55 : a.state === 'sleepy' ? 4.2 : a.state === 'happy' ? 1.5 : 3); const br = Math.sin(a.bp * 6.2832), gz = C.gaze || [a.gx * (calm ? 1 : .45), a.gy * (calm ? 1 : .45)];
       const vy = (G.y - a.yy) / h; a.yy = G.y; a.vy += (vy - a.vy) * (1 - Math.exp(-h / .05)); const drag = cl(-a.vy * .055, -.20, .24), sw = SWING[a.kind] || 1, cat = a.wag;
+      const fly = a.fly || 0, beat = Math.sin(T * 9.4), bird = a.kind === 'owl' || a.kind === 'toucan';   // заставка: летит и машет
       for (const k of KEYS) {
         let to = M[k] === undefined ? BASE[k] : M[k]; if (C.set && C.set[k] !== undefined) to = mix(to, C.set[k], C.w);
         if (k === 'gx') to += gz[0]; else if (k === 'gy') to += gz[1]; else if (k === 'hdY') to += gz[0] * 17 + (C.hdY || 0); else if (k === 'hdX') to += -gz[1] * 9 + (C.hdX || 0) + (a.state === 'sleepy' ? 5 * br : 0) + (a.state === 'hot' ? 2.2 * br : 0); else if (k === 'hdZ') to += (calm ? a.hz : 0) + (C.hdZ || 0) + (a.state === 'happy' ? 6 * Math.sin(T * 5.2) : 0);
@@ -277,7 +292,7 @@ void main(){
         else if (k === 'RX' || k === 'LX') to += C.hx * sw; else if (k === 'RZ' || k === 'LZ') to += C.hz * sw + Math.min(.20, Math.abs((a.sp[k[0] + 'X'] || { v: 0 }).v) * .055) + (a.state === 'cold' && a.kind !== 'penguin' ? .012 * Math.sin(T * 13 + (k === 'RZ' ? 0 : 3.14)) : 0);
         else if (k === 'RY' || k === 'LY') to += (C.hy + drag) * sw + .008 * br + (a.state === 'happy' && !a.act ? .10 * Math.sin(T * 10.4 + (k === 'RY' ? .8 : 0)) : 0) + (a.state === 'cold' && a.kind === 'penguin' ? .16 * Math.sin(T * 9 + (k === 'RY' ? 0 : 3.14)) : a.state === 'cold' ? .035 * Math.sin(T * 13 + (k === 'RY' ? 0 : 3.14)) : 0);
         else if (k === 'RF' && a.state === 'hot') to += 30 * Math.sin(T * 13);
-        else if (k === 'lL' || k === 'lR') to += -C.legs;
+        else if (k === 'lL' || k === 'lR') to += -C.legs - 24 * fly;
         else if (k === 'tail') to += (15 * a.wag) * Math.sin(T * 9.5); else if (k === 'tip') to += (22 * a.wag) * Math.sin(T * 9.5 - .9);  else if (k === 'open' && a.state === 'hot') to += .12 * br; else if (k === 'open' && a.state === 'cold' && a.kind !== 'penguin') to += .07 * Math.sin(T * 44);
         else if (k === 'lid') { const b = a.bl; to = b < .07 ? 0 : b < .11 ? 0 : to; }
         else if (k === 'hat') to += (C.hat || 0) + cl(-a.vy * .30, 0, 1.6); else if (k === 'hatR') to += (C.hatR || 0);
@@ -287,27 +302,29 @@ void main(){
         else if (k === 'lgA') to += (C.lg || 0) + C.legs * .4 + 1.6 * cat * Math.sin(T * 9); else if (k === 'lgB') to -= (C.lg || 0) - C.legs * .4 + 1.6 * cat * Math.sin(T * 9);
         else if (k === 'chX') to += C.chX || 0; else if (k === 'pitch') to += C.pitch || 0; else if (k === 'curl') to += 10 * Math.sin(T * 1.1);
         if (k === 'eL' || k === 'eR') { to += drag * -60; }
+        if (fly && bird && (k === 'RY' || k === 'LY')) to += (.02 + .34 * beat) * fly; else if (fly && k === 'wing') to += 34 * beat * fly; else if (fly && k === 'wtip') to += 26 * Math.sin(T * 9.4 - 1.1) * fly;
         const s = a.sp[k] || (a.sp[k] = { x: to, v: 0 }), w = FAST[k] || 14, z = SOFT[k] || .62, w2 = k === 'lid' && a.bl < .11 ? 60 : w; s.v += (w2 * w2 * (to - s.x) - 2 * z * w2 * s.v) * h; s.x += s.v * h; out[k] = s.x;
       }
       for (const k in a.fx) a.fx[k] += ((a.state === k ? 1 : 0) - a.fx[k]) * (1 - Math.exp(-h / .3));
       if (T > a.twAt) { a.twAt = T + rnd(1.6, 5); const e = a.sp[Math.random() < .5 ? 'eL' : 'eR']; e.v += 420; }
       const tn = M.tint || BASE.tint; for (let i = 0; i < 3; i++) a.tint[i] += (tn[i] - a.tint[i]) * (1 - Math.exp(-h / .22));
-      out.y = G.y; out.yaw = G.yaw; out.flip = G.flip; out.roll = G.roll; out.tong = G.tong; out.camo = G.camo || (CAMO[a.kind] && (a.fx.hot > .02 && CAMO[a.kind].hot ? [CAMO[a.kind].hot, a.fx.hot * .85, a.kind === 'crab' ? 1e-4 : .5] : a.fx.cold > .02 && CAMO[a.kind].cold ? [CAMO[a.kind].cold, a.fx.cold * (a.kind === 'dragon' ? .5 : a.kind === 'cham' ? .85 : 1), CAMO[a.kind].cold === 'ocean' ? .5 : .42] : null)) || null; a.fire = G.fire; a.bub = G.bub; out.br = br; out.x = G.x + (a.state === 'cold' && a.kind !== 'penguin' ? .008 * Math.sin(T * 58) : 0); out.open = Math.max(0, out.open); out.time = T;
+      out.y = G.y; out.yaw = G.yaw; out.flip = G.flip; out.roll = G.roll; out.tong = G.tong; out.camo = G.camo || (CAMO[a.kind] && (a.fx.hot > .02 && CAMO[a.kind].hot ? [CAMO[a.kind].hot, a.fx.hot * .85, a.kind === 'crab' ? 1e-4 : .5] : a.fx.cold > .02 && CAMO[a.kind].cold ? [CAMO[a.kind].cold, a.fx.cold * (a.kind === 'dragon' ? .8 : a.kind === 'cham' ? .85 : 1), CAMO[a.kind].cold === 'ocean' ? .5 : .42] : null)) || null; a.fire = G.fire; a.bub = G.bub; out.br = br; out.x = G.x + (a.state === 'cold' && a.kind !== 'penguin' ? .008 * Math.sin(T * 58) : 0); out.open = Math.max(0, out.open); out.time = T;
     }
     out.tint = a.tint; return out;
   }
   // Вокруг питомца: пар, снежинки, «z». x, y — точка у ступней, w — рост на экране
-  function fx(g, a, x, y, w) {
+  // own — только от трюка (огонь, пузыри): остальное в игре рисуют частицы страницы. px — размер кадра
+  function fx(g, a, x, y, w, own, px) {
     const T = a.t; g.save(); g.lineCap = 'round';
-    if (a.fx.hot > .02) for (let i = 0; i < 4; i++) { const p = (T * .55 + i / 4) % 1, xx = x + (i - 1.5) * w * .17, yy = y - w * (.97 + p * .20); g.globalAlpha = a.fx.hot * Math.sin(p * Math.PI) * .8; g.strokeStyle = '#ffe3d6'; g.lineWidth = w * .016; g.beginPath(); for (let j = 0; j <= 8; j++) g.lineTo(xx + Math.sin(j * .9 + T * 4 + i) * w * .014, yy - j * w * .012); g.stroke(); }
-    if (a.fx.cold > .02) { for (let i = 0; i < 9; i++) { const p = (T * .22 + i * .137) % 1, s = i & 1 ? 1 : -1, xx = x + s * w * (.36 + (i % 3) * .07) + Math.sin(T * 1.6 + i) * w * .02, yy = y - w * (1.12 - p * .95), r = w * (.016 + (i % 3) * .007); g.globalAlpha = a.fx.cold * Math.sin(p * Math.PI); g.strokeStyle = '#eaf6ff'; g.lineWidth = w * .006; g.save(); g.translate(xx, yy); g.rotate(T * .8 + i); for (let j = 0; j < 3; j++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(r * .55, -r * .3); g.lineTo(r * .75, 0); g.lineTo(r * .55, r * .3); g.stroke(); } g.restore(); }
+    if (!own && a.fx.hot > .02) for (let i = 0; i < 4; i++) { const p = (T * .55 + i / 4) % 1, xx = x + (i - 1.5) * w * .17, yy = y - w * (.97 + p * .20); g.globalAlpha = a.fx.hot * Math.sin(p * Math.PI) * .8; g.strokeStyle = '#ffe3d6'; g.lineWidth = w * .016; g.beginPath(); for (let j = 0; j <= 8; j++) g.lineTo(xx + Math.sin(j * .9 + T * 4 + i) * w * .014, yy - j * w * .012); g.stroke(); }
+    if (!own && a.fx.cold > .02) { for (let i = 0; i < 9; i++) { const p = (T * .22 + i * .137) % 1, s = i & 1 ? 1 : -1, xx = x + s * w * (.36 + (i % 3) * .07) + Math.sin(T * 1.6 + i) * w * .02, yy = y - w * (1.12 - p * .95), r = w * (.016 + (i % 3) * .007); g.globalAlpha = a.fx.cold * Math.sin(p * Math.PI); g.strokeStyle = '#eaf6ff'; g.lineWidth = w * .006; g.save(); g.translate(xx, yy); g.rotate(T * .8 + i); for (let j = 0; j < 3; j++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(r * .55, -r * .3); g.lineTo(r * .75, 0); g.lineTo(r * .55, r * .3); g.stroke(); } g.restore(); }
       const p = (T * .75) % 1; g.globalAlpha = a.fx.cold * Math.sin(p * Math.PI) * .5; g.fillStyle = '#f2f9ff'; [[0, 0, 1], [.05, -.02, .8], [.09, .015, .6]].forEach(q => { g.beginPath(); g.arc(x + w * (.06 + p * .16 + q[0]), y - w * (.445 + p * .03 - q[1]), w * (.015 + p * .035) * q[2], 0, 7); g.fill(); }); }
-    const S = a.p && a.p.spot || {}, P = cv ? cv.width : 0;
+    const S = a.p && a.p.spot || {}, P = px || (cv ? cv.width : 0);
     if (a.fire > .02 && S.mouth) { const [mx, my] = [S.mouth[0] * P, S.mouth[1] * P]; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const p = (T * 1.9 + i / 16) % 1, r = w * (.012 + .085 * p), xx = mx + Math.sin(i * 7.3 + T * 5) * w * .05 * p, yy = my + w * (.02 + .30 * p), q = g.createRadialGradient(xx, yy, 0, xx, yy, r); q.addColorStop(0, p < .35 ? 'rgba(255,240,170,.95)' : 'rgba(255,170,50,.8)'); q.addColorStop(1, 'rgba(255,60,10,0)'); g.globalAlpha = a.fire * (1 - p) * .9; g.fillStyle = q; g.beginPath(); g.arc(xx, yy, r, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; }
     if ((a.bub > .02 || a.bubT > 0) && S.tube) { const [mx, my] = [S.tube[0] * P, S.tube[1] * P]; for (let i = 0; i < 7; i++) { const p = (T * .8 + i / 7) % 1, r = w * (.012 + .016 * ((i * 37) % 10) / 10) * (.5 + p), xx = mx + Math.sin(T * 3 + i * 2) * w * .03 * p + ((i % 3) - 1) * w * .03 * p, yy = my - w * .34 * p; g.globalAlpha = Math.max(a.bub, 0) * (1 - p * p); g.strokeStyle = '#dff6ff'; g.lineWidth = w * .005; g.fillStyle = 'rgba(190,235,255,.22)'; g.beginPath(); g.arc(xx, yy, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(xx - r * .35, yy - r * .4, r * .22, 0, 7); g.fill(); } }
-    if (a.fx.sleepy > .02) for (let i = 0; i < 3; i++) { const p = (T * .32 + i / 3) % 1; g.globalAlpha = a.fx.sleepy * Math.sin(p * Math.PI); g.fillStyle = '#dfe6ff'; g.font = '900 ' + w * (.06 + p * .07) + 'px Nunito, sans-serif'; g.fillText('z', x + w * (.24 + p * .16) + Math.sin(T * 2 + i * 2) * w * .015, y - w * (.86 + p * .3)); }
+    if (!own && a.fx.sleepy > .02) for (let i = 0; i < 3; i++) { const p = (T * .32 + i / 3) % 1; g.globalAlpha = a.fx.sleepy * Math.sin(p * Math.PI); g.fillStyle = '#dfe6ff'; g.font = '900 ' + w * (.06 + p * .07) + 'px Nunito, sans-serif'; g.fillText('z', x + w * (.24 + p * .16) + Math.sin(T * 2 + i * 2) * w * .015, y - w * (.86 + p * .3)); }
     g.restore();
   }
-  return { fx, load, unpack, inflate, pose, skeleton, render, actor, act, live, MOOD, KIND, ACT, OWN, canvas: () => cv, CAM };
+  return { attach, detach, open, fx, load, unpack, inflate, pose, skeleton, render, actor, act, live, MOOD, KIND, ACT, OWN, canvas: () => cv, CAM };
 })();
 if (typeof window !== 'undefined') window.Toy = Toy;

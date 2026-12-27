@@ -34,12 +34,12 @@ def make():
     # Веснушки: светлые пятнышки на панцире и клешнях, цвет — от брюшка, поэтому подходят любому облику
     def blob(c, n, r): n = n / np.linalg.norm(n); v, _, t = sphere(V(0, 0, 0), V(1, 1, 1), 14, 10)[:3]; return c + r * (v - (v @ n)[:, None] * n * .72), np.tile(n, (len(v), 1)) * .8 + v * .2, t
     for x, y, r in ((.44, .945, .040), (.33, 1.015, .030), (.535, .865, .026)):
-        for k in (-1, 1): c = seat(head, x, y, 1e-3); s.T.add(*blob(c * V(k, 1, 1), grad(head, c[None])[0] * V(k, 1, 1), r), 16 * 4, (s.head, s.head, 1.), None, np.tile([-.9, -.9, -.9, .9], (11 * 15, 1)))
+        for k in (-1, 1): c = seat(head, x, y, 1e-3); s.T.add(*blob(c * V(k, 1, 1), grad(head, c[None])[0] * V(k, 1, 1), r), 16 * 4, (s.head, s.head, 1.), None, np.array([-.9, -.9, -.9, .9]))
     for (k, n), b in zip(((-1, 'L'), (1, 'R')), AL):
         for a, l, r in ((.10, .13, .046), (.20, .175, .034), (.03, .05, .028)):
             z0, z1 = -.4, 0.
             for _ in range(30): zm = (z0 + z1) / 2; z0, z1 = (z0, zm) if claw(V(X + a, l, zm)[None])[0] < 0 else (zm, z1)
-            c = V(X + a, l, z1); g = grad(claw, c[None])[0]; W1 = lambda q: q[0] * AX + q[1] * LA + q[2] * Z; s.T.add(*blob((V(.610, .68, .13) + W1(c)) * V(k, 1, 1), W1(g) * V(k, 1, 1), r), 16 * 4, (b + 3, b + 3, 1.), None, np.tile([-.9, -.9, -.9, .9], (11 * 15, 1)))
+            c = V(X + a, l, z1); g = grad(claw, c[None])[0]; W1 = lambda q: q[0] * AX + q[1] * LA + q[2] * Z; s.T.add(*blob((V(.610, .68, .13) + W1(c)) * V(k, 1, 1), W1(g) * V(k, 1, 1), r), 16 * 4, (b + 3, b + 3, 1.), None, np.array([-.9, -.9, -.9, .9]))
     # Бескозырка на левом глазу
     c0 = V(-.275, 1.56, .02); s.shape(lambda p: smin(ell(p, c0 + V(0, .115, 0), V(.150, .110, .150)), smax(cyl(p, c0 + V(0, .055, 0), .215, .215, .062, .03), -cyl(p, c0 + V(0, .10, 0), .165, .165, .05, .01), .02), .03), c0 - V(.26, .06, .26), c0 + V(.26, .30, .26), .020, 'cap', HAT, .12)
     s.shape(lambda p: cyl(p, c0 + V(0, -.018, 0), .176, .176, .034, .012), c0 - V(.22, .08, .22), c0 + V(.22, .06, .22), .020, 'band', HAT, .3)

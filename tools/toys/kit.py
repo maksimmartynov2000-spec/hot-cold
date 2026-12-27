@@ -58,7 +58,7 @@ class Rig:
     def hard(s, bone, c, r, two=False):
         for k in ((1, -1) if two else (1,)): s.solid.append([bone, *[round(float(x), 4) for x in V(*c) * V(k, 1, 1)], *[round(float(x), 4) for x in r]])
     def save(s, colors, looks=None, **face):
-        s.T.save(s.name, dict(floor=-.12, bones=s.bones, parent=s.parent, pivot=s.pivot, drive=s.drive, arms=s.arms, solid=s.solid, accents=s.acc, colors=colors, looks=looks or {}, **face, **s.meta)); return s.sdf
+        s.T.save(s.name + ('-s' if LOD > 1 else ''), dict(floor=-.12, bones=s.bones, parent=s.parent, pivot=s.pivot, drive=s.drive, arms=s.arms, solid=s.solid, accents=s.acc, colors=colors, looks=looks or {}, **face, **s.meta)); return s.sdf
 
 def cyl(p, c, rx, rz, h, r=.02):
     """Стоячий эллиптический цилиндр: полуоси, полувысота, скругление"""

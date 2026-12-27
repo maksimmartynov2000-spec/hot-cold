@@ -26,7 +26,7 @@ def make():
         b0, b1, w = near({s.hips: ell(v, V(0, .44, 0), V(.32, .28, .28)), s.chest: ell(v, V(0, .84, 0), V(.27, .26, .22)), **dict(zip((LL, LR), halves(v, leg(mirror(v)) + .01)))}, .05); x = step(.20, .50, v[:, 0]); t = (tail(v) < .03) & (v[:, 0] > .20); return np.where(t, s.hips, b0), np.where(t, TL, b1), np.where(t, 1 - x, w)
     s.skin(body, (-.44, -.14, -.52), (.80, 1.24, .42), .024, bw, lambda v: (-.2, bell(v), -.2, -.2), 0, 0, both)
     c = curve(TP[3:], 72); u = np.linspace(0, 1, 72); rr = np.interp(u, np.linspace(0, 1, len(TP) - 3), TR2[3:]) + .002; v, n, t = tube(c, np.append(rr[:-1], .030), 16); v = np.concatenate([v]); u = np.repeat(u, 17); x, y = step(.20, .50, v[:, 0]), step(.14, .46, u); o = u < .14
-    s.T.add(v, n, t, 0, (np.where(o, s.hips, TL), np.where(o, TL, TT), np.where(o, 1 - x, 1 - y)), shade(lambda p: np.minimum(both(p), chain(p, TP[5:], TR2[5:], .001)), v, n, .2), np.full((len(v), 4), -.9)); s.T.add(*sphere(TP[-1], np.full(3, .047), 14, 10)[:3], 0, (TT, TT, 1.), None, np.full((15 * 11, 4), -.9))
+    s.T.add(v, n, t, 0, (np.where(o, s.hips, TL), np.where(o, TL, TT), np.where(o, 1 - x, 1 - y)), shade(lambda p: np.minimum(both(p), chain(p, TP[5:], TR2[5:], .001)), v, n, .2), np.full((len(v), 4), -.9)); s.T.add(*sphere(TP[-1], np.full(3, .047), 14, 10)[:3], 0, (TT, TT, 1.), None, np.full(4, -.9))
     L1, L2 = .26, .26; r = (.110, .120, .098, .06); AX = (.62, -.785, 0); AL = [s.arm(n, k, (.300, .865, .02), AX, L1, L2, r) for k, n in ((-1, 'L'), (1, 'R'))]
     def arm(p):
         d = cap(p, V(-.02, 0, 0), V(L1, 0, 0), .120, .104); d = smin(d, cap(p, V(L1, 0, 0), V(L1 + L2 - .03, 0, 0), .104, .084), .05); h = ell(p, V(.540, 0, 0), V(.092, .092, .070))

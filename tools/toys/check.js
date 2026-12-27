@@ -1,7 +1,7 @@
 // Не проходит ли лапа сквозь тело: каждая точка сетки лап против формы головы и туловища, кадр за кадром.
 //   python3 tools/toys/build.py badger --solid && node tools/toys/check.js badger
 const fs = require('fs'), path = require('path'), name = process.argv[2] || 'badger', F = e => path.join(__dirname, name + e);
-global.window = undefined; const Toy = new Function(fs.readFileSync(path.join(__dirname, 'toy.js'), 'utf8') + ';return Toy')();
+global.window = undefined; const Toy = new Function(fs.readFileSync(path.join(__dirname, '../../js/toy.js'), 'utf8') + ';return Toy')();
 const meta = JSON.parse(fs.readFileSync(F('.json'))), bin = fs.readFileSync(F('.bin')), T = { meta }, sol = fs.readFileSync(F('.solid.bin')), N = [97, 101, 81], LO = [-1.2, -.3, -1], ST = [2.4 / 96, 2.5 / 100, 2 / 80], G = new Float32Array(sol.buffer, sol.byteOffset, sol.length / 4), HALF = G.length / 2;
 const field = (k, p) => { const f = [0, 1, 2].map(i => Math.max(0, Math.min(N[i] - 1.001, (p[i] - LO[i]) / ST[i]))), a = f.map(Math.floor), t = f.map((x, i) => x - a[i]); let s = 0; for (let c = 0; c < 8; c++) { const o = [c & 1, c >> 1 & 1, c >> 2]; s += G[k * HALF + ((a[0] + o[0]) * N[1] + a[1] + o[1]) * N[2] + a[2] + o[2]] * o.reduce((m, x, i) => m * (x ? t[i] : 1 - t[i]), 1); } return s; };
 const inv = (m, p) => { const s2 = m[0] ** 2 + m[4] ** 2 + m[8] ** 2, d = [p[0] - m[3], p[1] - m[7], p[2] - m[11]]; return [0, 1, 2].map(i => (m[i] * d[0] + m[4 + i] * d[1] + m[8 + i] * d[2]) / s2); };
