@@ -1,7 +1,7 @@
 from kit import *
 
 def make():
-    s = Rig('penguin', ['beak', 'tongue', 'foot', 'cap', 'band', 'metal', 'nose'], waist=(0, .50, 0), neck=(0, .96, -.02), ball=[0, 1.24, 0, .50], cheek=[.315, 1.115, .105, .070], cheekUp=[.29, 1.05, .15, .10], eye=[.80, .40, -.2], blush=2.2)
+    s = Rig('penguin', ['beak', 'tongue', 'foot', 'cap', 'band', 'metal', 'nose'], waist=(0, .50, 0), neck=(0, .96, -.02), ball=[0, 1.24, 0, .50], cheek=[.250, 1.105, .075, .052], cheekUp=[.26, 1.05, .15, .10], eye=[.80, .40, -.2], blush=2.2)
     SK, JAW = (V(0, 1.24, 0), V(.480, .450, .44)), (V(0, 1.02, .03), V(.445, .27, .40)); BEL, CHS = (V(0, .43, .01), V(.565, .51, .485)), (V(0, .78, 0), V(.500, .38, .43))
     head = lambda p: smin(ell(p, *SK), ell(p, *JAW), .12); E = seat(head, .200, 1.272, .130)
     TA, TB = V(0, .12, -.36), V(0, .02, -.66)
