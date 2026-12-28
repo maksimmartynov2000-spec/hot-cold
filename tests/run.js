@@ -5444,7 +5444,7 @@ async function testProgress(browser) {
   const qMig = fs.readdirSync(migDir).sort().reverse().map(f => fs.readFileSync(path.join(migDir, f), 'utf8'))
     .find(x => /function quest_pool\(\)/.test(x));
   const dbQuests = [...qMig.match(/create or replace function quest_pool\(\)[\s\S]*?\$\$;/)[0].matchAll(/'([a-z_0-9]+)'/g)].map(m => m[1]);
-  check('достижения: 71 код лестницами, те же, что в базе, в том же порядке', js.ach.length === 71 && js.ach.join() === dbAch.join(), js.ach.join() + ' / ' + dbAch.join());
+  check('достижения: 64 кода лестницами, те же, что в базе, в том же порядке', js.ach.length === 64 && js.ach.join() === dbAch.join(), js.ach.join() + ' / ' + dbAch.join());
   check('иконки за серию — те же, что в базе', js.icons.join() === dbIcons.join(), js.icons.join() + ' / ' + dbIcons.join());
   check('у каждого задания из базы есть текст, лишних нет', dbQuests.length === 9 && dbQuests.every(c => js.q.includes(c)) &&
     js.q.length === 9, dbQuests.join() + ' / ' + js.q.join());
@@ -5488,8 +5488,8 @@ async function testProgress(browser) {
     wins: (document.querySelector('#pfAchGrid .lad-row[data-ladder="wins"]') || {}).textContent || '' }));
   check('профиль: серия заданий и лучшая', pf.streakShown && pf.streak === '📅 Серия заданий: 3 дн. · лучшая 4', pf.streak);
   // Лиг нет (миграция 062): их лестница и ступени — только у того, кто их получил
-  check('профиль: «🏅 Достижения: 2 из 66», по строке на лестницу со ступенью, лиг нет',
-    pf.head === '🏅 Достижения: 2 из 66' && pf.rows.join() === 'wins:1,games:0,streak:0,firstTry:0,modes:0,quests:0,run:0,friends:0,rivals:0,tutorial:1,advStars:0,advWorlds:0,advGold:0',
+  check('профиль: «🏅 Достижения: 2 из 59», по строке на лестницу со ступенью, лиг нет',
+    pf.head === '🏅 Достижения: 2 из 59' && pf.rows.join() === 'wins:1,games:0,streak:0,firstTry:0,modes:0,quests:0,run:0,friends:0,rivals:0,tutorial:1,advStars:0,advWorlds:0,advGold:0',
     JSON.stringify(pf));
   check('победы — «Победы», без «онлайн»', /Победы ·/.test(pf.wins) && !/онлайн/i.test(pf.wins), pf.wins);
   check('у лестницы — что открыто и что дальше', /Первая победа/.test(pf.wins) && /Дальше: 5 побед/.test(pf.wins), pf.wins);
@@ -5531,8 +5531,8 @@ async function testProgress(browser) {
     return { streak: document.getElementById('pfStreak').classList.contains('hidden'),
       quests: !!document.querySelector('#pfAchGrid .lad-row[data-ladder="quests"]'), head: document.getElementById('tAchHead').textContent,
       fire: !!document.querySelector('#avGrid .av-tile[data-icon="🔥"]'), rocket: !!document.querySelector('#avGrid .av-tile[data-icon="🚀"]') }; });
-  check('задания спрятаны — в профиле ни серии, ни её лестницы, «2 из 60»; иконка 🔥 (своя) есть, закрытой 🚀 нет',
-    hid.streak && !hid.quests && hid.head === '🏅 Достижения: 2 из 60' && hid.fire && !hid.rocket, JSON.stringify(hid));
+  check('задания спрятаны — в профиле ни серии, ни её лестницы, «2 из 53»; иконка 🔥 (своя) есть, закрытой 🚀 нет',
+    hid.streak && !hid.quests && hid.head === '🏅 Достижения: 2 из 53' && hid.fire && !hid.rocket, JSON.stringify(hid));
   await page.click('#tProfileDone');
   await page.context().close();
 
@@ -6040,7 +6040,7 @@ async function testBonusGuide(browser) {
   await done(page);
 }
 
-// Приключение: карта из 50 соперников, особенности, сложность, прогресс,
+// Приключение: карта, особенности соперников, сложность, прогресс,
 // иконки боссов
 async function testAdventure(browser) {
   console.log('\nПриключение');
@@ -6061,7 +6061,7 @@ async function testAdventure(browser) {
     buttons: document.querySelectorAll('#advMap button.adv-tile').length,
     diff: (document.querySelector('#advDiff .ad-btn.on') || {}).dataset.diff }));
   const nWorlds = await page.evaluate(() => ADV_WORLDS.length);
-  check('карта — тропа: у каждого мира кружок на каждого из 10 соперников', map.shown && map.worlds === nWorlds && nWorlds >= 15 &&
+  check('карта — тропа: у каждого мира кружок на каждого из 10 соперников', map.shown && map.worlds === nWorlds && nWorlds === 10 &&
     map.paths === nWorlds && map.tiles === nWorlds * 10, JSON.stringify(map).slice(0, 300));
   // В открытом мире будущие соперники — тёмные силуэты, в закрытых — «?»
   check('открыт только первый, дальше силуэты и загадки «?», боссы видны под замком', map.next.join() === '0' &&
