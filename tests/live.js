@@ -151,7 +151,9 @@ function serve() {
     let worst = 0; const look = async (n, ms) => { for (let i = 0; i < n; i++) { await page.waitForTimeout(ms); worst = Math.max(worst, await page.evaluate(() => __black())); } };
     await look(8, 250);
     check('портрет соперника лёг в видеопамять с третьего раза — живой', await page.waitForFunction(() => document.querySelector('#screenMode .adv-face.live .face-cv'), null, { timeout: 8000 }).then(() => true, () => false));
-    await page.evaluate(() => openShop('pet')); await look(10, 250);
+    // Карточки магазина крупные: чтобы все восемь были на экране сразу, экран — шире, витрина — прокручена
+    await page.setViewportSize({ width: 600, height: 1100 });
+    await page.evaluate(() => openShop('pet').then(() => { document.getElementById('shopScroll').scrollTop = 240; })); await look(10, 250);
     await page.waitForFunction(() => document.querySelector('#shopGrid .pet[data-pet="shrimp"].live'), null, { timeout: 9000 }).catch(() => {});
     const r = await page.evaluate(() => Object.fromEntries(['crab', 'shrimp', 'owl'].map(k => { const e = document.querySelector('#shopGrid .pet[data-pet="' + k + '"]'); return [k, !!e.querySelector('.pet-cv') + ' ' + getComputedStyle(e.querySelector('img.pet-img')).visibility]; })));
     check('не легло в видеопамять — чёрного квадрата нет ни в одном кадре', worst < .05, 'доля чёрного: ' + worst);
@@ -327,6 +329,8 @@ check('смена эмоции — без рывка: за кадр ни оди�
       const velvet = () => { const c = pet.querySelector('.pet-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, x = 0, y = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > 110 && d[i + 2] > d[i + 1] + 70 && d[i] > d[i + 1] + 30) { n++; x += i / 4 % c.width; y += Math.floor(i / 4 / c.width); }
         return { n, x: n ? x / n / c.width : 0, y: n ? y / n / c.height : 0 }; };
+      // Картинка короны грузится отдельно: на загруженной машине — на долю секунды позже питомца
+      for (let i = 0; i < 40 && !velvet().n; i++) await wait(100);
       const seen = []; for (let i = 0; i < 14; i++) { await wait(170); seen.push(velvet()); }
       const still = getComputedStyle(document.querySelector('.fin-crown')).opacity;
       delete pet.dataset.crown; await wait(400); const bare = velvet().n;

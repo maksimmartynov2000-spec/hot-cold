@@ -3118,8 +3118,8 @@ async function testFriendChat(browser) {
     msgs: [...document.querySelectorAll('.chat-msg')].map(e => ({
       code: e.dataset.code, mine: e.classList.contains('mine'), text: e.textContent
     })),
-    pad: [...document.querySelectorAll('#chatPad button')].map(b => b.dataset.code),
-    texts: [...document.querySelectorAll('#chatPad button')].map(b => b.textContent)
+    pad: [...document.querySelectorAll('#chatPad button[data-code]')].map(b => b.dataset.code),
+    texts: [...document.querySelectorAll('#chatPad button[data-code]')].map(b => b.textContent)
   }));
   check('переписка открылась и названа по имени',
     chat.open && chat.who === 'Кира', chat.who);
@@ -6816,16 +6816,16 @@ async function testShop(browser) {
     sel: document.querySelector('#shopTabs .sh-tab.sel').textContent, bundles: document.querySelectorAll('#shopGrid .sh-bundle').length,
     heads: [...document.querySelectorAll('#shopGrid .sh-head b')].map(h => h.textContent).join('|'),
     empty: document.querySelectorAll('#shopGrid .sh-empty').length }));
-  check('четыре раздела, открыта «Витрина»: восемь наборов, товаров дня без базы 063 нет',
-    front.tabs === '🛍️Витрина|🐾Питомцы|🎨Профиль|🎮Игра' && front.sel === '🛍️Витрина' &&
-    front.bundles === 8 && front.heads === '🎁 Наборы' && !front.empty, JSON.stringify(front));
-  // Внутри раздела — свои вкладки: вместе они ровно те одиннадцать, что были
+  check('пять разделов, открыта «Витрина»: двенадцать наборов, товаров дня без базы 063 нет',
+    front.tabs === '🛍️Витрина|🐾Питомцы|🏠Места|🎨Профиль|🎮Игра' && front.sel === '🛍️Витрина' &&
+    front.bundles === 12 && front.heads === '🎁 Наборы' && !front.empty, JSON.stringify(front));
+  // Внутри раздела — свои вкладки: у «Витрины» и «Мест» их нет
   const subs = await page.evaluate(() => { const out = [];
-    for (let i = 1; i <= 4; i++) { document.querySelector('#shopTabs .sh-tab:nth-child(' + i + ')').click();
+    for (let i = 1; i <= 5; i++) { document.querySelector('#shopTabs .sh-tab:nth-child(' + i + ')').click();
       out.push([...document.querySelectorAll('#shopSubs:not(.hidden) .sh-sub')].map(b => b.textContent).join('|')); }
     return out; });
-  check('вкладки внутри разделов: питомцы, профиль, игра', subs.join(' / ') === ' / Питомцы|Облики|Ауры / Иконки|Рамки|Фоны|Титулы / Фразы|Градусники|Победа', subs.join(' / '));
-  await page.click('#shopTabs .sh-tab:nth-child(3)');
+  check('вкладки внутри разделов: питомцы, профиль, игра', subs.join(' / ') === ' / Питомцы|Облики|Ауры /  / Иконки|Рамки|Фоны|Титулы / Стили боя|Наклейки|Фразы|Градусники|Победа', subs.join(' / '));
+  await page.click('#shopTabs .sh-tab:nth-child(4)');
   await page.waitForTimeout(150);
   const shop = await page.evaluate(() => ({ shown: !document.getElementById('shopModal').classList.contains('hidden'),
     wallet: [...document.querySelectorAll('#shopWallet .sw-chip')].map(c => c.textContent).join('|'),
@@ -6895,7 +6895,7 @@ async function testShop(browser) {
     }
     return out;
   });
-  check('рамок 8, фонов 8, титулов 10, фраз 8', kinds.frameCount === 8 && kinds.colorCount === 8 && kinds.titleCount === 10 && kinds.phraseCount === 8,
+  check('рамок 14, фонов 8, титулов 10, фраз 8', kinds.frameCount === 14 && kinds.colorCount === 8 && kinds.titleCount === 10 && kinds.phraseCount === 8,
     JSON.stringify(kinds));
   check('купил рамку, фон, титул и фразу; у фразы нет «Надеть»', ['leaf', 'grad-mint', 'thinker', 'bingo', 'galaxy'].every(c => /Куплено/.test(kinds[c])) &&
     kinds.bingoBtn === 'hidden' && kinds.leafBtn === 'Надето ✓', JSON.stringify(kinds));
@@ -6941,7 +6941,7 @@ async function testShop(browser) {
     return { note: document.getElementById('shopNote').textContent, btn: document.getElementById('siBuy').textContent,
       off: document.getElementById('siBuy').disabled, login: !!document.querySelector('#shopNote .btn'), deals, bundles }; });
   check('без входа: витрина видна, купить — после входа', /после входа/.test(g.note) && g.btn === 'Войти' && !g.off && g.login, JSON.stringify(g));
-  check('без входа: товары дня — «после входа», наборы видны', /после входа/.test(g.deals) && g.bundles === 8, JSON.stringify(g));
+  check('без входа: товары дня — «после входа», наборы видны', /после входа/.test(g.deals) && g.bundles === 12, JSON.stringify(g));
   await guest.context().close();
   // Тексты на всех языках, рисунки, рамки, фоны
   const p2 = await newGame(browser, {});
@@ -6949,18 +6949,18 @@ async function testShop(browser) {
   const tr = await p2.evaluate(() => LANGS.map(l => l.id).map(l => {
     const S = i18n[l].shop, P = i18n[l].pass;
     const names = { icon: S.icons, color: S.colors, frame: P.frames, title: P.titles, pet: i18n[l].pets.names, gear: S.gear,
-      thermo: S.thermos, winfx: S.winfxs, phrase: i18n[l].say };
+      thermo: S.thermos, winfx: S.winfxs, phrase: i18n[l].say, place: S.places, board: S.boards, sticker: i18n[l].pets.names };
     const miss = SHOP_ITEMS.filter(it => it.kind === 'skin' ? !i18n[l].pets.skins[it.code.slice(it.code.indexOf('_') + 1)] : !names[it.kind][it.code]);
     const keys = ['title', 'coinsName', 'gemsName', 'toastCoins', 'toastGems', 'worn', 'owned', 'guest', 'login', 'off', 'today', 'earnHead',
       'trophy', 'rare', 'phraseHint', 'wornBtn', 'wear', 'buyFor', 'notEnough', 'back', 'notEnoughShort', 'bought', 'where', 'more',
       'close', 'coinsHow', 'coinsHowNoQuests', 'gemsHow', 'earnQuest', 'deals', 'dealsLeft', 'hm', 'mins', 'dealsGuest', 'dealsNone',
       'bundles', 'bundlesSub', 'bundleHint', 'bundleOwned', 'bundle', 'buyBundle', 'unwear', 'preview', 'gearHint', 'gearNoPet',
-      'gearFor', 'gearAll', 'skinHint', 'petFirst', 'forAll', 'petLockedShort', 'thermoHint', 'winfxHint'];
+      'gearFor', 'gearAll', 'placeHint', 'boardHint', 'stickerHint', 'pick', 'unpick', 'picked', 'fresh', 'look', 'now', 'skinHint', 'petFirst', 'forAll', 'petLockedShort', 'thermoHint', 'winfxHint'];
     const Pp = i18n[l].pets, petKeys = ['star', 'skinsHead', 'skinPlain', 'skinShop', 'hero', 'level', 'lv', 'xp', 'xpHow', 'maxLevel', 'tricksHead',
       'gearHead', 'gearShop', 'withYou', 'takeWith', 'cardNone', 'cardNoneSub', 'cardNext', 'vizPet', 'gearNone'];
     return l + ':' + (miss.length + keys.filter(k => !S[k]).length + SHOP_KINDS.filter(k => !S.tabs[k]).length +
       petKeys.filter(k => !Pp[k]).length + PETS.filter(k => !Pp.names[k] || !Pp.who[k]).length + PET_TRICKS.filter(x => !Pp.tricks[x.code]).length +
-      SHOP_RARS.filter(r => !S.rarity[r]).length + ['pet', 'skin', 'gear', 'thermo', 'winfx'].filter(k => !S.kindNames[k]).length +
+      SHOP_RARS.filter(r => !S.rarity[r]).length + ['pet', 'skin', 'gear', 'thermo', 'winfx', 'place', 'board', 'sticker'].filter(k => !S.kindNames[k]).length + STICKER_MOODS.concat('tab', 'get').filter(k => !i18n[l].stickers[k]).length +
       PET_SLOTS.filter(k => !S.slots[k]).length + SHOP_BUNDLES.filter(b => !S.bundleNames[b.code]).length +
       (S.earn.length === 8 ? 0 : 1) + (i18n[l].navShop ? 0 : 1));
   }).join());
@@ -7037,13 +7037,13 @@ async function testPets(browser) {
   check('товары дня: −40 %, −25 %, −15 %, старая цена зачёркнута, «новые через 5 ч 12 мин»',
     front.deals === 'shop-05:−40%:160 🪙 96 🪙|aura_star:−25%:900 🪙 675 🪙|lucky:−15%:150 🪙 128 🪙' &&
     front.heads === '🔥 Товары дняновые через 5 ч 12 мин|🎁 Наборыдешевле, чем по отдельности', JSON.stringify(front));
-  check('наборы: питомец и две его ауры со скидкой 20 % (как в базе: 1160, 1200, 1160, 1240, 1200, 1240, 1280, 1160)',
-    front.bundles === 'set_badger:1450 🪙1160 🪙|set_owl:1500 🪙1200 🪙|set_toucan:1450 🪙1160 🪙|set_cham:1550 🪙1240 🪙|set_crab:1500 🪙1200 🪙|set_penguin:1550 🪙1240 🪙|set_dragon:1600 🪙1280 🪙|set_shrimp:1450 🪙1160 🪙',
+  check('наборы: четыре по темам, затем питомец и две его ауры, скидка 20 % (как в базе: 800, 800, 760, 49 💎, 1160, 1200, 1160, 1240, 1200, 1240, 1280, 1160)',
+    front.bundles === 'set_ice:1000 🪙800 🪙|set_candy:1000 🪙800 🪙|set_sea:950 🪙760 🪙|set_space:61 💎49 💎|set_badger:1450 🪙1160 🪙|set_owl:1500 🪙1200 🪙|set_toucan:1450 🪙1160 🪙|set_cham:1550 🪙1240 🪙|set_crab:1500 🪙1200 🪙|set_penguin:1550 🪙1240 🪙|set_dragon:1600 🪙1280 🪙|set_shrimp:1450 🪙1160 🪙',
     front.bundles);
   // Без цены от базы магазин считает так же
   const fallback = await page.evaluate(() => { const saved = petLook.bundles; petLook.bundles = null;
     const r = SHOP_BUNDLES.map(b => shopBundlePrice(b)).join(); petLook.bundles = saved; return r; });
-  check('цена набора в игре считается так же, как в базе', fallback === '1160,1200,1160,1240,1200,1240,1280,1160', fallback);
+  check('цена набора в игре считается так же, как в базе', fallback === '1160,1200,1160,1240,1200,1240,1280,1160,800,800,760,49', fallback);
   // Товар дня — со скидкой
   await page.click('#shopGrid .sh-item[data-code="shop-05"]');
   await page.waitForTimeout(150);
@@ -7575,6 +7575,107 @@ async function testStreakPay(browser) {
   const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => { const P = i18n[l].pass;
     return l + ':' + (['payHead', 'payIcon', 'payNext'].filter(k => !P[k]).length + (/\{n\}/.test(P.payHead) && /\{name\}/.test(P.payIcon) && /\{p\}/.test(P.payNext) ? 0 : 1)); }).join());
   check('тексты награды за день — на 7 языках, подстановки на месте', tr === LANGS7.map(l => l + ':0').join(), tr);
+  await page.context().close();
+}
+
+// Большой магазин (миграция 070): витрина с примеркой, места для питомца, стили
+// боя, наклейки в партии и в переписке, движущиеся рамки, новые эффекты победы
+async function testShopBig(browser) {
+  console.log('\nБольшой магазин: места, стили боя, наклейки, витрина, рамки и эффекты');
+  const fs = require('fs'), path = require('path');
+  const page = await newGame(browser, { user: 'Максим' });
+  await page.evaluate(async () => {
+    window.__online = { day: '2026-12-28', played: false, chestOpened: false, chest: null, streak: 0, bestStreak: 0, freezeLeft: true,
+      season: '2026-12', xp: 0, levelXp: 100, maxLevel: 30, seasonLeft: 86400, rewards: [], streakRewards: [], owned: [{ kind: 'pet', code: 'owl' }], frame: null, title: null };
+    window.__wallet = { coins: 3000, gems: 60, today: 0, cap: 600 };
+    window.__look = { pet: 'owl', gear: {}, xp: {}, thermo: null, winfx: null, dealsLeft: 3600, deals: [] };
+    tutSave({ done: [1, 2, 3], skipped: true, veteran: true });
+    await loadOnlineInfo(); showScreen('mode'); await loadLook();
+  });
+  // Витрина: пять новинок разных видов, лист открывает свою вещь
+  await page.evaluate(() => openShop('deals'));
+  await page.waitForTimeout(400);
+  const show = await page.evaluate(() => ({ kinds: [...document.querySelectorAll('#shopShow .sh-slide')].map(b => b.dataset.show.split(':')[0]).join(),
+    prices: [...document.querySelectorAll('#shopShow .ss-plate em')].every(e => /\d+ (🪙|💎)/.test(e.textContent)), pet: !!document.querySelector('#shopShow .sh-slide .place + .sha-pet .pet-owl') }));
+  check('витрина: место со своим филином, стиль боя, наклейки, рамка, эффект — с ценами', show.kinds === 'place,board,sticker,frame,winfx' && show.prices && show.pet, JSON.stringify(show));
+  const open = await page.evaluate(() => { const b = document.querySelector('#shopShow .sh-slide'), code = b.dataset.show.split(':')[1]; b.click();
+    const r = document.getElementById('siName').textContent === shopName('place', code) && !!document.querySelector('#siArt .place') && !!document.querySelector('#siArt .pet-owl'); closeShopItem(); return r; });
+  check('лист витрины открывает примерку: место и свой питомец в нём', open);
+  // «Новое» — до 1 февраля 2027 года и только на новинках
+  const fresh = await page.evaluate(() => { const was = Date.now, n = d => { Date.now = () => new Date(d).getTime(); shopKind = 'place'; renderShop(); const a = document.querySelectorAll('#shopGrid .sh-new').length; shopKind = 'title'; renderShop(); const b = document.querySelectorAll('#shopGrid .sh-new').length; Date.now = was; return a + '/' + b; };
+    return n('2026-12-30T00:00:00Z') + ' ' + n('2027-02-02T00:00:00Z'); });
+  check('отметка «Новое»: на восьми местах, не на старых титулах, в феврале гаснет сама', fresh === '8/0 0/0', fresh);
+  // Место: первое купленное выбирается само и видно на главном экране
+  await page.evaluate(async () => { shopKind = 'place'; renderShop(); openShopItem('place', 'igloo'); await shopBuy('place', 'igloo'); });
+  const p1 = await page.evaluate(() => ({ btn: document.getElementById('siBuy').textContent, price: document.getElementById('siPrice').textContent, hero: heroKey.split('|').slice(0, 2).join(), live: !!document.querySelector('#heroBg .pv'), coins: window.__wallet.coins }));
+  check('место куплено за 400 🪙, выбрано само, кнопка «Вернуть обычное», на главном экране — оно, и в нём есть движение', p1.btn === 'Вернуть обычное' && p1.price === 'Выбрано' && p1.hero === 'place,igloo' && p1.live && p1.coins === 2600, JSON.stringify(p1));
+  const motion = await page.evaluate(() => { const st = () => [...new Set(document.getElementById('heroBg').getAnimations({ subtree: true }).filter(a => a.effect.target.closest('.pv')).map(a => a.playState))].join();
+    const wins = [...document.querySelectorAll('.modal-backdrop:not(.hidden)')], under = st(); wins.forEach(m => m.classList.add('hidden')); const open = st(); wins.forEach(m => m.classList.remove('hidden')); return under + '/' + open; });
+  check('место под открытым окном стоит, без окна — движется', motion === 'paused/running', motion);
+  const p2 = await page.evaluate(async () => { await shopBuy('place', 'treehouse').catch(() => {}); openShopItem('place', 'treehouse'); const btn = document.getElementById('siBuy').textContent;
+    await shopWear('place', 'treehouse', false); const on = myPlace(), sent = window.__look.place; await shopWear('place', 'treehouse', true); return { btn, on, sent, off: myPlace(), base: window.__look.place }; });
+  check('второе место — «Выбрать», ушло в базу; «Вернуть обычное» возвращает поляну', p2.btn === 'Выбрать' && p2.on === 'treehouse' && p2.sent === 'treehouse' && !p2.off && p2.base === null, JSON.stringify(p2));
+  check('чужое место не выбрать', await page.evaluate(() => friendRpc('set_place', { p_code: 'space' }).then(() => 'можно', e => e.message)) === 'place_locked');
+  // Стиль боя: на примерке кнопки нажимаются, куплен — кнопки боя в нём
+  await page.evaluate(() => { closeShopItem(); openShopItem('board', 'ice'); });
+  const tryOn = await page.evaluate(() => { const k = n => document.querySelector('#siArt .key-' + n).click(), num = () => document.querySelector('#siArt .bd-num').textContent;
+    k(0); const zero = num(); k(4); k(2); const two = num(), left = document.querySelector('#siArt .bd-line i:last-child').style.left; k('del'); const del = num(); k('del'); return [zero, two, left, del, num()].join(); });
+  check('примерка стиля боя: цифры набираются, точка встаёт на прямую, «стереть» стирает', tryOn === '?,42,42%,4,?', tryOn);
+  await page.evaluate(async () => { await shopBuy('board', 'ice'); closeShopItem(); closeShop(); openSetup('solo'); startFromSetup(); keysWanted = true; renderKeypad(); });
+  await page.waitForTimeout(300);
+  const bd = await page.evaluate(() => { const st = e => getComputedStyle(e), key = document.querySelector('#keypad .key-5'); const on = st(key).backgroundImage + st(key).backgroundColor, code = document.body.dataset.board;
+    petLook.board = null; applyBoard(); const off = st(key).backgroundImage + st(key).backgroundColor; petLook.board = 'ice'; applyBoard(); return { code, same: on === off, off: document.body.dataset.board }; });
+  check('в партии кнопки — изо льда, без стиля — обычные', bd.code === 'ice' && !bd.same && bd.off === 'ice', JSON.stringify(bd));
+  // Примерка другого стиля не берёт цветов у надетого
+  const clean = await page.evaluate(() => { const look = () => SHOP_ITEMS.filter(i => i.kind === 'board').map(i => { openShopItem('board', i.code); const k = getComputedStyle(document.querySelector('#siArt .key-5')), l = getComputedStyle(document.querySelector('#siArt .bd-line'), '::before'); return [k.background, k.color, k.textShadow, k.boxShadow, l.background, l.boxShadow].join(); }).join('|');
+    const out = []; applyBoard(null); const plain = look(); ['ice', 'lava', 'neon', 'candy'].forEach(c => { applyBoard(c); if (look() !== plain) out.push(c); }); applyBoard(); closeShopItem(); return out.join(); });
+  check('примерка стиля боя одинакова, какой бы ни был надет', clean === '', clean);
+  await page.evaluate(() => quitToMenu());
+  // Движущаяся рамка — вокруг кружка везде, где он нарисован; у прежних рамок её нет
+  const fr = await page.evaluate(async () => { const el = document.createElement('span'); el.className = 'avatar'; document.body.appendChild(el);
+    await shopBuy('frame', 'flame').catch(() => {}); await chooseStyle('frame', 'flame'); openLogoutModal(); const mine = !!document.querySelector('#pfAvatar .fr-art.fa-flame'); closeLogoutModal(); el.remove();
+    return { mine, old: frameArtHtml('leaf') + frameArtHtml(null), all: SHOP_NEW.frame.every(c => frameArtHtml(c)) }; });
+  check('живая рамка «Пламя» — вокруг своего кружка в профиле, у прежних рамок её нет', fr.mine && fr.old === '' && fr.all, JSON.stringify(fr));
+  // Эффекты победы: каждый рисует своё и сам за собой убирает
+  const fx = await page.evaluate(() => { const bad = []; SHOP_ITEMS.filter(i => i.kind === 'winfx').forEach(i => { playWinFx(i.code, false); const w = document.querySelector('.winfx.winfx-' + i.code); if (!w || !w.children.length) bad.push(i.code); if (!winFxArtHtml(i.code)) bad.push(i.code + ' без картинки'); if (w) w.remove(); }); return bad; });
+  check('эффектов победы десять, у каждого — движение и картинка', !fx.length, fx.join());
+  // Наклейки: без наборов — кнопка в магазин, с набором — восемь картинок
+  await page.evaluate(() => { window.__friends = [{ username: 'Кира', relation: 'friend' }]; window.__talk = { 'Кира': [{ id: 1, mine: false, code: 'st-dragon-win', ago: 60 }] }; openChat('Кира'); });
+  await page.waitForTimeout(400);
+  const c1 = await page.evaluate(() => ({ img: (document.querySelector('.chat-msg.sticker .stk') || {}).getAttribute('src'), alt: document.querySelector('.chat-msg .stk').alt, shut: document.getElementById('chatStickers').classList.contains('hidden') }));
+  check('наклейка друга видна картинкой, даже если такого набора у меня нет', c1.img === 'icons/stickers/dragon-win.webp' && c1.alt === 'Дракон Пилот: ура!' && c1.shut, JSON.stringify(c1));
+  await page.click('.stk-open');
+  await page.click('#chatStickers .stk-shop');
+  await page.waitForTimeout(400);
+  const c2 = await page.evaluate(async () => { const kind = shopKind, n = document.querySelectorAll('#shopGrid .sh-item').length; openShopItem('sticker', 'penguin'); const all = document.querySelectorAll('#siArt .stk').length;
+    await shopBuy('sticker', 'penguin'); const wear = document.getElementById('siBuy').classList.contains('hidden'); closeShop(); return { kind, n, all, wear, tray: document.querySelectorAll('#chatStickers .stk-btn').length }; });
+  check('нет наборов — ведёт в магазин к наклейкам; купил — восемь картинок уже в переписке', c2.kind === 'sticker' && c2.n === 8 && c2.all === 8 && c2.wear && c2.tray === 8, JSON.stringify(c2));
+  await page.click('#chatStickers .stk-btn[data-code="st-penguin-love"]');
+  await page.waitForTimeout(500);
+  const c3 = await page.evaluate(() => ({ sent: window.__rpcCalls.filter(c => c.name === 'send_friend_phrase').map(c => c.args.p_code).join(), last: (document.querySelector('.chat-msg:last-child .stk') || {}).className, shut: document.getElementById('chatStickers').classList.contains('hidden') }));
+  check('наклейка ушла другу кодом и видна в ленте, палитра закрылась', c3.sent === 'st-penguin-love' && c3.last === 'stk stk-love' && c3.shut, JSON.stringify(c3));
+  const still = await page.evaluate(async () => { const el = document.querySelector('.chat-msg:last-child'); await loadChat(true); return el.isConnected; });
+  check('пришёл тот же ответ — лента не перерисовывается, наклейки не вздрагивают', still);
+  check('чужую наклейку не отправить', await page.evaluate(() => friendRpc('send_friend_phrase', { p_to: 'Кира', p_code: 'st-dragon-win' }).then(() => 'можно', e => e.message)) === 'phrase_locked');
+  // В партии: под фразами, на поле — картинкой
+  await page.evaluate(() => { window.__matches = [{ id: 1, other: 'Кира', seat: 0, status: 'active', round: 1, wins: [0, 0], my_turn: true }]; return openMatch(1); });
+  await page.waitForTimeout(500);
+  await page.click('#sayBtn');
+  await page.waitForTimeout(200);
+  const m1 = await page.evaluate(() => ({ phrases: document.querySelectorAll('#sayPad > button[data-code]').length, stk: document.querySelectorAll('#sayPad .stk-btn').length }));
+  await page.click('#sayPad .stk-btn[data-code="st-penguin-hot"]');
+  await page.waitForTimeout(500);
+  const m2 = await page.evaluate(() => { const b = document.getElementById('sayBubble'); return { cls: b.className, img: (b.querySelector('.stk') || {}).className, shown: !b.classList.contains('hidden') }; });
+  check('в партии: восемь фраз и восемь наклеек, наклейка на поле — картинкой', m1.phrases === 8 && m1.stk === 8 && m2.shown && /\bsticker\b/.test(m2.cls) && m2.img === 'stk stk-hot', JSON.stringify([m1, m2]));
+  await page.evaluate(() => { window.__match.chat.push({ id: 99, seat: 1, code: 'wow', ago: 0 }); });
+  await page.waitForTimeout(2600);
+  check('следом фраза — снова словами', await page.evaluate(() => { const b = document.getElementById('sayBubble'); return !b.classList.contains('sticker') && !b.querySelector('.stk') && /Ого/.test(b.textContent); }));
+  // У каждой новинки есть рисунок, у каждого набора наклеек — все восемь файлов
+  const art = await page.evaluate(() => ({ stk: SHOP_ITEMS.filter(i => i.kind === 'sticker').flatMap(i => STICKER_MOODS.map(m => 'icons/stickers/' + i.code + '-' + m + '.webp')),
+    place: SHOP_ITEMS.filter(i => i.kind === 'place').filter(i => placeHtml(i.code, true).length < 400).map(i => i.code), board: SHOP_ITEMS.filter(i => i.kind === 'board').filter(i => !Object.keys(boardVars(i.code)).length).map(i => i.code),
+    fresh: Object.entries(SHOP_NEW).flatMap(([k, l]) => l.filter(c => !shopItem(k, c)).map(c => k + ':' + c)) }));
+  const lost = art.stk.filter(f => !fs.existsSync(path.join(__dirname, '..', f)));
+  check('наклеек 64, каждая — файлом; у мест и стилей боя есть рисунок', art.stk.length === 64 && !lost.length && !art.place.length && !art.board.length && !art.fresh.length, lost.concat(art.place, art.board, art.fresh).join());
   await page.context().close();
 }
 
@@ -8740,15 +8841,15 @@ async function testSafeArea(browser) {
     return { n, bad };
   }, [TOP, BOTTOM]);
   check('ни одно окно не заходит под часы и полоску «Домой», даже во весь рост', r.n >= 20 && !r.bad.length, r.n + ' окон; ' + r.bad.join(', '));
-  // Магазин — во всю высоту: верх ниже часов, «Закрыть» выше полоски «Домой»
+  // Магазин — во всю высоту: верх с крестиком ниже часов, низ выше полоски «Домой»
   await page.evaluate(async () => { window.__wallet = { coins: 100, gems: 0, today: 0, cap: 300 }; await openShop('icon'); });
   await page.waitForTimeout(200);
   const shop = await page.evaluate(() => { const c = document.querySelector('#shopModal > .modal-card').getBoundingClientRect(),
     t = document.getElementById('shopTitle').getBoundingClientRect(), ok = document.getElementById('shopOk').getBoundingClientRect(),
     bd = document.getElementById('shopModal');
-    return { top: Math.round(c.top), title: Math.round(t.top), close: Math.round(innerHeight - ok.bottom), scroll: bd.scrollHeight > bd.clientHeight + 1 }; });
-  check('магазин: заголовок и кошелёк ниже часов, «Закрыть» выше полоски «Домой», окно не прокручивается целиком',
-    shop.top >= TOP + 12 && shop.title >= TOP + 20 && shop.close >= BOTTOM + 12 && !shop.scroll, JSON.stringify(shop));
+    return { top: Math.round(c.top), title: Math.round(t.top), ok: Math.round(ok.top), close: Math.round(innerHeight - c.bottom), scroll: bd.scrollHeight > bd.clientHeight + 1 }; });
+  check('магазин: заголовок и крестик ниже часов, низ выше полоски «Домой», окно не прокручивается целиком',
+    shop.top >= TOP + 12 && shop.ok >= TOP + 16 && shop.title >= TOP + 20 && shop.close >= BOTTOM + 12 && !shop.scroll, JSON.stringify(shop));
   await page.evaluate(() => closeShop());
   // Меню, партия и всплывашка достижения — тоже ниже часов
   const top = await page.evaluate(() => ({ head: Math.round(document.querySelector('.header').getBoundingClientRect().top),
@@ -9745,6 +9846,7 @@ async function testIcons(browser) {
     await testDailyCard(browser);
     await testShop(browser);
     await testPets(browser);
+    await testShopBig(browser);
     await testSound(browser);
     await testSplash(browser);
   await testNewbieSplash(browser);

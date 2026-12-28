@@ -398,7 +398,10 @@ const PetLive = (function () {
     if (!live.size || !gl || document.hidden) return;
     const on = awake(); if (!on.length) return;
     raf = requestAnimationFrame(frame);
-    slow = pace(ms - prevMs, ms); prevMs = ms; if (slow > 2 && !simple) { tired(ms); return; }
+    const lv = pace(ms - prevMs, ms); prevMs = ms;
+    // Вместе с питомцем упрощается и место за ним: движение в нём замирает (shop.css)
+    if (!lv !== !slow) document.documentElement.classList.toggle('slow-pic', lv > 0);
+    slow = lv; if (slow > 2 && !simple) { tired(ms); return; }
     // Крупные — каждый кадр (не чаще 60 в секунду), витрина магазина — 30: при более редких
     // кадрах движение читается рваным. Реже — только когда телефон правда не успевает
     const now = ms / 1000, crowd = on.length > 6;

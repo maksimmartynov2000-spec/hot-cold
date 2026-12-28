@@ -181,11 +181,10 @@ function paintAvatar(el, name) {
   el.classList.toggle('shine', isShinyBg(bg));
   // Прошёл всё Приключение — на большой иконке в профиле корона (js/finale.js)
   if (el.id === 'pfAvatar' && name === myName() && advChampion()) el.insertAdjacentHTML('beforeend', '<img class="pf-crown" src="icons/crown.webp" alt="" draggable="false">');
-  // Рамка с пути — тонким кольцом и на маленьких кружках
-  if (el.id !== 'pfAvatar') {
-    const fr = name === myName() ? (typeof onlineInfo !== 'undefined' && onlineInfo && onlineInfo.frame) : (avatarCache[name] || {}).frame;
-    if (fr) el.dataset.frame = fr; else delete el.dataset.frame;
-  }
+  // Рамка с пути — тонким кольцом и на маленьких кружках; живая (js/deco.js) — рисунком вокруг
+  const fr = name === myName() ? (typeof onlineInfo !== 'undefined' && onlineInfo && onlineInfo.frame) : (avatarCache[name] || {}).frame;
+  if (el.id !== 'pfAvatar') { if (fr) el.dataset.frame = fr; else delete el.dataset.frame; }
+  el.insertAdjacentHTML('beforeend', frameArtHtml(fr));
   el.dataset.avatarFor = name;
 }
 
@@ -1722,13 +1721,15 @@ function renderAdvMenu(M) {
 // Сцена меню: фон мира, где сейчас игрок; под Новый год — снежный лес с гирляндой
 let heroKey = '';
 function renderHero() {
-  const bg = document.getElementById('heroBg'), ny = newYearNow();
-  const key = ny ? 'xmas' : ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
+  const bg = document.getElementById('heroBg'), ny = newYearNow(), place = myPlace();
+  const key = place ? 'place|' + place : ny ? 'xmas' : ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
   const W = Math.round(window.innerWidth / cssZoom()), sig = key + (ny ? '|' + W : '');
   if (sig !== heroKey) {
     heroKey = sig;
-    bg.style.backgroundImage = sceneUrl(key, 'stage');
-    bg.innerHTML = nlCalm() ? '' : sceneAirHtml(sceneOf(key).air, ny ? 26 : 14);
+    // Место из магазина — своя картина и своё движение; в праздники поверх неё снег и гирлянда
+    bg.style.backgroundImage = place ? placeUrl(place) : sceneUrl(key, 'stage');
+    bg.classList.toggle('at-place', !!place);
+    bg.innerHTML = nlCalm() ? '' : (place ? placeLiveHtml(place) : '') + (place && !ny ? '' : sceneAirHtml(ny ? 'snow' : sceneOf(key).air, ny ? 26 : 14));
     if (ny) bg.insertAdjacentHTML('beforeend', garlandHtml(W));
   }
   // Без входа (или без сети) своего питомца не знаем — на поляне трое из магазина
@@ -2187,6 +2188,7 @@ function openChat(name) {
   document.getElementById('chatText').value = '';
   renderChatLeft();
   setNote('chatNote', '');
+  chatStkOpen = false;
   renderChatPad();
   applyTranslations();
   showScreen('chat');
@@ -2200,6 +2202,7 @@ const QUICK_TALK = ['hi', 'play', 'later', 'bye'];
 const CHAT_MAX = 200;
 const CHAT_WARN = 170;
 
+let chatStkOpen = false;   // наклейки в переписке открыты
 function renderChatPad() {
   const pad = document.getElementById('chatPad');
   const L = t().online.talk;
@@ -2212,11 +2215,31 @@ function renderChatPad() {
     b.onclick = () => sendTalk(code);
     pad.appendChild(b);
   });
+  // Наклейки — за своей кнопкой: открытые, они заняли бы пол-экрана переписки
+  const s = document.createElement('button'), tray = document.getElementById('chatStickers');
+  s.className = 'stk-open' + (chatStkOpen ? ' on' : '');
+  s.setAttribute('aria-label', t().stickers.tab);
+  s.setAttribute('aria-expanded', chatStkOpen ? 'true' : 'false');
+  s.innerHTML = '<img src="icons/stickers/' + (myStickerPacks()[0] || 'penguin') + '-hi.webp" alt="" draggable="false">';
+  s.onclick = () => { chatStkOpen = !chatStkOpen; renderChatPad(); const l = document.getElementById('chatList'); l.scrollTop = l.scrollHeight; };
+  pad.appendChild(s);
+  tray.classList.toggle('hidden', !chatStkOpen);
+  if (!chatStkOpen) return;
+  const box = document.createElement('div');
+  renderStickerTray(box, code => { chatStkOpen = false; sendTalk(code); }, () => openShop('sticker'));
+  tray.replaceChildren(box);
 }
 
 function renderChat(messages) {
   const box = document.getElementById('chatList');
   const L = t().online;
+  // Новых сообщений нет — меняется только возраст: иначе наклейки вздрагивали бы каждые 5 секунд
+  const sig = currentLang + messages.map(m => m.id).join(), old = box.querySelectorAll('.chat-msg .cm-ago');
+  if (messages.length && box.dataset.sig === sig && old.length === messages.length) {
+    messages.forEach((m, i) => { old[i].textContent = agoShort(m.ago); });
+    return;
+  }
+  box.dataset.sig = sig;
   box.innerHTML = '';
   if (!messages.length) {
     const empty = document.createElement('div');
@@ -2233,7 +2256,8 @@ function renderChat(messages) {
       el.textContent = m.text;
     } else {
       el.dataset.code = m.code;
-      el.textContent = L.talk[m.code] || m.code;
+      if (stickerOf(m.code)) { el.classList.add('sticker'); el.innerHTML = stickerHtml(m.code); }
+      else el.textContent = L.talk[m.code] || (/^st-/.test(m.code) ? '🙂' : m.code);
     }
     const ago = document.createElement('span');
     ago.className = 'cm-ago';
@@ -2537,6 +2561,7 @@ function onlineMatchError(message) {
   if (m.indexOf('not_playing') >= 0) return L.online.errNotPlaying;
   if (m.indexOf('too_fast') >= 0) return L.online.errTooFast;
   if (m.indexOf('not_started') >= 0) return L.online.errNotStarted;
+  if (m.indexOf('phrase_locked') >= 0) return L.stickers.get;   // наклейка не из своего набора
   if (m.indexOf('bad_phrase') >= 0) return L.online.errNoMatch;
   return friendErrorText(m);
 }
@@ -2850,6 +2875,14 @@ function renderSayPad() {
     b.onclick = () => sendPhrase(code);
     pad.appendChild(b);
   });
+  // Наклейки (js/stickers.js) — под фразами. Наборов нет — ничего: звать в магазин,
+  // пока идут часы хода, незачем, для этого есть переписка
+  if (myStickerPacks().length) {
+    const tray = document.createElement('div');
+    renderStickerTray(tray, sendPhrase);
+    if (sayBusy) tray.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    pad.appendChild(tray);
+  }
   const mute = document.createElement('button');
   mute.className = 'mute';
   mute.id = 'sayMuteBtn';
@@ -2892,7 +2925,8 @@ function applyChat(list) {
   const box = document.getElementById('sayBubble');
   if (!box) return;
   box.innerHTML = '<span class="s-who" style="color:' + P_COLORS[last.seat] + '">' +
-    escapeHtml(D.names[last.seat]) + '</span>' + escapeHtml(t().say[last.code] || '');
+    escapeHtml(D.names[last.seat]) + '</span>' + (stickerOf(last.code) ? stickerHtml(last.code) : escapeHtml(t().say[last.code] || ''));
+  box.classList.toggle('sticker', !!stickerOf(last.code));
   box.style.borderColor = P_COLORS[last.seat];
   box.classList.remove('hidden');
 }
@@ -2916,6 +2950,7 @@ function botSayText(text) {
   sayShownUntil = Date.now() + SAY_SHOW_MS;
   box.innerHTML = '<span class="s-who" style="color:' + P_COLORS[1] + '">' +
     escapeHtml(D.names[1]) + '</span>' + escapeHtml(text);
+  box.classList.remove('sticker');
   box.style.borderColor = P_COLORS[1];
   box.classList.remove('hidden');
   setTimeout(renderSayBubble, SAY_SHOW_MS + 50);

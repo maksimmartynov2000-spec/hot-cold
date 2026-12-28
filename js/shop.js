@@ -3,10 +3,13 @@
 // Приключения, партии с другом, Испытание и «Испытание выходных».
 // Купленное ложится к наградам пути (cosmetics). Иконки, рамки, фоны и
 // титулы надеваются в профиле; питомцы, их облики и ауры, градусники и эффекты
-// победы (миграции 063–065) — здесь же и на экране питомца.
+// победы (миграции 063–065), места и стили боя (070) — здесь же.
+// Окно устроено так: сверху витрина (что нового или что у игрока сейчас), под ней
+// крупные карточки; нажали на карточку — примерка: вещь на своём питомце, на своём
+// кружке или на маленьком поле боя, до покупки.
 // Без входа витрину видно, а купить нельзя; без миграции — «скоро откроется».
 
-// Товары — копия из базы (shop_catalog, миграция 067), сверяется тестом.
+// Товары — копия из базы (shop_catalog, миграция 070), сверяется тестом.
 // Цена — либо в монетах, либо в кристаллах; редкость: common, rare, epic, legend.
 // Облик (skin) — <питомец>_<облик>; ауры лежат в разделе gear: своя аура
 // питомца (PET_AURAS[code].pet) и облик продаются только тому, у кого этот
@@ -28,6 +31,10 @@ const SHOP_ITEMS = [
   { kind: 'frame', code: 'coral', coins: 200, rar: 'rare' }, { kind: 'frame', code: 'ember', coins: 220, rar: 'rare' },
   { kind: 'frame', code: 'night', coins: 300, rar: 'epic' }, { kind: 'frame', code: 'galaxy', gems: 14, rar: 'epic' },
   { kind: 'frame', code: 'aurora', gems: 18, rar: 'legend' }, { kind: 'frame', code: 'prism', gems: 20, rar: 'legend' },
+  // Живые рамки: вокруг кружка что-то кружит, горит или плывёт (js/deco.js)
+  { kind: 'frame', code: 'sakura', coins: 250, rar: 'rare' }, { kind: 'frame', code: 'sea', coins: 300, rar: 'rare' },
+  { kind: 'frame', code: 'snow', coins: 350, rar: 'epic' }, { kind: 'frame', code: 'flame', gems: 14, rar: 'epic' },
+  { kind: 'frame', code: 'orbit', gems: 16, rar: 'legend' }, { kind: 'frame', code: 'storm', gems: 18, rar: 'legend' },
   // Фоны кружка
   { kind: 'color', code: 'grad-mint', coins: 80, rar: 'common' }, { kind: 'color', code: 'grad-peach', coins: 80, rar: 'common' },
   { kind: 'color', code: 'grad-sky', coins: 90, rar: 'common' }, { kind: 'color', code: 'grad-violet', coins: 140, rar: 'rare' },
@@ -84,11 +91,30 @@ const SHOP_ITEMS = [
   // Облики градусника
   { kind: 'thermo', code: 'ice', coins: 200, rar: 'rare' }, { kind: 'thermo', code: 'lava', coins: 200, rar: 'rare' },
   { kind: 'thermo', code: 'neon', coins: 350, rar: 'epic' }, { kind: 'thermo', code: 'space', gems: 15, rar: 'legend' },
+  { kind: 'thermo', code: 'candy', coins: 250, rar: 'rare' }, { kind: 'thermo', code: 'ocean', coins: 300, rar: 'rare' },
+  { kind: 'thermo', code: 'potion', gems: 12, rar: 'epic' }, { kind: 'thermo', code: 'rocket', gems: 14, rar: 'epic' },
   // Эффекты победы
   { kind: 'winfx', code: 'confetti', coins: 120, rar: 'common' }, { kind: 'winfx', code: 'fireworks', coins: 240, rar: 'rare' },
-  { kind: 'winfx', code: 'lightning', coins: 400, rar: 'epic' }, { kind: 'winfx', code: 'meteors', gems: 18, rar: 'legend' }
+  { kind: 'winfx', code: 'lightning', coins: 400, rar: 'epic' }, { kind: 'winfx', code: 'meteors', gems: 18, rar: 'legend' },
+  { kind: 'winfx', code: 'hearts', coins: 180, rar: 'rare' }, { kind: 'winfx', code: 'bubbles', coins: 200, rar: 'rare' },
+  { kind: 'winfx', code: 'balloons', coins: 250, rar: 'rare' }, { kind: 'winfx', code: 'rocket', gems: 12, rar: 'epic' },
+  { kind: 'winfx', code: 'rainbow', gems: 14, rar: 'epic' }, { kind: 'winfx', code: 'parade', gems: 18, rar: 'legend' },
+  // Места, где живёт питомец на главном экране (js/places.js)
+  { kind: 'place', code: 'treehouse', coins: 300, rar: 'rare' }, { kind: 'place', code: 'island', coins: 350, rar: 'rare' },
+  { kind: 'place', code: 'igloo', coins: 400, rar: 'rare' }, { kind: 'place', code: 'candy', coins: 450, rar: 'epic' },
+  { kind: 'place', code: 'grotto', gems: 18, rar: 'epic' }, { kind: 'place', code: 'castle', gems: 20, rar: 'epic' },
+  { kind: 'place', code: 'library', gems: 22, rar: 'legend' }, { kind: 'place', code: 'space', gems: 25, rar: 'legend' },
+  // Стили боя: прямая, панель и кнопки с цифрами (js/boards.js)
+  { kind: 'board', code: 'wood', coins: 150, rar: 'common' }, { kind: 'board', code: 'ice', coins: 250, rar: 'rare' },
+  { kind: 'board', code: 'candy', coins: 300, rar: 'rare' }, { kind: 'board', code: 'neon', gems: 14, rar: 'epic' },
+  { kind: 'board', code: 'lava', gems: 16, rar: 'epic' }, { kind: 'board', code: 'space', gems: 20, rar: 'legend' },
+  // Наклейки: набор из восьми картинок с одним питомцем (js/stickers.js); сам питомец не нужен
+  { kind: 'sticker', code: 'badger', coins: 150, rar: 'rare' }, { kind: 'sticker', code: 'owl', coins: 150, rar: 'rare' },
+  { kind: 'sticker', code: 'toucan', coins: 150, rar: 'rare' }, { kind: 'sticker', code: 'cham', coins: 150, rar: 'rare' },
+  { kind: 'sticker', code: 'crab', coins: 150, rar: 'rare' }, { kind: 'sticker', code: 'penguin', coins: 150, rar: 'rare' },
+  { kind: 'sticker', code: 'dragon', coins: 150, rar: 'rare' }, { kind: 'sticker', code: 'shrimp', coins: 150, rar: 'rare' }
 ];
-// Наборы — копия из базы (shop_bundles): питомец и две его ауры, за монеты.
+// Наборы — копия из базы (shop_bundles): питомец и две его ауры или вещи одной темы.
 // Цена — за то, чего у игрока ещё нет, со скидкой набора
 const SHOP_BUNDLES = [
   { code: 'set_badger', currency: 'coins', pct: 20, items: ['pet:badger', 'gear:aura_leaves', 'gear:aura_fireflies'] },
@@ -98,13 +124,23 @@ const SHOP_BUNDLES = [
   { code: 'set_crab', currency: 'coins', pct: 20, items: ['pet:crab', 'gear:aura_bubbles', 'gear:aura_seabed'] },
   { code: 'set_penguin', currency: 'coins', pct: 20, items: ['pet:penguin', 'gear:aura_snow', 'gear:aura_fish'] },
   { code: 'set_dragon', currency: 'coins', pct: 20, items: ['pet:dragon', 'gear:aura_embers', 'gear:aura_clouds'] },
-  { code: 'set_shrimp', currency: 'coins', pct: 20, items: ['pet:shrimp', 'gear:aura_coral', 'gear:aura_jelly'] }
+  { code: 'set_shrimp', currency: 'coins', pct: 20, items: ['pet:shrimp', 'gear:aura_coral', 'gear:aura_jelly'] },
+  { code: 'set_ice', currency: 'coins', pct: 20, items: ['place:igloo', 'board:ice', 'frame:snow'] },
+  { code: 'set_candy', currency: 'coins', pct: 20, items: ['place:candy', 'board:candy', 'thermo:candy'] },
+  { code: 'set_sea', currency: 'coins', pct: 20, items: ['place:island', 'thermo:ocean', 'frame:sea'] },
+  { code: 'set_space', currency: 'gems', pct: 20, items: ['place:space', 'board:space', 'frame:orbit'] }
 ];
-// Разделы витрины по порядку. Первый — «Витрина»: товары дня и наборы
-// Одиннадцать разделов подряд не помещались в ряд и терялись за краем:
-// теперь четыре больших, а внутри — свои вкладки
-const SHOP_SECTIONS = [['deals', '🛍️', ['deals']], ['pets', '🐾', ['pet', 'skin', 'gear']], ['me', '🎨', ['icon', 'frame', 'color', 'title']], ['game', '🎮', ['phrase', 'thermo', 'winfx']]];
-const SHOP_KINDS = ['deals', 'pet', 'skin', 'gear', 'icon', 'frame', 'color', 'title', 'phrase', 'thermo', 'winfx'];
+// Разделы по порядку. Первый — «Витрина»: товары дня и наборы; внутри остальных — свои вкладки
+const SHOP_SECTIONS = [['deals', '🛍️', ['deals']], ['pets', '🐾', ['pet', 'skin', 'gear']], ['places', '🏠', ['place']],
+  ['me', '🎨', ['icon', 'frame', 'color', 'title']], ['game', '🎮', ['board', 'sticker', 'phrase', 'thermo', 'winfx']]];
+const SHOP_KINDS = ['deals', 'pet', 'skin', 'gear', 'place', 'icon', 'frame', 'color', 'title', 'board', 'sticker', 'phrase', 'thermo', 'winfx'];
+// Что пришло с большим обновлением (070): ярлычок «Новое» держится до конца января
+const SHOP_NEW = { place: PLACE_CODES, board: BOARD_CODES, sticker: ['badger', 'owl', 'toucan', 'cham', 'crab', 'penguin', 'dragon', 'shrimp'], frame: Object.keys(FRAME_ART), thermo: ['candy', 'ocean', 'potion', 'rocket'],
+  winfx: ['hearts', 'bubbles', 'balloons', 'rocket', 'rainbow', 'parade'] };
+const SHOP_NEW_TILL = Date.UTC(2027, 1, 1);
+function shopIsNew(it) { return Date.now() < SHOP_NEW_TILL && (SHOP_NEW[it.kind] || []).indexOf(it.code) >= 0; }
+// Места и стили боя «выбирают», остальное «надевают»
+const SHOP_PICK = ['place', 'board'];
 const SHOP_RARS = ['common', 'rare', 'epic', 'legend'];
 
 let shopWallet = null;   // { coins, gems, today, cap } — как сказала база
@@ -261,6 +297,8 @@ async function openShop(kind) {
 function closeShop() {
   document.getElementById('shopModal').classList.add('hidden');
   closeShopItem();
+  // Из переписки сюда приходят за наклейками: купленный набор — сразу под рукой
+  if (screen === 'chat') renderChatPad();
 }
 
 function renderShop() {
@@ -281,10 +319,15 @@ function renderShop() {
     return b;
   };
   const sec = SHOP_SECTIONS.find(x => x[2].indexOf(shopKind) >= 0);
+  document.getElementById('shopModal').dataset.sec = sec[0];
   tabs.replaceChildren(...SHOP_SECTIONS.map(x => tab('sh-tab', x === sec, '<i>' + x[1] + '</i><span>' + escapeHtml(S.sections[x[0]]) + '</span>', x === sec ? shopKind : x[2][0])));
   const subs = document.getElementById('shopSubs');
   subs.classList.toggle('hidden', sec[2].length < 2);
   subs.replaceChildren(...(sec[2].length < 2 ? [] : sec[2].map(k => tab('sh-sub', k === shopKind, escapeHtml(S.tabs[k]), k))));
+  // Вкладок пять, ряд прокручивается: выбранная — на виду
+  const on = subs.querySelector('.sel');
+  if (on) subs.scrollLeft = on.offsetLeft - (subs.clientWidth - on.offsetWidth) / 2;
+  renderShopShow(sec[0]);
   // Товары раздела; «Витрина» — товары дня и наборы
   const grid = document.getElementById('shopGrid');
   grid.className = 'sh-grid sh-' + shopKind;
@@ -303,7 +346,94 @@ function renderShop() {
   const earn = DAILY_EXTRAS ? S.earn.slice(0, 6).concat([S.earnQuest], S.earn.slice(6)) : S.earn;
   document.getElementById('shopEarn').innerHTML = earn.map(x => '<div class="sh-earn-row">' + escapeHtml(x) + '</div>').join('');
   document.getElementById('shopTrophy').textContent = S.trophy;
-  document.getElementById('shopOk').textContent = S.close;
+  document.getElementById('shopOk').setAttribute('aria-label', S.close);
+}
+
+// ---------- витрина сверху ----------
+// Первый раздел — новинки листами: место, стиль боя, наклейки, рамка, эффект победы.
+// Каждый день — другие; чего нет у игрока — вперёд. В остальных — то, что у него сейчас
+function shopNews() {
+  const day = Math.floor(Date.now() / 86400000);
+  return ['place', 'board', 'sticker', 'frame', 'winfx'].map((kind, i) => {
+    const all = SHOP_ITEMS.filter(x => x.kind === kind && (SHOP_NEW[kind] || []).indexOf(x.code) >= 0), free = all.filter(x => !shopOwned(kind, x.code));
+    return (free.length ? free : all)[(day + i) % (free.length || all.length)];
+  });
+}
+let shopShowKey = '';
+function renderShopShow(sec) {
+  const S = t().shop, box = document.getElementById('shopShow'), P = typeof myPet === 'function' ? myPet() : null;
+  const slide = (cls, art, small, name, price, it) => {
+    const b = document.createElement(it ? 'button' : 'div');
+    if (it) { b.type = 'button'; b.onclick = () => openShopItem(it.kind, it.code); b.dataset.show = it.kind + ':' + it.code; }
+    b.className = 'sh-slide ' + cls;
+    b.innerHTML = '<span class="ss-art">' + art + '</span><span class="ss-plate"><span><small>' + escapeHtml(small) + '</small><b>' + escapeHtml(name) + '</b></span>' +
+      (price ? '<em>' + escapeHtml(price) + '</em>' : '') + '</span>';
+    return b;
+  };
+  // Перерисовываем, только когда есть что менять: иначе питомец вздрагивал бы на каждую вкладку
+  const F = onlineInfo || {}, news = sec === 'deals' ? shopNews() : null;
+  const key = JSON.stringify([sec, sec === 'game' && shopKind, currentLang, P, P && petOutfit(P), petLook && [petLook.place, petLook.board, petLook.thermo, petLook.winfx], (onlineInfo && onlineInfo.owned || []).length, F.frame, F.title, runAuth() && myAvatar(), shopBg(),
+    news && news.map(it => it.code + shopOwned(it.kind, it.code) + shopPriceText(it))]);
+  if (key === shopShowKey && box.firstChild) return;
+  shopShowKey = key;
+  box.className = 'sh-show ss-' + sec;
+  if (news) {
+    box.replaceChildren(...news.map(it => slide('s-' + it.kind, shopTryHtml(it.kind, it.code, true), (shopIsNew(it) ? S.fresh + ' · ' : '') + (S.kindNames[it.kind] || t().pass.kinds[it.kind]),
+      shopName(it.kind, it.code), shopOwned(it.kind, it.code) ? S.owned : shopPriceText(it), it)));
+    box.scrollLeft = 0;
+  } else if (sec === 'pets' || sec === 'places') {
+    const pl = myPlace(), who = P || 'badger';
+    const el = slide('s-place', shopScene(pl) + '<span class="sha-pet">' + (P ? myPetHtml(P) : petHtml(who)) + '</span>', P ? S.now : S.kindNames.pet,
+      sec === 'places' && pl ? shopName('place', pl) : petName(who), '');
+    el.onclick = () => petReact(el, 'flip');
+    box.replaceChildren(el);
+  } else if (sec === 'me') {
+    box.replaceChildren(slide('s-me', shopMeHtml({}), S.now, runAuth() ? myName() : S.sections.me, ''));
+  } else {
+    // «Игра»: то, что выбрано сейчас, а если ничего — новинка этой вкладки
+    const k = shopKind, on = k === 'sticker' ? myStickerPacks()[0] : k === 'phrase' ? null : petLook && shopOwned(k, petLook[k]) ? petLook[k] : null;
+    const list = SHOP_ITEMS.filter(x => x.kind === k), it = shopItem(k, on) || list.find(x => shopIsNew(x) && !shopOwned(k, x.code)) || list[0];
+    box.replaceChildren(slide('s-' + k, shopTryHtml(k, it.code, true), on ? (k === 'sticker' ? S.owned : S.now) : S.kindNames[k] || t().pass.kinds[k], shopName(k, it.code), on ? '' : shopPriceText(it), it));
+  }
+}
+// Сцена для примерки питомца: выбранное место, а без него — поляна с главного экрана
+function shopScene(place, still) {
+  if (place) return placeHtml(place, still);
+  const key = ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
+  return '<span class="place" style="background-image:' + sceneUrl(key, 'stage').replace(/"/g, '&quot;') + '"></span>';
+}
+// Свой кружок целиком: иконка, фон, рамка, имя и титул; что примеряют — вместо своего
+function shopMeHtml(o) {
+  const F = onlineInfo || {}, auth = runAuth(), icon = o.icon || (auth ? myAvatar() : 'shop-05'), bg = o.color || shopBg(), fr = o.frame || F.frame, ti = o.title || F.title;
+  const art = icon ? iconArt(icon, 0) : '';
+  return '<span class="sha-me"><span class="sha-ring' + (fr ? '' : ' plain') + '"' + (fr ? ' data-frame="' + fr + '"' : '') + '><span class="sha-face' + (art ? ' has-art' : '') + (isShinyBg(bg) ? ' shine' : '') +
+    '" style="background:' + avatarBgCss(bg) + '">' + (art || escapeHtml(icon || avatarLetter(myName()))) + '</span>' + frameArtHtml(fr) + '</span>' +
+    (o.phrase ? '<span class="sha-phrase">' + escapeHtml(shopName('phrase', o.phrase)) + '</span>'
+      : '<span class="sm-text">' + (auth ? '<b>' + escapeHtml(myName()) + '</b>' : '') + (ti ? '<span class="sha-title">' + escapeHtml(t().pass.titles[ti] || ti) + '</span>' : '') + '</span>') + '</span>';
+}
+// Примерка: вещь так, как она будет выглядеть у игрока. small — на листе витрины, без движения
+function shopTryHtml(kind, code, small) {
+  if (kind === 'place' || kind === 'pet' || kind === 'skin' || kind === 'gear') {
+    const mine = typeof myPet === 'function' ? myPet() : null;
+    return shopScene(kind === 'place' ? code : myPlace()) + (kind === 'place' ? '<span class="sha-pet">' + (mine ? myPetHtml(mine) : petHtml('badger')) + '</span>' : shopArtHtml(kind, code));
+  }
+  if (kind === 'board') return boardMiniHtml(code, small ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0]);
+  if (kind === 'sticker') return '<span class="sha-stk' + (small ? '' : ' all') + '">' + (small ? ['love', 'win', 'hi'] : STICKER_MOODS).map(m => stickerHtml('st-' + code + '-' + m)).join('') + '</span>';
+  if (kind === 'winfx') return '<span class="sha-fx">' + winFxArtHtml(code) + '</span>';
+  if (kind === 'thermo') return '<span class="sha-thermo">' + thermoMiniHtml(code) + '</span>';
+  return shopMeHtml({ [kind]: code });
+}
+// Стиль боя можно попробовать пальцем: цифры набираются, точка встаёт на прямую
+let shopTryNum = '';
+function shopTryKey(key) {
+  const art = document.getElementById('siArt'), out = art.querySelector('.bd-num'), k = key.textContent.trim();
+  // У «стереть» вместо буквы рисунок (js/art.js) — узнаём её по классу
+  shopTryNum = key.classList.contains('key-del') ? shopTryNum.slice(0, -1) : ((shopTryNum.length >= 2 ? '' : shopTryNum) + k).replace(/^0+/, '');
+  const n = Number(shopTryNum);
+  if (out) out.textContent = shopTryNum || '?';
+  const dot = art.querySelector('.bd-line i:last-child');
+  if (dot && n > 0) { dot.style.left = n + '%'; dot.style.background = '#a855f7'; }
+  if (typeof sfx === 'function') sfx('key');
 }
 
 // Аура или облик чужого питомца: купить нельзя, пока его нет
@@ -321,14 +451,15 @@ function shopItemButton(it) {
   b.style.setProperty('--w', Math.max(...shopName(it.kind, it.code).split(/[\s-]+/).map(x => x.length)));
   b.dataset.kind = it.kind;
   b.dataset.code = it.code;
-  b.innerHTML = (deal ? '<span class="sh-off">−' + deal.pct + '%</span>' : '') +
+  b.innerHTML = (deal ? '<span class="sh-off">−' + deal.pct + '%</span>' : !own && shopIsNew(it) ? '<span class="sh-new">' + escapeHtml(S.fresh) + '</span>' : '') +
     '<span class="sh-art">' + shopArtHtml(it.kind, it.code) + '</span>' +
     '<span class="sh-name">' + escapeHtml(shopName(it.kind, it.code)) + '</span>' +
-    '<span class="sh-price">' + (worn ? escapeHtml(S.worn) : own ? escapeHtml(S.owned) : (locked ? '🔒 ' : '') +
+    '<span class="sh-price">' + (worn ? escapeHtml(shopWornText(it.kind)) : own ? escapeHtml(S.owned) : (locked ? '🔒 ' : '') +
       (deal ? '<s>' + escapeHtml(shopFullPriceText(it)) + '</s> ' : '') + escapeHtml(shopPriceText(it))) + '</span>';
   b.onclick = () => openShopItem(it.kind, it.code);
   return b;
 }
+function shopWornText(kind) { return SHOP_PICK.indexOf(kind) >= 0 ? t().shop.picked : t().shop.worn; }
 function shopHead(text, sub) {
   const h = document.createElement('div');
   h.className = 'sh-head';
@@ -357,7 +488,8 @@ function renderShopDeals(grid) {
   // базы — ни слова (а не «у вас уже всё есть»)
   const deals = shopDeals(), known = typeof petLook !== 'undefined' && !!petLook;
   if (deals.length || shopState === 'guest' || known) parts.push(head(S.deals, deals.length ? shopDealsLeftText() : ''));
-  if (deals.length) deals.forEach(d => parts.push(shopItemButton(shopItem(d.kind, d.code))));
+  // Нечётное число карточек в два столбца оставило бы дыру: первая — во всю ширину
+  if (deals.length) deals.forEach((d, i) => { const b = shopItemButton(shopItem(d.kind, d.code)); if (!i && deals.length % 2) b.classList.add('wide'); parts.push(b); });
   else if (shopState === 'guest' || known) {
     const n = document.createElement('div');
     n.className = 'sh-empty';
@@ -365,13 +497,14 @@ function renderShopDeals(grid) {
     parts.push(n);
   }
   parts.push(head(S.bundles, S.bundlesSub));
-  SHOP_BUNDLES.forEach(bd => {
+  // Сначала наборы одной темы — они новые, потом питомцы с аурами
+  SHOP_BUNDLES.slice().sort((a, b) => (shopBundlePet(a) ? 1 : 0) - (shopBundlePet(b) ? 1 : 0)).forEach(bd => {
     const b = document.createElement('button');
     b.type = 'button';
     const owned = shopBundleOwned(bd), price = shopBundlePrice(bd), full = shopBundleFull(bd);
     b.className = 'sh-bundle' + (owned ? ' own' : '') + (bd.currency === 'gems' ? ' rare' : '');
     b.dataset.bundle = bd.code;
-    b.innerHTML = '<span class="sb-arts">' + shopBundleItems(bd).map(i => '<span class="sb-art' + (shopOwned(i.kind, i.code) ? ' have' : '') + '">' +
+    b.innerHTML = '<span class="sb-arts">' + shopBundleItems(bd).map(i => '<span class="sb-art k-' + i.kind + (shopOwned(i.kind, i.code) ? ' have' : '') + '">' +
       shopArtHtml(i.kind, i.code, shopBundlePet(bd)) + '</span>').join('') + '</span>' +
       '<span class="sb-text"><b>' + escapeHtml(S.bundleNames[bd.code]) + '</b><span>' + escapeHtml(owned ? S.bundleOwned :
         S.bundleHint.replace('{p}', bd.pct)) + '</span></span>' +
@@ -394,7 +527,7 @@ function shopWorn(kind, code) {
   const p = typeof myPet === 'function' ? myPet() : null;
   if (kind === 'gear') return !!p && petOutfit(p).aura === code;
   if (kind === 'skin') return !!p && petItemFor('skin', code) === p && petOutfit(p).skin === shopSkinOf(code);
-  if (kind === 'thermo' || kind === 'winfx') return petLook[kind] === code;
+  if (kind === 'thermo' || kind === 'winfx' || kind === 'place' || kind === 'board') return petLook[kind] === code;
   return false;
 }
 
@@ -410,6 +543,9 @@ function shopName(kind, code) {
   if (kind === 'gear') return S.gear[code] || code;
   if (kind === 'thermo') return S.thermos[code] || code;
   if (kind === 'winfx') return S.winfxs[code] || code;
+  if (kind === 'place') return S.places[code] || code;
+  if (kind === 'board') return S.boards[code] || code;
+  if (kind === 'sticker') return petName(code);
   return (t().say[code] || code);
 }
 
@@ -444,7 +580,7 @@ function shopArtHtml(kind, code, petFor) {
     const art = me ? iconArt(me, 0) : '';
     const face = art || escapeHtml(me || (runAuth() ? avatarLetter(myName()) : '🙂'));
     return '<span class="sha-ring" data-frame="' + code + '"><span class="sha-face' + (art ? ' has-art' : '') +
-      (isShinyBg(bg) ? ' shine' : '') + '" style="background:' + avatarBgCss(bg) + '">' + face + '</span></span>';
+      (isShinyBg(bg) ? ' shine' : '') + '" style="background:' + avatarBgCss(bg) + '">' + face + '</span>' + frameArtHtml(code) + '</span>';
   }
   if (kind === 'title') return '<span class="sha-title">' + escapeHtml(shopName(kind, code)) + '</span>';
   // Питомец — сам (свой — в наряде), облик — на своём питомце, аура — на том, чья она
@@ -452,7 +588,14 @@ function shopArtHtml(kind, code, petFor) {
   if (kind === 'skin') return '<span class="sha-pet">' + petHtml(petItemFor('skin', code), { skin: shopSkinOf(code) }) + '</span>';
   if (kind === 'gear') return shopAuraArt(code, petFor);
   if (kind === 'thermo') return thermoMiniHtml(code);
-  if (kind === 'winfx') return '<span class="sha-fx">' + WINFX[code] + '</span>';
+  if (kind === 'winfx') return '<span class="sha-fx">' + winFxArtHtml(code) + '</span>';
+  // Место — со своим питомцем, стиль боя — прямая с кнопками, наклейки — три из восьми
+  if (kind === 'place') {
+    const p = petFor || (typeof myPet === 'function' && myPet()) || 'badger';
+    return '<span class="sha-place">' + placeHtml(code, true) + '<img class="sha-mate" src="' + petImg(p, 'idle', shopOwned('pet', p) ? petSkinOn(p) : null) + '" alt="" draggable="false"></span>';
+  }
+  if (kind === 'board') return boardMiniHtml(code, [1, 2, 3]);
+  if (kind === 'sticker') return '<span class="sha-stk">' + ['love', 'win', 'hi'].map(m => stickerHtml('st-' + code + '-' + m, true)).join('') + '</span>';
   return '<span class="sha-phrase">' + escapeHtml(shopName(kind, code)) + '</span>';
 }
 
@@ -484,6 +627,9 @@ function shopItemAbout(kind, code) {
   if (kind === 'skin') return S.skinHint.replace('{pet}', petName(petItemFor('skin', code)));
   if (kind === 'thermo') return S.thermoHint;
   if (kind === 'winfx') return S.winfxHint;
+  if (kind === 'place') return S.placeHint;
+  if (kind === 'board') return S.boardHint;
+  if (kind === 'sticker') return S.stickerHint;
   return '';
 }
 function renderShopItem() {
@@ -495,14 +641,27 @@ function renderShopItem() {
   const own = shopOwned(kind, code), worn = shopWorn(kind, code), deal = !own && shopDealOf(it);
   const card = document.querySelector('#shopItemModal .shop-item-card');
   card.className = 'modal-card shop-item-card rar-' + it.rar;
-  document.getElementById('siArt').className = 'si-art si-' + kind;
-  document.getElementById('siArt').innerHTML = shopArtHtml(kind, code);
-  // Питомца можно потрогать: сделает сальто
-  document.getElementById('siArt').onclick = () => { if (typeof petReact === 'function') petReact(document.getElementById('siArt'), 'flip'); };
+  // Примерка. Перерисовывается, только когда открыли другую вещь или она изменилась
+  const stage = document.getElementById('siArt'), look = kind + ':' + code + ':' + own + currentLang + (typeof myPet === 'function' && myPet());
+  stage.className = 'si-art si-' + kind;
+  if (stage.dataset.look !== look || !stage.firstChild) {
+    stage.dataset.look = look;
+    stage.innerHTML = shopTryHtml(kind, code);
+    shopTryNum = '';
+    if (kind === 'board') stage.querySelector('.bd-line').insertAdjacentHTML('beforebegin', '<span class="bd-num">?</span>');
+  }
+  // Питомца можно потрогать: сделает сальто; кнопки — понажимать, эффект — запустить
+  stage.onclick = e => {
+    const key = e.target.closest('.key'), stk = e.target.closest('.stk');
+    if (key) shopTryKey(key);
+    else if (stk) { stk.classList.remove('hop'); void stk.offsetWidth; stk.classList.add('hop'); }
+    else if (kind === 'winfx') playWinFx(code, false);
+    else petReact(stage, 'flip');
+  };
   document.getElementById('siKind').innerHTML = escapeHtml(P.kinds[kind] || S.kindNames[kind]) + ' · <span class="si-rar">' + escapeHtml(S.rarity[it.rar]) + '</span>';
   document.getElementById('siName').textContent = shopName(kind, code);
   const price = document.getElementById('siPrice');
-  price.innerHTML = own ? escapeHtml(worn ? S.worn : S.owned) :
+  price.innerHTML = own ? escapeHtml(worn ? shopWornText(kind) : S.owned) :
     (deal ? '<s>' + escapeHtml(shopFullPriceText(it)) + '</s> ' : '') + escapeHtml(shopPriceText(it)) + (deal ? ' <span class="si-off">−' + deal.pct + '%</span>' : '');
   price.className = 'si-price' + (it.gems && !own ? ' gem' : '');
   const btn = document.getElementById('siBuy');
@@ -517,10 +676,10 @@ function renderShopItem() {
   btn.disabled = false;
   btn.classList.remove('hidden');
   if (own) {
-    if (kind === 'phrase') btn.classList.add('hidden');
-    // Аура, облик, градусник и эффект победы снимаются той же кнопкой
-    const canOff = kind === 'gear' || kind === 'skin' || kind === 'thermo' || kind === 'winfx';
-    btn.textContent = worn ? (canOff ? S.unwear : kind === 'pet' ? t().pets.withYou : S.wornBtn) : kind === 'pet' ? t().pets.takeWith : S.wear;
+    if (kind === 'phrase' || kind === 'sticker') btn.classList.add('hidden');
+    // Аура, облик, градусник, эффект победы, место и стиль боя снимаются той же кнопкой
+    const pick = SHOP_PICK.indexOf(kind) >= 0, canOff = pick || kind === 'gear' || kind === 'skin' || kind === 'thermo' || kind === 'winfx';
+    btn.textContent = worn ? (pick ? S.unpick : canOff ? S.unwear : kind === 'pet' ? t().pets.withYou : S.wornBtn) : kind === 'pet' ? t().pets.takeWith : pick ? S.pick : S.wear;
     btn.disabled = worn && !canOff;
     btn.onclick = () => shopWear(kind, code, worn);
     if ((kind === 'gear' || kind === 'skin') && !(typeof myPet === 'function' && myPet())) {
@@ -562,8 +721,9 @@ function renderShopBundle() {
   card.className = 'modal-card shop-item-card rar-' + (bd.currency === 'gems' ? 'legend' : 'epic');
   const art = document.getElementById('siArt');
   art.className = 'si-art si-bundle';
-  art.innerHTML = items.map(i => '<span class="sb-art' + (shopOwned(i.kind, i.code) ? ' have' : '') + '">' + shopArtHtml(i.kind, i.code, shopBundlePet(bd)) + '</span>').join('');
+  art.innerHTML = items.map(i => '<span class="sb-art k-' + i.kind + (shopOwned(i.kind, i.code) ? ' have' : '') + '">' + shopArtHtml(i.kind, i.code, shopBundlePet(bd)) + '</span>').join('');
   art.onclick = null;
+  art.dataset.look = '';
   document.getElementById('siKind').innerHTML = escapeHtml(S.bundle) + ' · <span class="si-rar">−' + bd.pct + '%</span>';
   document.getElementById('siName').textContent = S.bundleNames[bd.code];
   const pr = document.getElementById('siPrice');
@@ -669,11 +829,13 @@ async function shopWear(kind, code, off) {
       if (kind === 'gear') await petWearGear('aura', off ? null : code);
       else await petWearGear('skin', off ? null : shopSkinOf(code));
     }
-    else if (kind === 'thermo' || kind === 'winfx') {
+    else if (kind === 'thermo' || kind === 'winfx' || kind === 'place' || kind === 'board') {
       const v = off ? null : code;
-      await friendRpc(kind === 'thermo' ? 'set_thermo' : 'set_winfx', { p_code: v });
+      await friendRpc({ thermo: 'set_thermo', winfx: 'set_winfx', place: 'set_place', board: 'set_board' }[kind], { p_code: v });
       if (petLook) petLook[kind] = v;
       if (kind === 'thermo') applyThermoSkin();
+      else if (kind === 'place') renderHero();
+      else if (kind === 'board') applyBoard();
       else if (v) playWinFx(v, false);
     }
   } catch (e) {

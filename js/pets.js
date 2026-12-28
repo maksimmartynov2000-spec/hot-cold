@@ -253,6 +253,7 @@ function petLookDone() {
   renderPetCard();
   if (screen === 'mode' && typeof renderHero === 'function') renderHero();
   applyThermoSkin();
+  applyBoard();
   if (screen === 'game') gamePetSync();
   if (!document.getElementById('petModal').classList.contains('hidden')) renderPetModal();
 }
@@ -516,7 +517,7 @@ function gamePetOutcome(key, won) {
 }
 
 // ---------- облик градусника ----------
-const THERMO_SKINS = ['ice', 'lava', 'neon', 'space'];
+const THERMO_SKINS = ['ice', 'lava', 'neon', 'space', 'candy', 'ocean', 'potion', 'rocket'];
 function applyThermoSkin(code) {
   const wrap = document.getElementById('thermoWrap');
   if (!wrap) return;
@@ -530,11 +531,12 @@ function thermoMiniHtml(code) {
 }
 
 // ---------- эффекты победы ----------
-const WINFX = { confetti: '🎊', fireworks: '🎆', lightning: '⚡', meteors: '☄️' };
+// Новые шесть (миграция 070) рисует js/deco.js
+const WINFX = { confetti: '🎊', fireworks: '🎆', lightning: '⚡', meteors: '☄️', hearts: '💕', bubbles: '🫧', balloons: '🎈', rocket: '🚀', rainbow: '🌈', parade: '🐾' };
 function myWinFx() {
   return petLook && petLook.winfx && WINFX[petLook.winfx] && petOwns('winfx', petLook.winfx) ? petLook.winfx : null;
 }
-// Эффект на весь экран, полторы секунды; нажатиям не мешает
+// Эффект на весь экран, полторы–четыре секунды; нажатиям не мешает
 function playWinFx(code, big) {
   try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
   const layer = document.createElement('div');
@@ -573,8 +575,8 @@ function playWinFx(code, big) {
       html += '<i style="left:' + R(20, 110).toFixed(0) + '%;top:' + R(-20, 30).toFixed(0) + '%;animation-delay:' + R(0, 0.9).toFixed(2) + 's"></i>';
     }
     for (let i = 0; i < 18; i++) html += '<s style="left:' + R(0, 100).toFixed(0) + '%;top:' + R(0, 70).toFixed(0) + '%;animation-delay:' + R(0, 1).toFixed(2) + 's">✦</s>';
-  }
+  } else if (WF_NEW[code]) html = WF_NEW[code](big);
   layer.innerHTML = html;
   document.body.appendChild(layer);
-  setTimeout(() => layer.remove(), 2600);
+  setTimeout(() => layer.remove(), WF_LONG[code] || 2600);
 }

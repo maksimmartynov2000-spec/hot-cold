@@ -24,11 +24,11 @@ checks(nn, what, ok) as (values
       and not exists (select 1 from shop_catalog() c where c.kind = 'skin'
                         and pet_item_for(c.kind, c.code) not in (select p.code from shop_catalog() p where p.kind = 'pet'))
       and pet_item_for('gear', 'aura_fire') is null and pet_item_for('gear', 'aura_leaves') = 'badger' and pet_gear_slot('aura_leaves') = 'aura'),
-  (4, 'наборы: в каждом питомец и две его вещи или ауры за монеты',
+  (4, 'наборы с питомцами: в каждом питомец и две его вещи или ауры за монеты',
       (select count(*) from shop_bundles()) >= 6
       and not exists (select 1 from shop_bundles() b cross join lateral unnest(b.items) as it(item)
                         left join shop_catalog() c on c.kind || ':' || c.code = it.item
-                       where c.kind is null or c.coins = 0)),
+                       where b.items[1] like 'pet:%' and (c.kind is null or c.coins = 0))),
   (5, 'наряд на каждого питомца: аура и облик; звёздный — с 2700 опыта',
       exists (select 1 from fn where name = 'set_pet_gear' and src like '%''skin''%' and src like '%''aura''%' and src like '%pet_star_xp%')
       and pet_star_xp() = 2700),

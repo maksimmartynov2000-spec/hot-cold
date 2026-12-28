@@ -96,7 +96,7 @@ function passRewardName(kind, code) {
 }
 // Маленькая картинка награды: кружок с рамкой, цветом или иконкой
 function passRewardArt(kind, code) {
-  if (kind === 'frame') return '<span class="pr-art pr-frame" data-frame="' + code + '"></span>';
+  if (kind === 'frame') return '<span class="pr-art pr-frame" data-frame="' + code + '">' + frameArtHtml(code) + '</span>';
   if (kind === 'color') return '<span class="pr-art" style="background:' + avatarBgCss(code) + '"></span>';
   if (kind === 'icon') return '<span class="pr-art pr-icon">' + (iconArt(code, 0) || code) + '</span>';
   return '<span class="pr-art pr-emoji">' + PASS_KIND_ICON[kind] + '</span>';
@@ -331,7 +331,7 @@ function renderStylePicker() {
   document.getElementById('tPfFrames').textContent = P.frameHead;
   document.getElementById('pfFrames').replaceChildren(...frames.map(f => chip('st-frame', (onlineInfo.frame || null) === f,
     f && !passOwns('frame', f),
-    '<span class="pr-art pr-frame" data-frame="' + (f || 'base') + '"></span><small>' + escapeHtml(f ? frameName(f) : P.frameBase) + '</small>',
+    '<span class="pr-art pr-frame" data-frame="' + (f || 'base') + '">' + frameArtHtml(f) + '</span><small>' + escapeHtml(f ? frameName(f) : P.frameBase) + '</small>',
     () => chooseStyle('frame', f))));
   document.getElementById('tPfTitles').textContent = P.titleHead;
   document.getElementById('pfShopLink').textContent = t().shop.more;

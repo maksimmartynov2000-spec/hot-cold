@@ -236,12 +236,12 @@ function stubSupabase(opts) {
             if (W.coins < c || W.gems < g) return { data: null, error: { message: 'not_enough' } };
             W.coins -= c; W.gems -= g;
             O.owned.push({ kind: it.kind, code: it.code });
-            if (L && ['pet', 'thermo', 'winfx'].includes(it.kind) && !L[it.kind]) L[it.kind] = it.code;
+            if (L && ['pet', 'thermo', 'winfx', 'place', 'board'].includes(it.kind) && !L[it.kind]) L[it.kind] = it.code;
             return { data: { coins: W.coins, gems: W.gems, kind: it.kind, code: it.code, paid: c + g, pct: deal ? deal.pct : 0 }, error: null };
           }
           // Питомцы, вещи, градусник, эффект победы, товары дня (миграция 063):
           // window.__look. Не задан — база без 063
-          if (['my_look', 'shop_buy_bundle', 'set_pet', 'set_pet_gear', 'set_thermo', 'set_winfx'].includes(name) && !window.__look) {
+          if (['my_look', 'shop_buy_bundle', 'set_pet', 'set_pet_gear', 'set_thermo', 'set_winfx', 'set_place', 'set_board'].includes(name) && !window.__look) {
             return { data: null, error: { message: 'Could not find the function public.' + name } };
           }
           // Цены наборов — как в базе: недостающее со скидкой набора (если тест не задал свои)
@@ -267,7 +267,7 @@ function stubSupabase(opts) {
             const price = b.currency === 'coins' ? Math.round(sum * (100 - b.pct) / 1000) * 10 : Math.round(sum * (100 - b.pct) / 100);
             if ((b.currency === 'coins' ? W.coins : W.gems) < price) return { data: null, error: { message: 'not_enough' } };
             if (b.currency === 'coins') W.coins -= price; else W.gems -= price;
-            miss.forEach(x => { const [kind, code] = x.split(':'); O.owned.push({ kind, code }); if (['pet', 'thermo', 'winfx'].includes(kind) && !L[kind]) L[kind] = code; });
+            miss.forEach(x => { const [kind, code] = x.split(':'); O.owned.push({ kind, code }); if (['pet', 'thermo', 'winfx', 'place', 'board'].includes(kind) && !L[kind]) L[kind] = code; });
             (window.__bought = window.__bought || []).push('bundle:' + b.code);
             return { data: { coins: W.coins, gems: W.gems, bundle: b.code, paid: price, got: miss }, error: null };
           }
@@ -283,6 +283,12 @@ function stubSupabase(opts) {
             return { data: JSON.parse(JSON.stringify(g)), error: null };
           }
           if (name === 'set_thermo') { window.__look.thermo = args.p_code; return { data: args.p_code, error: null }; }
+          // Место и стиль боя (070): чужого не выбрать
+          if (name === 'set_place' || name === 'set_board') {
+            const k = name.slice(4), c = args.p_code;
+            if (c && !window.__online.owned.some(o => o.kind === k && o.code === c)) return { data: null, error: { message: k + '_locked' } };
+            window.__look[k] = c; return { data: c, error: null };
+          }
           if (name === 'set_winfx') { window.__look.winfx = args.p_code; return { data: args.p_code, error: null }; }
           // «Испытание выходных» (миграция 062): weekend в __online, очки — points
           if (name === 'weekend_claim') {
@@ -397,10 +403,16 @@ function stubSupabase(opts) {
             M.tokens[M.seat] += args.p_arm ? -1 : 1;
             return { data: M.armed, error: null };
           }
+          // Наклейка (070) — только из своего набора: st-<питомец>-<эмоция>
+          if ((name === 'send_phrase' || name === 'send_friend_phrase') && /^st-/.test(args.p_code)) {
+            const K = args.p_code.split('-');
+            if (!SHOP_ITEMS.some(i => i.kind === 'sticker' && i.code === K[1]) || STICKER_MOODS.indexOf(K[2]) < 0) return { data: null, error: { message: 'bad_phrase' } };
+            if (!((window.__online && window.__online.owned) || []).some(o => o.kind === 'sticker' && o.code === K[1])) return { data: null, error: { message: 'phrase_locked' } };
+          }
           if (name === 'send_phrase') {
             const M = window.__match;
             const ownPhrase = ((window.__online && window.__online.owned) || []).some(o => o.kind === 'phrase' && o.code === args.p_code);
-            if (['hi','luck','nice','wow','think','almost','again','gg','hot','cold','hurry'].indexOf(args.p_code) < 0 && !ownPhrase) {
+            if (['hi','luck','nice','wow','think','almost','again','gg','hot','cold','hurry'].indexOf(args.p_code) < 0 && !ownPhrase && !/^st-/.test(args.p_code)) {
               return { data: null, error: { message: 'bad_phrase' } };
             }
             M.chat = M.chat || [];
