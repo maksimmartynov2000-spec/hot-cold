@@ -427,7 +427,8 @@ function shopTryHtml(kind, code, small) {
 let shopTryNum = '';
 function shopTryKey(key) {
   const art = document.getElementById('siArt'), out = art.querySelector('.bd-num'), k = key.textContent.trim();
-  shopTryNum = k === '⌫' ? shopTryNum.slice(0, -1) : (shopTryNum.length >= 2 ? '' : shopTryNum) + k;
+  // У «стереть» вместо буквы рисунок (js/art.js) — узнаём её по классу
+  shopTryNum = key.classList.contains('key-del') ? shopTryNum.slice(0, -1) : ((shopTryNum.length >= 2 ? '' : shopTryNum) + k).replace(/^0+/, '');
   const n = Number(shopTryNum);
   if (out) out.textContent = shopTryNum || '?';
   const dot = art.querySelector('.bd-line i:last-child');

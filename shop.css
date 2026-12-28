@@ -260,7 +260,7 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 /* Свечение цвета редкости за вещью */
 .sh-art::before { content: ''; position: absolute; inset: 6% 12%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--rar, #fff) 46%, transparent), transparent); }
 .sh-art > * { position: relative; }
-.sh-item .sh-name { font-size: clamp(11px, calc(100cqw / (var(--w, 1) * 0.72)), 15px); min-height: 0; padding: 0 8px; font-weight: 900; }
+.sh-item .sh-name { max-width: calc(100% - 16px); font-size: clamp(11px, calc((100cqw - 16px) / (var(--w, 1) * 0.7)), 15px); min-height: 0; font-weight: 900; }
 .sh-price { padding: 4px 13px; border-radius: 999px; font-size: 15px; background: rgba(0, 0, 0, 0.32); }
 .sh-item.deal .sh-price { font-size: clamp(11px, 9cqw, 15px); padding: 4px 9px; }
 .sh-item.worn .sh-price { background: rgba(255, 209, 102, 0.16); } .sh-item.own:not(.worn) .sh-price { background: rgba(52, 211, 153, 0.14); }
@@ -277,19 +277,20 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 .sha-place, .sh-art > .sha-fx, .sh-art > .bd-mini { position: absolute; inset: 0; }
 .sha-place { overflow: hidden; }
 .sha-mate { position: absolute; left: 50%; bottom: 6%; width: 74px; transform: translateX(-50%); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); }
-.sh-art > .bd-mini { justify-content: center; gap: 12px; padding: 20px 14px 14px; }
+.sh-art > .bd-mini { justify-content: center; gap: 10px; padding: 34px 14px 10px; }
 .sh-art > .bd-mini .bd-edge { display: none; }
 .sh-art > .bd-mini .key { height: 40px; font-size: 21px; }
 .sh-grid.sh-title .sh-art, .sh-grid.sh-phrase .sh-art { min-height: 0; height: 92px; }
-.sh-item .sha-title { font-size: clamp(11px, calc((100cqw - 34px) / (var(--w, 1) * 0.7)), 17px); padding: 9px 12px; }
+.sh-item .sha-title { box-sizing: border-box; max-width: calc(100% - 14px); font-size: clamp(11px, calc((100cqw - 34px) / (var(--w, 1) * 0.7)), 17px); padding: 9px 12px; }
 .sh-item .sha-phrase { font-size: 14px; margin: 0 10px; }
-.sh-head { margin: 6px 4px 0; } .sh-head b { font-size: 17px; } .sh-head:not(:first-child) { margin-top: 14px; }
+.sh-head { margin: 6px 4px 0; text-align: left; } .sh-head span { text-align: right; } .sh-head b { font-size: 17px; } .sh-head:not(:first-child) { margin-top: 14px; }
 /* Товар дня с самой большой скидкой — во всю ширину: три карточки в два ряда без дыры */
 @media (max-width: 559px) and (orientation: portrait) {
   .sh-grid.sh-deals > .sh-item.wide { grid-column: 1 / -1; } .sh-item.wide .sh-art { height: 150px; } .sh-item.wide .sha-mate { width: 96px; }
 }
 @media (min-width: 560px) { .sh-grid, .sh-grid.sh-title, .sh-grid.sh-phrase { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ss-deals .sh-slide { flex-basis: 62%; } }
-@media (max-width: 359px) { .sh-art { height: 104px; } .sh-item .sha-pet { width: 100px; height: 100px; } }
+@media (max-width: 389px) { .sh-top .ps-title { font-size: 18px; } }
+@media (max-width: 359px) { .sh-top .ps-title { font-size: 17px; } .sh-top .ps-title .em-art { display: none; } .sw-chip { padding: 5px 8px; font-size: 13px; } .sh-art { height: 104px; } .sh-item .sha-pet { width: 100px; height: 100px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .shop-card { max-width: 760px; padding-top: 8px; }
   .sh-tabs { margin: 6px 0; } .sh-tab { flex-direction: row; justify-content: center; gap: 6px; padding: 4px; font-size: 13px; } .sh-tab i { font-size: 18px; }
@@ -336,9 +337,24 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 .si-art.si-bundle .sb-art { width: auto; height: 104px; } .si-art.si-bundle .sha-pet { width: 98px; height: 98px; }
 .si-art.si-bundle .sb-art .thermo-mini { transform: scale(0.74); margin: 0; }
 .si-name { font-size: 24px; }
+/* Низкий экран: примерка сжимается, чтобы кнопка «Купить» была видна сразу */
+@media (max-height: 620px) {
+  .si-art.si-board { padding-top: 26px; } .si-art .bd-mini { padding: 10px 14px 14px; gap: 8px; }
+  .si-art .bd-mini .keypad { gap: 6px; } .si-art .bd-mini .key { height: 33px; font-size: 18px; border-radius: 10px; }
+  .bd-num { height: 32px; font-size: 18px; line-height: 27px; min-width: 76px; }
+  .s-board .bd-mini .key:nth-child(n + 4) { display: none; }
+}
+/* Телефон набок: слева примерка, справа имя, цена и кнопки */
+@media (orientation: landscape) and (max-height: 500px) {
+  .shop-item-card { max-width: 660px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-content: center; padding-bottom: 0; }
+  .shop-item-card > * { grid-column: 2; }
+  .shop-item-card > .si-art, .shop-item-card > .si-art.si-board, .shop-item-card > .si-art.si-bundle { grid-column: 1; grid-row: 1 / span 12; height: auto; min-height: 290px; margin: 0 0 0 -20px; align-content: center; }
+  .shop-item-card > .si-kind { margin-top: 14px; } .shop-item-card > :last-child { margin-bottom: 14px; }
+  .si-art.si-board { display: flex; flex-direction: column; justify-content: flex-end; }
+}
 
 /* ---------- наклейки ---------- */
-.stk { display: block; user-select: none; -webkit-user-drag: none; }
+.stk { display: block; aspect-ratio: 1; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .stk-hi { animation: stkHi 1.4s ease-in-out infinite; transform-origin: 50% 90%; }
 .stk-win { animation: stkWin 0.9s ease-in-out infinite; }
 .stk-love { animation: stkLove 1.1s ease-in-out infinite; }
@@ -367,7 +383,7 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 #screenGame .say-pad .stk-tray .stk-tab, .chat-stickers .stk-tab { flex: none; width: 44px; height: 40px; padding: 3px 5px; background: rgba(255, 255, 255, 0.08); }
 #screenGame .say-pad .stk-tray .stk-tab.sel, .chat-stickers .stk-tab.sel { background: #5b50f0; }
 .stk-tab img { display: block; width: 34px; height: 34px; margin: auto; object-fit: contain; }
-.stk-btn img { width: 100%; height: auto; }
+.stk-btn img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 .stk-btn:active { transform: scale(0.88); } .stk-tray button:disabled { opacity: 0.45; }
 #screenGame .say-pad .stk-tray .stk-shop, .chat-stickers .stk-shop { width: 100%; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 6px 12px; background: rgba(138, 108, 255, 0.28); box-shadow: inset 0 0 0 1.5px rgba(176, 156, 255, 0.6); font-size: 14px; font-weight: 800; color: #fff; }
 .stk-shop img { width: 38px; height: 38px; margin-right: -6px; } .stk-shop span { margin-left: 12px; }
@@ -383,6 +399,9 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 .chat-msg.sticker .cm-ago { display: block; }
 .chat-pad .stk-open { padding: 2px 8px; } .chat-pad .stk-open img { display: block; width: 34px; height: 34px; } .chat-pad .stk-open.on { background: #5b50f0; }
 .chat-stickers { flex: none; padding: 8px; border-radius: 16px; background: rgba(0, 0, 0, 0.24); } .chat-stickers.hidden { display: none; }
+
+/* Под открытым окном сцена меню стоит; телефон не успевает (js/petlive.js) — стоит и без окна */
+body:has(.modal-backdrop:not(.hidden)) #heroBg .pv *, html.slow-pic .pv * { animation-play-state: paused; }
 
 /* Просили меньше движения — украшения стоят */
 @media (prefers-reduced-motion: reduce) {

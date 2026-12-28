@@ -2560,6 +2560,7 @@ function onlineMatchError(message) {
   if (m.indexOf('not_playing') >= 0) return L.online.errNotPlaying;
   if (m.indexOf('too_fast') >= 0) return L.online.errTooFast;
   if (m.indexOf('not_started') >= 0) return L.online.errNotStarted;
+  if (m.indexOf('phrase_locked') >= 0) return L.stickers.get;   // наклейка не из своего набора
   if (m.indexOf('bad_phrase') >= 0) return L.online.errNoMatch;
   return friendErrorText(m);
 }

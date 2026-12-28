@@ -55,7 +55,9 @@ async function windows(browser) {
       if (miss.length) bad.push(what + ': ' + miss.join(' '));
       await closeAll(page);
     };
-    await look('магазин', () => openShop('pet'), ['#shopTitle', '#shopModal .shop-card > .btn']);
+    await look('магазин', () => openShop('pet'), ['#shopTitle', '#shopWallet', '#shopOk', '#shopTabs', '.sh-slide']);
+    await look('примерка места', async () => { await openShop('place'); openShopItem('place', 'castle'); }, ['#siArt .pet', '#siName', '#siBuy']);
+    await look('примерка стиля боя', async () => { await openShop('board'); openShopItem('board', 'ice'); }, ['#siArt .bd-line', '#siArt .key', '#siName']);
     await look('питомец', () => openPetModal('dragon'), ['#pmName', '#pmStage', '#pmTricks', '#pmGo', '#pmClose']);
     await look('питомцы', () => { petModalTab = 'pets'; petModalKind = 'owl'; renderPetModal(); document.getElementById('petModal').classList.remove('hidden'); }, ['#pmName', '#pmGo', '#pmClose']);
     await look('соперник', () => { openAdventure(); openAdvCard(6); }, ['#acFace', '#acName', '#acDiff', '#acTokens', '#acGo', '#acBack']);
@@ -129,6 +131,9 @@ async function narrow(browser) {
     };
     await look('меню');
     await look('магазин', () => openShop('pet'));
+    for (const k of ['deals', 'place', 'title', 'board', 'sticker', 'winfx']) await look('магазин, ' + k, new Function('return openShop("' + k + '")'));
+    for (const c of ["'place', 'library'", "'board', 'candy'", "'sticker', 'shrimp'", "'title', 'genius'", "'thermo', 'potion'"]) await look('примерка ' + c, new Function('return openShop("place").then(() => openShopItem(' + c + '))'));
+    await look('примерка набора', async () => { await openShop('deals'); openShopBundle('set_space'); });
     // Названия товаров: слово целиком, даже самое длинное и в витрине из трёх колонок
     const torn = await page.evaluate(async () => {
       const out = [], box = document.getElementById('shopGrid');
