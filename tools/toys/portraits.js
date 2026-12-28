@@ -14,10 +14,27 @@ const WHO = {
   2: { s: 'idle', p: { ...hold(.17, .66, .57), mouth: 1, cheek: .6, blush: .6, lid: 1 }, z: 1.31, x: .045, y: -.42 },
   3: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .78, hdZ: 5, hdY: -9, gx: .45, brow: .3, browT: -9, ...hand('R', .60, .30, .22), ...hand('L', .60, .30, .22) }, z: 1.50, x: 0, y: -.40 },
   4: { s: 'happy', p: { ...hold(.15, .66, .58), open: .6, mouth: 1, cheek: .7, hdZ: -5 }, z: 1.38, x: -.015, y: -.47 },
-  6: { s: 'idle', p: { ...hold(.175, .76, .52), mouth: .5, cheek: .3, blush: .9, lid: 1, brow: .9, browT: 14, hdX: 3, hdZ: 6 }, z: 1.27, x: .01, y: -.47 },
+  6: { s: 'idle', p: { ...hold(.175, .76, .52), mouth: .5, cheek: .3, blush: .9, lid: 1, brow: .9, browT: 14, hdX: 3, hdZ: 6 }, z: 1.25, x: .035, y: -.46 },
   7: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .78, hdZ: -5, hdY: 9, gx: -.35, brow: .4, browT: -8, ...hand('R', .20, .66, .54, [-1, 0, -.2], [1, -.3, -.3]), ...hand('L', .22, .64, .54, [-1, 0, -.2], [1, -.3, -.3]) }, z: 1.29, x: .055, y: -.36 },
   8: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .60, low: .1, hdZ: 6, brow: .4, browT: 4, ...hand('R', .42, .62, .60, [-1, 0, -.1]), ...hand('L', .13, .62, .64, [-1, 0, -.1]) }, z: 1.46, x: 0, y: -.38 },
   10: { s: 'idle', p: { mouth: .5, lid: .95, cheek: .3, blush: .8, gx: .2, brow: .3, ...hand('R', .58, .74, .47, [0, 0, 1], [1, -.4, -.2]), ...hand('L', .60, .40, .20) }, z: 1.18, x: -.02, y: -.48, glow: [.742, .622, .20, '255,236,170'] },
+  60: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .84, hdY: 7, hdZ: -4, gx: -.2, brow: .2, browT: -8, ...hand('R', .60, .34, .22), ...hand('L', .60, .34, .22) }, z: 1.34, x: .085, y: -.45 },
+  80: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .84, brow: .3, ...hand('R', .60, .30, .22), ...hand('L', .60, .30, .22) }, z: 1.52, x: 0, y: -.48 },
+  130: { s: 'happy', p: { open: .45, mouth: 1, cheek: .6, brow: -.2, browT: -14, lid: .88, hdZ: 3, ...hand('R', .60, .34, .22), ...hand('L', .60, .34, .22) }, z: 1.24, x: -.02, y: -.50 },
+  150: { s: 'idle', p: { mouth: 1, cheek: .7, lid: .92, brow: .2 }, z: 1.13, x: 0, y: -.42 },
+  160: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .86, brow: .5, hdZ: 3, hdY: -5 }, z: 1.36, x: 0, y: -.50 },
+  280: { s: 'idle', p: { mouth: .9, cheek: .5, lid: .88, hdZ: 4, hdY: -6, gx: .2, brow: .2, browT: -6, ...hand('R', .60, .32, .22), ...hand('L', .60, .32, .22) }, z: 1.28, x: -.09, y: -.47 },
+  370: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .72, lidT: .16, brow: -.4, browT: -16, hdZ: -3, gx: -.2 }, z: 1.50, x: -.01, y: -.45 },
+  430: { s: 'idle', p: { mouth: .8, cheek: .4, lid: .84, brow: -.1, browT: -10 }, z: 1.14, x: 0, y: -.42 },
+  20: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .84, brow: .1, browT: -12, ...hand('R', .62, .40, .30), ...hand('L', .62, .40, .30) }, z: 1.26, x: 0, y: -.45 },
+  70: { s: 'idle', p: { mouth: .9, cheek: .4, lid: .86, brow: .1, browT: -12, ...hand('R', .64, .36, .26), ...hand('L', .64, .36, .26) }, z: 1.30, x: 0, y: -.44 },
+  190: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .84, brow: .4, ...hold(.12, .56, .62) }, z: 1.36, x: 0, y: -.42 },
+  200: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .88, brow: .3, hdZ: 3, ...hand('R', .62, .36, .24), ...hand('L', .62, .36, .24) }, z: 1.36, x: 0, y: -.42 },
+  240: { s: 'idle', p: { mouth: 0, cheek: .4, lid: .86, brow: .4, ...hand('R', .64, .34, .22), ...hand('L', .64, .34, .22) }, z: 1.16, x: 0, y: -.42 },
+  300: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .86, brow: .1, browT: -10, ...hand('R', .60, .36, .26), ...hand('L', .30, .56, .70, [-1, 0, -.1]) }, z: 1.22, x: 0, y: -.44 },
+  310: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .84, brow: .4 }, z: 1.02, x: 0, y: -.46 },
+  360: { s: 'happy', p: { open: .55, mouth: 1, cheek: .8, brow: .5, lid: .96, hdZ: -4, ...hand('R', .84, 1.16, .34, [0, .1, 1], [-.2, -.3, .9]), ...hand('L', .62, .40, .24) }, z: 1.18, x: -.06, y: -.42 },
+  390: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .80, brow: .1, browT: -10, hdZ: -3, ...hand('R', .64, .34, .22), ...hand('L', .64, .34, .22) }, z: 1.18, x: 0, y: -.45 },
   5: { m: 'badger', s: 'idle', act: ['own', .72], p: { hdY: 5, hdX: 3, hdZ: 4, brow: -.2, browT: -10, mouth: .5, lid: .84 }, z: 1.44, x: -.015, y: -.385 },
   9: { m: 'owl', s: 'idle', act: ['own', .55], p: { hdY: 13, hdZ: 5, hdX: 3, brow: .9, browT: 6, lid: .84 }, z: 1.42, x: .01, y: -.365 },
   11: { m: 'toucan', s: 'happy', p: { yaw: -8, hdZ: 4, open: .62, ...hand('L', .60, .52, .14, [-.92, 0, -.38], [1, 0, -.1], 0, 0) }, z: 1.27, x: -.01, y: -.32 },
@@ -46,11 +63,13 @@ const WHO = {
       const a = Toy.actor(w.kind || w.m, w.s); a.auto = false; a.blinkAt = 99; for (let i = 0; i < 150; i++) Toy.live(a, 1 / 60);
       if (w.act) { Toy.act(a, w.act[0]); for (let i = 0; i < w.act[1] * 60; i++) Toy.live(a, 1 / 60); }
       const N = SIZE * 3, p = Object.assign(a.p, { x: 0, y: 0, yaw: 0, sweat: 0, tear: 0, tint: [1, 1, 1] }, w.p);
-      Toy.render(T, p, N, { shells: T.furry ? 16 : 0, zoom: w.z, dy: w.y, look: w.look || '' });
-      const half = document.createElement('canvas'); half.width = half.height = N; half.getContext('2d').drawImage(Toy.canvas(), 0, 0);
+      // Кадр с полями в K раз шире: сдвинутый вбок хвост или крыло не срезает край холста
+      const K = 1.4, M = Math.round(N * K), fov = Toy.CAM.fov * Math.PI / 180, zoom = fov / (2 * Math.atan(K * Math.tan(fov / (2 * w.z))));
+      Toy.render(T, p, M, { shells: T.furry ? 16 : 0, zoom, dy: w.y / K, look: w.look || '' });
+      const half = document.createElement('canvas'); half.width = half.height = N; half.getContext('2d').drawImage(Toy.canvas(), (M - N) / 2 - w.x * N, (M - N) / 2, N, N, 0, 0, N, N);
       const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       g.beginPath(); g.rect(0, 0, SIZE, SIZE * .62); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .485, SIZE * .465, 0, 0, 7); g.clip();
-      g.drawImage(half, w.x * SIZE, 0, SIZE, SIZE);
+      g.drawImage(half, 0, 0, SIZE, SIZE);
       if (w.glow) { const [x, y, r, k] = w.glow.map(v => typeof v === 'number' ? v * SIZE : v), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},.85)`); q.addColorStop(.35, `rgba(${k},.38)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, SIZE, SIZE); }   // огонёк посоха
       return c.toDataURL('image/webp', .9);
     }, [w, SIZE]);
