@@ -1,7 +1,8 @@
 from kit import *
 
-def make():
-    s = Rig('dragon', ['horn', 'spike', 'metal', 'strap', 'glass', 'web', 'nose', 'claw'], waist=(0, .56, 0), neck=(0, .99, -.02), ball=[0, 1.36, 0, .52], pattern=2, mouth=[1.140, .26, 1.27, 1.34, 0], jaw=[1.3, .095], spots=dict(mouth=[0, 1.10, .56]), cheek=[.365, 1.20, .10, .065], cheekUp=[.36, 1.14, .14, .09], eye=[.80, .38, -.2], skin=[.26, 20], blush=1.6)
+def make(boss=False):
+    """boss — «Огненный дракон», соперник 40: без лётных очков, с золотыми рогами, пламенем и клыками. Он только для портрета"""
+    s = Rig('boss' if boss else 'dragon', ['horn', 'spike', 'metal', 'strap', 'glass', 'web', 'nose', 'claw'] + ['fire', 'spark'] * boss, waist=(0, .56, 0), neck=(0, .99, -.02), ball=[0, 1.36, 0, .52], pattern=2, mouth=[1.140, .26, 1.27, 1.34, 0], jaw=[1.3, .095], spots=dict(mouth=[0, 1.10, .56]), cheek=[.365, 1.20, .10, .065], cheekUp=[.36, 1.14, .14, .09], eye=[.80, .38, -.2], skin=[.26, 20], blush=1.6)
     SK, MUZ = (V(0, 1.41, -.02), V(.485, .455, .44)), (V(0, 1.185, .15), V(.340, .200, .395)); JAW = (V(0, 1.14, .0), V(.300, .18, .32)); BEL, CHS, LEG = (V(0, .48, .02), V(.505, .455, .445)), (V(0, .81, 0), V(.410, .33, .345)), (V(.255, .12, .02), V(.215, .28, .215))
     EC = V(.545, 1.505, -.05)
     def ear(q):                                             # ушко-плавник с тремя зубцами
@@ -41,12 +42,21 @@ def make():
     for k, side in ((-1, LL), (1, LR)):
         for x, z in ((-.095, .312), (0, .342), (.095, .312)): s.put(sphere(V(k * (.25 + x), -.072, z), V(.024, .026, .036), 12, 8), 'claw', side, .5)
         s.eye(E * V(k, 1, 1), .150, s.head, k, yaw=k * 8); s.brow(k, (.215, 1.645, .375), .072, .024, .04, .024); s.put(sphere(V(k * .115, 1.302, .548), V(.026, .018, .014), 12, 8), 'nose', H1, .1)
-        hp = curve([(k * .235, 1.74, -.02), (k * .300, 1.93, -.02), (k * .315, 2.06, .04)], 11); u = np.linspace(0, 1, 11); s.put(tube(hp, (.088 * (1 - u) ** .7 + .008) * (1 + .05 * np.sin(u * 34)), 14), 'horn', H1, .3)
+        hp = curve([(k * .235, 1.74, -.02), (k * .440, 1.86, .0), (k * .560, 2.03, .05), (k * .500, 2.23, .10)] if boss else [(k * .235, 1.74, -.02), (k * .300, 1.93, -.02), (k * .315, 2.06, .04)], 11); u = np.linspace(0, 1, 11); s.put(tube(hp, ((.128 if boss else .088) * (1 - u) ** .7 + .008) * (1 + .05 * np.sin(u * 34)), 14), 'horn', H1, .8 if boss else .3)
+        if boss: s.put(tube(curve([(k * .150, 1.232, .500), (k * .158, 1.180, .535), (k * .150, 1.118, .545)], 7), .036 * (1 - np.linspace(0, 1, 7)) ** .6 + .003, 10), 'claw', H1, .7); continue
         # Лётные очки на лбу
         C = V(k * .180, 1.750, .325); T = (-26, k * 14, 0); O = V(0, 0, 0)
         def turn(pc): v = rot(rot(pc[0], O, (0, -k * 14, 0)), O, (24, 0, 0)) + C; n = rot(rot(pc[1], O, (0, -k * 14, 0)), O, (24, 0, 0)); return (v, n, *pc[2:])
         s.put(turn(s.ring(O, .124, .030, 0)), 'metal', H1, .9); s.put(turn(s.ring(V(0, 0, -.060), .122, .034, 0)), 'strap', H1, .2); s.put(turn(sphere(V(0, 0, -.02), V(.115, .115, .040), 26, 16)), 'glass', H1, 1.)
-    a = np.linspace(.62, 2 * np.pi - .62, 34); s.put(tube(np.stack([np.sin(a) * .478, 1.675 + .035 * np.cos(a), np.cos(a) * .395 - .01], -1), .042, 10), 'strap', H1, .15); s.put(sphere(V(0, 1.735, .385), V(.058, .032, .030), 14, 10), 'metal', H1, .9)
+    if boss:                                                # пламя на лбу: большой язык и два малых, внутри жёлтое
+        FL = [(curve(P, 6), np.array(r)) for P, r in (([(0, 1.80, .24), (.03, 1.96, .25), (-.035, 2.12, .23), (.05, 2.36, .19)], [.070, .112, .120, .094, .056, .010]), ([(-.09, 1.78, .24), (-.15, 1.90, .25), (-.13, 2.00, .24), (-.19, 2.14, .22)], [.040, .060, .062, .048, .028, .008]), ([(.09, 1.78, .24), (.15, 1.88, .25), (.13, 1.96, .24), (.18, 2.06, .22)], [.036, .054, .056, .043, .024, .008]))]
+        def fl(p):
+            d = 9.
+            for P, r in FL: d = smin(np.full(p.shape[:-1], 9.) if isinstance(d, float) else d, chain(p, P, r, .04), .03)
+            return d
+        s.shape(fl, (-.36, 1.62, .04), (.36, 2.44, .42), .018, 'fire', H1, .5, 'spark', lambda v: np.where(v[:, 2] < .22, -.2, disc2(np.abs(v[:, 0]), v[:, 1], (0, 1.90), (.075, .20)) * .25))
+    else:
+        a = np.linspace(.62, 2 * np.pi - .62, 34); s.put(tube(np.stack([np.sin(a) * .478, 1.675 + .035 * np.cos(a), np.cos(a) * .395 - .01], -1), .042, 10), 'strap', H1, .15); s.put(sphere(V(0, 1.735, .385), V(.058, .032, .030), 14, 10), 'metal', H1, .9)
     # Гребень: на голове, спине и хвосте
     cone = lambda A, B, r: tube([A + (B - A) * t for t in np.linspace(0, 1, 7)], r * np.array([1, .98, .86, .68, .46, .24, .03]), 12)
     for A, B, r in (((0, 1.80, .10), (0, 2.03, .05), .070), ((0, 1.80, -.08), (0, 2.07, -.17), .080), ((0, 1.70, -.26), (0, 1.93, -.41), .075), ((0, 1.48, -.38), (0, 1.62, -.58), .066)): s.put(cone(V(*A), V(*B), r), 'spike', H1, .2)
@@ -66,6 +76,7 @@ def make():
     s.drops(((-.40, 1.66, .26), (.42, 1.60, .26), (.02, 1.86, .28), (.305, 1.275, .400)))
     s.hard(s.hips, *BEL); s.hard(s.hips, *LEG, True); s.hard(s.chest, *CHS); [s.hard(s.head, *x) for x in (SK, JAW, MUZ)]; s.hard(s.head, V(.185, 1.735, .34), V(.17, .17, .08), True)
     s.sdf = dict(head=head, body=body)
+    if boss: return s.save(dict(base='#b3210f', dark='#f0a02a', light='#f7b63a', belly='#f7c04a', pink='#f0a060', blush='#ff6a2a', iris='#d9760a', nose='#4a0a04', brow='#5f0d05', lid='#c93318', horn='#e8ac34', spike='#e2571a', metal='#c08a3a', strap='#5a3a22', glass='#7fb4b8', web='#f0881c', claw='#fff0cf', fire='#ff7a12', spark='#ffd84a'))
     return s.save(dict(base='#cf4a24', dark='#f0a05a', light='#f7cf86', belly='#f8d987', pink='#f3b98a', blush='#ee6a4a', iris='#7a4a1a', nose='#5a160a', brow='#7c1d0c', lid='#dc5a34', horn='#e6c894', spike='#bf3d1c', metal='#c08a3a', strap='#5a3a22', glass='#7fb4b8', web='#f0983c', claw='#4a1c14'), dict(
         emerald=dict(base='#1f8a4c', dark='#e8b878', light='#f3cf7c', belly='#f2cf78', iris='#2f8a3c', nose='#0a3a20', brow='#0d4a28', lid='#2c9d5b', spike='#157a45', web='#dfa23c'), frost=dict(base='#bcd9ea', dark='#8fb8d2', light='#e8f5fc', belly='#dff0fa', iris='#4a8fb8', nose='#5f8ba6', brow='#5f8ba6', lid='#cde5f2', horn='#dcedf7', spike='#d3e9f6', web='#a9cde2', claw='#e8f5fc'),
         gold=dict(base='#d79a22', dark='#f3cf7c', light='#f9e2a0', belly='#fbeab4', iris='#7a4a1a', nose='#6b4408', brow='#7a4f0a', lid='#e2ab38', spike='#c8860f', web='#f0c04a', horn='#f3dcaa'), amethyst=dict(base='#8a3aa8', dark='#dfa2c6', light='#d9a8e2', belly='#cfa4e6', iris='#5a2f7a', nose='#3f1452', brow='#4a1a5f', lid='#9c4cba', spike='#74288f', web='#cf86b8'),
