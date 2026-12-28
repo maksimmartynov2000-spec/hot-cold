@@ -18,8 +18,8 @@ def flatear(c, r, deg, inner=.62, dz=.05):
     return f, lambda q: ell(rot(q, c, deg), c + V(0, -.006, dz * .10), V(r[0] * inner * 1.08, r[1] * inner * 1.08, r[2] * .34))
 
 def beast(n, acc, head, eye, colors, hm=None, hf=.6, box=((-.86, .84, -.62), (.86, 2.1, .84)), torso=None, bm=None, bf=.8, bbox=((-.62, .0, -.56), (.62, 1.36, .62)), arms=(.375, .845, 0), L=(.30, .31), k=1., glove=None, pads=True,
-          brow=None, nose=None, h=.026, extra=None, sink=.36, hard=(), eyaw=6, **meta):
-    """head — форма головы; eye — (x, y, r); hm — маски головы (тёмное, светлое); bm — туловища (тёмное, живот, розовое, светлое); hf, bf — длина меха"""
+          brow=None, nose=None, h=.026, extra=None, sink=.36, hard=(), eyaw=6, spots=None, **meta):
+    """head — форма головы; eye — (x, y, r); hm — маски головы (тёмное, светлое); bm — туловища (тёмное, живот, розовое, светлое); hf, bf — длина меха; spots — светлые пятна на лапах: (s, l, z, радиус)"""
     s = Rig('foe-' + str(n), list(acc), **meta); no = lambda v: (-.3,) * 4; x, y, r = eye; E = seat(head, x, y, r, sink)
     BEL, CHS = torso or ((V(0, .465, .02), V(.505, .435, .425)), (V(0, .775, 0), V(.415, .31, .32))); body0 = lambda p: blend(.20, ell(p, *BEL), ell(p, *CHS), cap(p, V(0, .85, 0), V(0, 1.03, -.01), .25, .24)); body = (lambda p: extra(p, body0(p))) if extra else body0
     both = lambda p: np.minimum(head(p), body(p)); fur = hf if callable(hf) else lambda v: np.full(len(v), hf)
@@ -28,7 +28,7 @@ def beast(n, acc, head, eye, colors, hm=None, hf=.6, box=((-.86, .84, -.62), (.8
     if arms:
         L1, L2 = L; X = L1 + L2; [s.arm(m, q, arms, V(.766, -.643, 0), L1, L2, [a * k for a in (.155, .150, .120, .055)]) for q, m in ((-1, 'L'), (1, 'R'))]; ds = lambda v, c, q: q * k - np.sqrt(((v - (V(X, 0, 0) + V(*c) * k)) ** 2).sum(-1))
         pad = lambda v: np.maximum(ds(v, (-.01, .0, .105), .062), np.max([ds(v, (.142, .076, .062), .032), ds(v, (.162, -.012, .064), .033), ds(v, (.138, -.092, .062), .032)], 0)) if pads else np.full(len(v), -.3)
-        for i in (0, 1): s.limb(paw(L1, L2, k), (-.22, -.26, -.22), (X + .28, .28, .22), .023, i, lambda v: (-.3 if glove is None else (v[:, 0] - glove) * 3, -.3, pad(v), -.3), lambda v: (bf if not callable(bf) else .8) * (1 - .55 * step(X - .2, X, v[:, 0])) * (1 - .9 * step(-.02, .01, pad(v))))
+        for i in (0, 1): s.limb(paw(L1, L2, k), (-.22, -.26, -.22), (X + .28, .28, .22), .023, i, lambda v: (-.3 if glove is None else (v[:, 0] - glove) * 3, -.3, pad(v), -.3 if spots is None else np.max([q - np.sqrt(((v - V(a, b, c)) ** 2).sum(-1)) for a, b, c, q in spots], 0) * 1.4), lambda v: (bf if not callable(bf) else .8) * (1 - .55 * step(X - .2, X, v[:, 0])) * (1 - .9 * step(-.02, .01, pad(v))))
     for q in (-1, 1):
         s.eye(E * V(q, 1, 1), r, s.head, q, yaw=q * eyaw)
         if brow: bx, by, bw, bt = brow; bz = seat(head, bx, by, 1e-3)[2] + .012; s.brow(q, (bx, by, bz), bw, bt)
@@ -37,8 +37,8 @@ def beast(n, acc, head, eye, colors, hm=None, hf=.6, box=((-.86, .84, -.62), (.8
     s.hard(s.hips, *BEL); s.hard(s.chest, *CHS); [s.hard(b if b is not None else s.head, *a) for b, *a in hard]; s.sdf = dict(head=head, body=body); s.E = E; s.colors = colors; s.on = lambda x, y: seat(head, x, y, 1e-3)
     return s
 
-def leaf(c, d, up, l, w, bend=.25, n=9):
-    """Лист: от точки c в сторону d, лицом к up"""
+def leaf(c, d, up, l, w, bend=.25, n=9, e=1.):
+    """Лист: от точки c в сторону d, лицом к up; e больше 1 — шире к кончику, как перо"""
     c, d, up = V(*c), flat(V(*d)), flat(V(*up)); sd = np.cross(d, up); t = np.linspace(0, 1, n); rows = []
-    for u in np.linspace(1, -1, 7): rows.append([c + d * a * l + sd * u * w * np.sin(np.pi * min(a * .92 + .06, 1)) ** .8 + up * (bend * l * a * (1 - a) * 2 - .10 * w * (1 - abs(u))) for a in t])
+    for u in np.linspace(1, -1, 7): rows.append([c + d * a * l + sd * u * w * np.sin(np.pi * min((a * .92 + .06) ** e, 1)) ** .8 + up * (bend * l * a * (1 - a) * 2 - .10 * w * (1 - abs(u))) for a in t])
     return sheet(rows)

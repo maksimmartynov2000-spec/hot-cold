@@ -8590,9 +8590,10 @@ async function testAdvDifficulty(browser) {
     return { w: Math.round(r.width), h: Math.round(r.height), cut: getComputedStyle(nm).textOverflow }; });
   check('«Ленивец Колпачок»: портрет 18×18, имя с многоточием', face.w === 18 && face.h === 18 && face.cut === 'ellipsis', JSON.stringify(face));
   // Потратили свой — «⚡ 0», а не «Без ⚡»: длинное «использован» вылезало
-  // из узкой карточки игрока на соседнюю
+  // из узкой карточки игрока на соседнюю. Бонусы убраны: под ходом мог
+  // оказаться «+2 хода», и счётчик честно показывал 2
   const spent = await page.evaluate(() => { quitToMenu(); closeAdvCard(); setAdvDiff('normal'); startAdventure(12); stopBot();
-    D.cur = 0; useToken(0); duelPlay(secret === RANGE_MIN ? RANGE_MIN + 1 : RANGE_MIN); stopBot();
+    D.bonuses = []; D.cur = 0; useToken(0); duelPlay(secret === RANGE_MIN ? RANGE_MIN + 1 : RANGE_MIN); stopBot();
     return { tokens: D.tokens.join(':'), mine: document.getElementById('ptoken0').textContent }; });
   check('потраченный «+1 ход» — «⚡ 0»', spent.tokens.startsWith('0') && spent.mine === '⚡ 0', JSON.stringify(spent));
   await done(page);
