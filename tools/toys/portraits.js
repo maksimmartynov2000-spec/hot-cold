@@ -1,0 +1,49 @@
+// Портреты соперников Приключения — снимки объёмных моделей (сделаны восемь, начало переделки всех 500).
+//   node tools/toys/portraits.js [номера…]   → icons/adv-NN.webp, 384×384
+// Модели — игровые, icons/pets/*.bin. У дракона и креветки в Приключении не питомцы, а родня: босс
+// «Огненный дракон» и «Креветка Щелчок». Их моделей в игре нет, сначала: python3 tools/toys/build.py boss snap
+// Нужен playwright. Портрет лежит в круге, поэтому низ срезан дугой, как у остальных соперников
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '../..'), OUT = process.env.OUT || path.join(ROOT, 'icons');
+const SIZE = 384;
+// Лапа: куда тянется кисть (x — в сторону), куда смотрят пальцы и ладонь — как both() в js/toy.js
+const hand = (S, x, y, z, f, p, w, r) => { const o = { [S + 'X']: x, [S + 'Y']: y, [S + 'Z']: z, [S + 'r']: r || 0 }; if (w !== undefined) o[S + 'w'] = w; return o; };
+// s — эмоция, act — трюк и его секунда, p — поправки к позе, z — крупность, x и y — сдвиг в долях картинки
+const WHO = {
+  5: { m: 'badger', s: 'idle', act: ['own', .72], p: { hdY: 5, hdX: 3, hdZ: 4, brow: -.2, browT: -10, mouth: .5, lid: .84 }, z: 1.44, x: -.015, y: -.385 },
+  9: { m: 'owl', s: 'idle', act: ['own', .55], p: { hdY: 13, hdZ: 5, hdX: 3, brow: .9, browT: 6, lid: .84 }, z: 1.42, x: .01, y: -.365 },
+  11: { m: 'toucan', s: 'happy', p: { yaw: -8, hdZ: 4, open: .62, ...hand('L', .60, .52, .14, [-.92, 0, -.38], [1, 0, -.1], 0, 0) }, z: 1.27, x: -.01, y: -.32 },
+  13: { m: 'cham', s: 'idle', p: { hdY: 12, hdZ: 6, lid: .62, mouth: 1, wide: .13, gx: .5, tail: 42, tip: 30 }, z: 1.6, x: 0, y: -.42 },
+  23: { m: 'crab', s: 'happy', p: { clL: 27, clR: 27, hdY: 8, LX: .88, RX: .88 }, z: 1.04, x: 0, y: -.01 },
+  27: { m: 'penguin', s: 'idle', act: ['own', .8], p: { hdY: -6, mouth: 1, cheek: .9 }, z: 1.36, x: .02, y: -.36 },
+  40: { m: 'boss', kind: 'dragon', s: 'happy', p: { ...hand('R', .62, .98, .50, [-.1, .8, .5], [.3, -.5, .9], 0, 0), ...hand('L', .62, .98, .50, [-.1, .8, .5], [.3, -.5, .9], 0, 0), open: .40, mouth: 1, wide: .20, brow: -1, browT: -24, lid: .72, lidT: .26, low: .25, pupil: .36, cheek: 0, hdX: 5, eL: 12, eR: 12, wing: 16, wtip: 10 }, z: 1.36, x: 0, y: -.44 },
+  176: { m: 'snap', kind: 'shrimp', s: 'happy', look: 'freckled', p: { ...hand('R', .56, 1.10, .46, [0, .2, 1], [.7, -.6, .1], 0, 0), hdY: 6, brow: .2, browT: -8, open: .7 }, z: 1.07, x: -.035, y: -.135 },
+};
+(async () => {
+  const srv = http.createServer((q, r) => {
+    const u = q.url.split('?')[0], f = path.join(ROOT, u);
+    if (u === '/') { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<script src="/js/toy.js"></script>'); return; }
+    if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+    r.writeHead(200, { 'Content-Type': f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage();
+  page.on('pageerror', e => { console.log('JS:', e.message); process.exitCode = 1; }); await page.goto('http://127.0.0.1:' + srv.address().port + '/');
+  for (const n of process.argv.length > 2 ? process.argv.slice(2).map(Number) : Object.keys(WHO).map(Number)) {
+    const w = WHO[n]; if (w.kind && !fs.existsSync(path.join(__dirname, w.m + '.bin'))) throw new Error('нет модели: python3 tools/toys/build.py ' + w.m);
+    const data = await page.evaluate(async ([w, SIZE]) => {
+      const T = w.kind ? await Toy.load(w.m, '/tools/toys/') : await Toy.open(await (await fetch('/icons/pets/' + w.m + '.bin')).arrayBuffer());
+      let q = 7; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
+      const a = Toy.actor(w.kind || w.m, w.s); a.auto = false; a.blinkAt = 99; for (let i = 0; i < 150; i++) Toy.live(a, 1 / 60);
+      if (w.act) { Toy.act(a, w.act[0]); for (let i = 0; i < w.act[1] * 60; i++) Toy.live(a, 1 / 60); }
+      const N = SIZE * 3, p = Object.assign(a.p, { x: 0, y: 0, yaw: 0, sweat: 0, tear: 0, tint: [1, 1, 1] }, w.p);
+      Toy.render(T, p, N, { shells: T.furry ? 16 : 0, zoom: w.z, dy: w.y, look: w.look || '' });
+      const half = document.createElement('canvas'); half.width = half.height = N; half.getContext('2d').drawImage(Toy.canvas(), 0, 0);
+      const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.beginPath(); g.rect(0, 0, SIZE, SIZE * .62); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .485, SIZE * .465, 0, 0, 7); g.clip();
+      g.drawImage(half, w.x * SIZE, 0, SIZE, SIZE); return c.toDataURL('image/webp', .9);
+    }, [w, SIZE]);
+    const buf = Buffer.from(data.split(',')[1], 'base64'), f = 'adv-' + String(n).padStart(2, '0') + '.webp'; if (!data.startsWith('data:image/webp') || buf.length < 4000) throw new Error('пустой портрет ' + f);
+    fs.writeFileSync(path.join(OUT, f), buf); console.log(f, Math.round(buf.length / 1024), 'КБ');
+  }
+  await b.close(); srv.close();
+})().catch(e => { console.error('СБОЙ', e.message); process.exit(1); });
