@@ -1,4 +1,4 @@
-// Портреты соперников Приключения — снимки объёмных моделей (сделан 71: первые два мира, боссы всех пятидесяти и ещё трое).
+// Портреты соперников Приключения — снимки объёмных моделей (сделан 141: первые десять миров, боссы всех пятидесяти и № 176).
 //   node tools/toys/portraits.js [номера…]   → icons/adv-NN.webp, 384×384
 // Модели — игровые, icons/pets/*.bin, или свои, из foes/: они нужны только здесь, сначала python3 tools/toys/build.py 7. У дракона и креветки в Приключении не питомцы, а родня: босс
 // «Огненный дракон» и «Креветка Щелчок». Их моделей в игре нет, сначала: python3 tools/toys/build.py boss snap
@@ -9,6 +9,7 @@ const SIZE = 384;
 const hand = (S, x, y, z, f, p, w, r) => { const o = { [S + 'X']: x, [S + 'Y']: y, [S + 'Z']: z, [S + 'r']: r || 0 }; if (w !== undefined) o[S + 'w'] = w; return o; };
 // s — эмоция, act — трюк и его секунда, p — поправки к позе, z — крупность, x и y — сдвиг в долях картинки, glow — свечение: где, радиус, цвет; back — такое же за спиной; dome — стеклянный купол
 const hold = (x, y, z, d) => ({ ...hand('R', x, y, z, [-1, 0, -.15], [1, -.35, -.3], 0, d || 0), ...hand('L', x, y, z, [-1, 0, -.15], [1, -.35, -.3], 0, d || 0) });   // держит что-то перед собой двумя лапами
+// Кого здесь нет, у того поза и кадр лежат в самой модели: meta.shot, см. finish() в foes/zoo.py
 const WHO = {
   1: { s: 'idle', p: { ...hold(.17, .68, .58), hdY: -13, hdZ: 3, gx: .25, mouth: 1, cheek: .7, blush: .7, lid: 1 }, z: 1.50, x: 0, y: -.43 },
   2: { s: 'idle', p: { ...hold(.17, .66, .57), mouth: 1, cheek: .6, blush: .6, lid: 1 }, z: 1.31, x: .045, y: -.42 },
@@ -93,20 +94,30 @@ const WHO = {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage();
   page.on('pageerror', e => { console.log('JS:', e.message); process.exitCode = 1; }); await page.goto('http://127.0.0.1:' + srv.address().port + '/');
   for (const n of process.argv.length > 2 ? process.argv.slice(2).map(Number) : Object.keys(WHO).map(Number)) {
-    const w = Object.assign({ m: 'foe-' + n }, WHO[n]); if (w.m === 'foe-' + n) w.kind = 'foe';
+    const w = Object.assign({ m: 'foe-' + n, s: 'idle' }, WHO[n]); if (w.m === 'foe-' + n) w.kind = 'foe';
     if (w.kind && !fs.existsSync(path.join(__dirname, w.m + '.bin'))) throw new Error('нет модели: python3 tools/toys/build.py ' + w.m.replace('foe-', ''));
     const data = await page.evaluate(async ([w, SIZE]) => {
       const T = w.kind ? await Toy.load(w.m, '/tools/toys/') : await Toy.open(await (await fetch('/icons/pets/' + w.m + '.bin')).arrayBuffer());
       let q = 7; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
       const a = Toy.actor(w.kind || w.m, w.s); a.auto = false; a.blinkAt = 99; for (let i = 0; i < 150; i++) Toy.live(a, 1 / 60);
       if (w.act) { Toy.act(a, w.act[0]); for (let i = 0; i < w.act[1] * 60; i++) Toy.live(a, 1 / 60); }
-      const N = SIZE * 3, p = Object.assign(a.p, { x: 0, y: 0, yaw: 0, sweat: 0, tear: 0, tint: [1, 1, 1] }, w.p);
+      const N = SIZE * 3, p = (() => { if (!w.p) { w.auto = T.meta.shot; w.p = w.auto.p; for (const k of ['glow', 'back', 'look']) if (w.auto[k]) w[k] = w.auto[k]; } return Object.assign(a.p, { x: 0, y: 0, yaw: 0, sweat: 0, tear: 0, tint: [1, 1, 1] }, w.p); })();
+      // Кадр сам: силуэт целиком в круге, бюст срезан на высоте low, full — вся фигура посередине
+      if (w.auto) {
+        const V = 200, z0 = .6, C = Toy.CAM, F = C.fov * Math.PI / 180, H = z => Math.tan(F / (2 * z)), S = w.auto; Toy.render(T, p, V, { shells: 0, zoom: z0 }); const o = document.createElement('canvas'); o.width = o.height = V; const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(Toy.canvas(), 0, 0, V, V, 0, 0, V, V);
+        const A = g.getImageData(0, 0, V, V).data, el = Math.atan2(C.up - C.y, C.z), low = S.full ? -9 : Math.tan(Math.atan((S.low - C.up) / C.z) + el), P = []; let hi = -9, lo = 9, l = 9, r = -9;
+        for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) if (A[(j * V + i) * 4 + 3] > 90) { const x = ((i + .5) / V - .5) * 2 * H(z0), y = (.5 - (j + .5) / V) * 2 * H(z0); if (y < low) continue; P.push(x, y); hi = Math.max(hi, y); lo = Math.min(lo, y); l = Math.min(l, x); r = Math.max(r, x); }
+        const TY = y => Math.tan(Math.atan((y - C.up) / C.z) + el); if (S.dome) for (let a = 0; a <= 1; a += .02) P.push(S.dome[1] / C.z * Math.cos(a * Math.PI), TY(S.dome[0]) + S.dome[1] / C.z * Math.sin(a * Math.PI));
+        if (S.dome) hi = Math.max(hi, TY(S.dome[0]) + S.dome[1] / C.z);
+        let best = null; for (let z = S.full ? 2.2 : 1.52; z > .7 && !best; z -= .02) for (let x = -.10; x <= .101; x += .02) { const q = 2 * H(z), cy = S.full ? .5 + (hi + lo) / 2 / q : .955 + low / q; if (cy - hi / q < .035) continue; let n = 0; for (let i = 0; i < P.length; i += 2) { const X = P[i] / q + x, Y = cy - P[i + 1] / q - .5; if (Y < (S.full ? 9 : .20) ? Math.hypot(X, Y) > .507 : Math.abs(X) > .56) n++; } if (n / (P.length / 2) < .012 && (!best || n + Math.abs(x) * 40 < best.n)) best = { z, x, n: n + Math.abs(x) * 40 }; }
+        const b = best || { z: .7, x: 0 }, Q2 = 2 * H(b.z); if (S.dome) w.dome = [.5 + b.x, (S.full ? .5 + (hi + lo) / 2 / Q2 : .955 + low / Q2) - TY(S.dome[0]) / Q2, S.dome[1] / C.z / Q2]; w.z = b.z * (S.k || 1); w.x = b.x + (S.x || 0); w.y = S.full ? -(hi + lo) / 2 / H(w.z) + (S.y || 0) : 1 - 2 * .955 - low / H(w.z) + (S.y || 0);
+      }
       // Кадр с полями в K раз шире: сдвинутый вбок хвост или крыло не срезает край холста
       const K = 1.4, M = Math.round(N * K), fov = Toy.CAM.fov * Math.PI / 180, zoom = fov / (2 * Math.atan(K * Math.tan(fov / (2 * w.z))));
       Toy.render(T, p, M, { shells: T.furry ? 16 : 0, zoom, dy: w.y / K, look: w.look || '' });
       const half = document.createElement('canvas'); half.width = half.height = N; half.getContext('2d').drawImage(Toy.canvas(), (M - N) / 2 - w.x * N, (M - N) / 2, N, N, 0, 0, N, N);
       const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-      g.beginPath(); g.rect(0, 0, SIZE, SIZE * .62); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .485, SIZE * .465, 0, 0, 7); g.clip();
+      g.beginPath(); if (w.auto) { g.ellipse(SIZE / 2, SIZE * .5, SIZE * .5, SIZE * .5, 0, Math.PI, Math.PI * 2); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .5, SIZE * .465, 0, 0, Math.PI); } else { g.rect(0, 0, SIZE, SIZE * .62); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .485, SIZE * .465, 0, 0, 7); } g.clip();
       g.drawImage(half, 0, 0, SIZE, SIZE);
       if (w.back) { const [x, y, r, k] = w.back.map(v => typeof v === 'number' ? v * SIZE : v), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},.8)`); q.addColorStop(.5, `rgba(${k},.45)`); q.addColorStop(1, `rgba(${k},0)`); g.globalCompositeOperation = 'destination-over'; g.fillStyle = q; g.fillRect(0, 0, SIZE, SIZE); g.globalCompositeOperation = 'source-over'; }   // сияние за спиной
       if (w.glow) { const [x, y, r, k] = w.glow.map(v => typeof v === 'number' ? v * SIZE : v), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},.85)`); q.addColorStop(.35, `rgba(${k},.38)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, SIZE, SIZE); }   // огонёк посоха
