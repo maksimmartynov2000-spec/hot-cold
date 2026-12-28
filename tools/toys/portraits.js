@@ -1,14 +1,23 @@
-// Портреты соперников Приключения — снимки объёмных моделей (сделаны восемь, начало переделки всех 500).
+// Портреты соперников Приключения — снимки объёмных моделей (сделаны шестнадцать: весь первый мир и ещё шестеро; начало переделки всех 500).
 //   node tools/toys/portraits.js [номера…]   → icons/adv-NN.webp, 384×384
-// Модели — игровые, icons/pets/*.bin. У дракона и креветки в Приключении не питомцы, а родня: босс
+// Модели — игровые, icons/pets/*.bin, или свои, из foes/: они нужны только здесь, сначала python3 tools/toys/build.py 7. У дракона и креветки в Приключении не питомцы, а родня: босс
 // «Огненный дракон» и «Креветка Щелчок». Их моделей в игре нет, сначала: python3 tools/toys/build.py boss snap
 // Нужен playwright. Портрет лежит в круге, поэтому низ срезан дугой, как у остальных соперников
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '../..'), OUT = process.env.OUT || path.join(ROOT, 'icons');
 const SIZE = 384;
 // Лапа: куда тянется кисть (x — в сторону), куда смотрят пальцы и ладонь — как both() в js/toy.js
 const hand = (S, x, y, z, f, p, w, r) => { const o = { [S + 'X']: x, [S + 'Y']: y, [S + 'Z']: z, [S + 'r']: r || 0 }; if (w !== undefined) o[S + 'w'] = w; return o; };
-// s — эмоция, act — трюк и его секунда, p — поправки к позе, z — крупность, x и y — сдвиг в долях картинки
+// s — эмоция, act — трюк и его секунда, p — поправки к позе, z — крупность, x и y — сдвиг в долях картинки, glow — свечение: где, радиус, цвет
+const hold = (x, y, z, d) => ({ ...hand('R', x, y, z, [-1, 0, -.15], [1, -.35, -.3], 0, d || 0), ...hand('L', x, y, z, [-1, 0, -.15], [1, -.35, -.3], 0, d || 0) });   // держит что-то перед собой двумя лапами
 const WHO = {
+  1: { s: 'idle', p: { ...hold(.17, .68, .58), hdY: -13, hdZ: 3, gx: .25, mouth: 1, cheek: .7, blush: .7, lid: 1 }, z: 1.50, x: 0, y: -.43 },
+  2: { s: 'idle', p: { ...hold(.17, .66, .57), mouth: 1, cheek: .6, blush: .6, lid: 1 }, z: 1.31, x: .045, y: -.42 },
+  3: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .78, hdZ: 5, hdY: -9, gx: .45, brow: .3, browT: -9, ...hand('R', .60, .30, .22), ...hand('L', .60, .30, .22) }, z: 1.50, x: 0, y: -.40 },
+  4: { s: 'happy', p: { ...hold(.15, .66, .58), open: .6, mouth: 1, cheek: .7, hdZ: -5 }, z: 1.38, x: -.015, y: -.47 },
+  6: { s: 'idle', p: { ...hold(.175, .76, .52), mouth: .5, cheek: .3, blush: .9, lid: 1, brow: .9, browT: 14, hdX: 3, hdZ: 6 }, z: 1.27, x: .01, y: -.47 },
+  7: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .78, hdZ: -5, hdY: 9, gx: -.35, brow: .4, browT: -8, ...hand('R', .20, .66, .54, [-1, 0, -.2], [1, -.3, -.3]), ...hand('L', .22, .64, .54, [-1, 0, -.2], [1, -.3, -.3]) }, z: 1.29, x: .055, y: -.36 },
+  8: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .60, low: .1, hdZ: 6, brow: .4, browT: 4, ...hand('R', .42, .62, .60, [-1, 0, -.1]), ...hand('L', .13, .62, .64, [-1, 0, -.1]) }, z: 1.46, x: 0, y: -.38 },
+  10: { s: 'idle', p: { mouth: .5, lid: .95, cheek: .3, blush: .8, gx: .2, brow: .3, ...hand('R', .58, .74, .47, [0, 0, 1], [1, -.4, -.2]), ...hand('L', .60, .40, .20) }, z: 1.18, x: -.02, y: -.48, glow: [.742, .622, .20, '255,236,170'] },
   5: { m: 'badger', s: 'idle', act: ['own', .72], p: { hdY: 5, hdX: 3, hdZ: 4, brow: -.2, browT: -10, mouth: .5, lid: .84 }, z: 1.44, x: -.015, y: -.385 },
   9: { m: 'owl', s: 'idle', act: ['own', .55], p: { hdY: 13, hdZ: 5, hdX: 3, brow: .9, browT: 6, lid: .84 }, z: 1.42, x: .01, y: -.365 },
   11: { m: 'toucan', s: 'happy', p: { yaw: -8, hdZ: 4, open: .62, ...hand('L', .60, .52, .14, [-.92, 0, -.38], [1, 0, -.1], 0, 0) }, z: 1.27, x: -.01, y: -.32 },
@@ -29,7 +38,8 @@ const WHO = {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage();
   page.on('pageerror', e => { console.log('JS:', e.message); process.exitCode = 1; }); await page.goto('http://127.0.0.1:' + srv.address().port + '/');
   for (const n of process.argv.length > 2 ? process.argv.slice(2).map(Number) : Object.keys(WHO).map(Number)) {
-    const w = WHO[n]; if (w.kind && !fs.existsSync(path.join(__dirname, w.m + '.bin'))) throw new Error('нет модели: python3 tools/toys/build.py ' + w.m);
+    const w = Object.assign({ m: 'foe-' + n }, WHO[n]); if (w.m === 'foe-' + n) w.kind = 'foe';
+    if (w.kind && !fs.existsSync(path.join(__dirname, w.m + '.bin'))) throw new Error('нет модели: python3 tools/toys/build.py ' + w.m.replace('foe-', ''));
     const data = await page.evaluate(async ([w, SIZE]) => {
       const T = w.kind ? await Toy.load(w.m, '/tools/toys/') : await Toy.open(await (await fetch('/icons/pets/' + w.m + '.bin')).arrayBuffer());
       let q = 7; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647;
@@ -40,7 +50,9 @@ const WHO = {
       const half = document.createElement('canvas'); half.width = half.height = N; half.getContext('2d').drawImage(Toy.canvas(), 0, 0);
       const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       g.beginPath(); g.rect(0, 0, SIZE, SIZE * .62); g.ellipse(SIZE / 2, SIZE * .5, SIZE * .485, SIZE * .465, 0, 0, 7); g.clip();
-      g.drawImage(half, w.x * SIZE, 0, SIZE, SIZE); return c.toDataURL('image/webp', .9);
+      g.drawImage(half, w.x * SIZE, 0, SIZE, SIZE);
+      if (w.glow) { const [x, y, r, k] = w.glow.map(v => typeof v === 'number' ? v * SIZE : v), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},.85)`); q.addColorStop(.35, `rgba(${k},.38)`); q.addColorStop(1, `rgba(${k},0)`); g.fillStyle = q; g.fillRect(0, 0, SIZE, SIZE); }   // огонёк посоха
+      return c.toDataURL('image/webp', .9);
     }, [w, SIZE]);
     const buf = Buffer.from(data.split(',')[1], 'base64'), f = 'adv-' + String(n).padStart(2, '0') + '.webp'; if (!data.startsWith('data:image/webp') || buf.length < 4000) throw new Error('пустой портрет ' + f);
     fs.writeFileSync(path.join(OUT, f), buf); console.log(f, Math.round(buf.length / 1024), 'КБ');
