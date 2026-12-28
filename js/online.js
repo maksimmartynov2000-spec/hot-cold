@@ -1722,13 +1722,14 @@ function renderAdvMenu(M) {
 // Сцена меню: фон мира, где сейчас игрок; под Новый год — снежный лес с гирляндой
 let heroKey = '';
 function renderHero() {
-  const bg = document.getElementById('heroBg'), ny = newYearNow();
-  const key = ny ? 'xmas' : ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
+  const bg = document.getElementById('heroBg'), ny = newYearNow(), place = myPlace();
+  const key = place ? 'place|' + place : ny ? 'xmas' : ADV_WORLDS[Math.min(ADV_WORLDS.length - 1, Math.floor(advDone() / ADV_PER_WORLD))].key;
   const W = Math.round(window.innerWidth / cssZoom()), sig = key + (ny ? '|' + W : '');
   if (sig !== heroKey) {
     heroKey = sig;
-    bg.style.backgroundImage = sceneUrl(key, 'stage');
-    bg.innerHTML = nlCalm() ? '' : sceneAirHtml(sceneOf(key).air, ny ? 26 : 14);
+    // Место из магазина — своя картина и своё движение; в праздники поверх неё снег и гирлянда
+    bg.style.backgroundImage = place ? placeUrl(place) : sceneUrl(key, 'stage');
+    bg.innerHTML = nlCalm() ? '' : (place ? placeLiveHtml(place) : '') + (place && !ny ? '' : sceneAirHtml(ny ? 'snow' : sceneOf(key).air, ny ? 26 : 14));
     if (ny) bg.insertAdjacentHTML('beforeend', garlandHtml(W));
   }
   // Без входа (или без сети) своего питомца не знаем — на поляне трое из магазина
