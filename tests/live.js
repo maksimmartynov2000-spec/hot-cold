@@ -329,6 +329,8 @@ check('смена эмоции — без рывка: за кадр ни оди�
       const velvet = () => { const c = pet.querySelector('.pet-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, x = 0, y = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > 110 && d[i + 2] > d[i + 1] + 70 && d[i] > d[i + 1] + 30) { n++; x += i / 4 % c.width; y += Math.floor(i / 4 / c.width); }
         return { n, x: n ? x / n / c.width : 0, y: n ? y / n / c.height : 0 }; };
+      // Картинка короны грузится отдельно: на загруженной машине — на долю секунды позже питомца
+      for (let i = 0; i < 40 && !velvet().n; i++) await wait(100);
       const seen = []; for (let i = 0; i < 14; i++) { await wait(170); seen.push(velvet()); }
       const still = getComputedStyle(document.querySelector('.fin-crown')).opacity;
       delete pet.dataset.crown; await wait(400); const bare = velvet().n;
