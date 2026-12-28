@@ -53,6 +53,8 @@
 @keyframes pvFlame { from { transform: scale(1, 0.9); } to { transform: scale(0.88, 1.12); } }
 
 /* ---------- стили боя: узоры приходят из js/boards.js ---------- */
+/* Чего нет у всех стилей — сбрасывается: на примерке стиль стоит внутри надетого и унаследовал бы его */
+[data-board] { --k-clear: transparent; --bd-rep: repeat-x; }
 [data-board="wood"] { --panel: #432916; --k-bg: linear-gradient(#d79a58, #a4692f); --k-depth: #5e3818; --k-ink: #fff7e4; --k-sh: 0 2px 0 rgba(74, 40, 12, 0.75); --k-line: rgba(255, 226, 170, 0.45); --bar-line: #d49a5c; --bar-glow: none; --in-bg: #2a170a; --in-line: #b07a42; --tip: #ecd2ae; }
 [data-board="ice"] { --panel: #0f3660; --k-bg: linear-gradient(#f4fcff, #b6e2f8 52%, #86c6ec); --k-depth: #3d7fb0; --k-ink: #0e3f68; --k-sh: 0 1px 0 rgba(255, 255, 255, 0.8); --k-line: rgba(255, 255, 255, 0.9); --bar-line: #dff6ff; --bar-glow: 0 0 10px rgba(160, 226, 255, 0.6); --in-bg: #0a2546; --in-line: #8fd2f6; --tip: #c4e6fa; }
 [data-board="candy"] { --panel: #5f2160; --k-bg: linear-gradient(#ff9ccb, #f0609f); --k-depth: rgba(58, 8, 58, 0.62); --k-ink: #fff; --k-sh: 0 2px 0 rgba(110, 16, 80, 0.6), 0 0 4px rgba(110, 16, 80, 0.5); --k-line: rgba(255, 255, 255, 0.65); --bar-line: #ffd6ec; --bar-glow: none; --in-bg: #3b1040; --in-line: #ff9ccb; --tip: #ffd6ec; }

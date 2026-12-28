@@ -7626,6 +7626,10 @@ async function testShopBig(browser) {
   const bd = await page.evaluate(() => { const st = e => getComputedStyle(e), key = document.querySelector('#keypad .key-5'); const on = st(key).backgroundImage + st(key).backgroundColor, code = document.body.dataset.board;
     petLook.board = null; applyBoard(); const off = st(key).backgroundImage + st(key).backgroundColor; petLook.board = 'ice'; applyBoard(); return { code, same: on === off, off: document.body.dataset.board }; });
   check('в партии кнопки — изо льда, без стиля — обычные', bd.code === 'ice' && !bd.same && bd.off === 'ice', JSON.stringify(bd));
+  // Примерка другого стиля не берёт цветов у надетого
+  const clean = await page.evaluate(() => { const look = () => SHOP_ITEMS.filter(i => i.kind === 'board').map(i => { openShopItem('board', i.code); const k = getComputedStyle(document.querySelector('#siArt .key-5')), l = getComputedStyle(document.querySelector('#siArt .bd-line'), '::before'); return [k.background, k.color, k.textShadow, k.boxShadow, l.background, l.boxShadow].join(); }).join('|');
+    const out = []; applyBoard(null); const plain = look(); ['ice', 'lava', 'neon', 'candy'].forEach(c => { applyBoard(c); if (look() !== plain) out.push(c); }); applyBoard(); closeShopItem(); return out.join(); });
+  check('примерка стиля боя одинакова, какой бы ни был надет', clean === '', clean);
   await page.evaluate(() => quitToMenu());
   // Движущаяся рамка — вокруг кружка везде, где он нарисован; у прежних рамок её нет
   const fr = await page.evaluate(async () => { const el = document.createElement('span'); el.className = 'avatar'; document.body.appendChild(el);
