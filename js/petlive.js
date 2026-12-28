@@ -212,9 +212,19 @@ const PetLive = (function () {
     // Вниз головой макушка ниже ступней: на это время часть прыжка остаётся в кадре, чтобы её не срезало
     const up = .30 * (1 - Math.cos(p.flip * RAD) * Math.cos(p.roll * RAD));
     a.body = { x: x * u, y: (y - up) * u, h: y * u }; p.x = 0; p.y = up; if (o.light !== undefined) p.tint = tint.map(v => v * o.light);
+    if (o.crown) { const f = FIT(T), r = T.rest || (T.rest = Toy.top(T, Toy.pose({}), f)), n = Toy.top(T, p, f); a.top = [n[0] - r[0], n[1] - r[1], n[2] - r[2]]; }
     toyFrame(T, p, px, (px > 330 ? [11, 7, 4] : px > 170 ? [6, 4, 3] : [4, 3, 2])[Math.min(2, o.lv || 0)], a.skin);
     p.x = x; p.y = y; p.tint = tint;
     return true;
+  }
+
+  // Корона в финале Приключения (js/finale.js): середина нижнего края и ширина — в долях картинки.
+  // На живом питомце она качается вместе с головой, без WebGL то же место берут стили
+  const CROWN = { badger: [.505, .215, .31], owl: [.49, .235, .33], toucan: [.47, .245, .28], cham: [.45, .235, .27], crab: [.495, .365, .30], penguin: [.485, .215, .29], dragon: [.49, .225, .31], shrimp: [.40, .235, .25] };
+  function crown(a) {
+    const im = image('icons/crown.webp'), C = CROWN[a.kind]; if (!im._ok || !C || !a.top) return;
+    const g = a.ctx, w = C[2] * S / TV * a.px, h = w * im.naturalHeight / im.naturalWidth;
+    g.save(); g.translate(((TPAD + S * C[0]) / TV + a.top[0]) * a.px, ((TPAD + S * C[1]) / TV + a.top[1]) * a.px); g.rotate(a.top[2]); g.drawImage(im, -w / 2, -h, w, h); g.restore();
   }
 
   // ---------- движение портрета ----------
@@ -367,7 +377,7 @@ const PetLive = (function () {
       live.add(el);
     });
     // Соперник напротив, в заставке босса, в своей карточке и на кнопке Приключения: оживает рисунок внутри кружка
-    document.querySelectorAll('.foe-face, .bi-face, #acFace, .adv-face').forEach(el => {
+    document.querySelectorAll('.foe-face, .bi-face, #acFace, .adv-face, .fin-face').forEach(el => {
       if (under(el)) { hold(el); return; }
       const im = el.querySelector(':scope > .icon-art > image'), pic = im && im.getAttribute('href'), r = pic && el.getBoundingClientRect();
       if (!pic || r.width < 24 || busy >= 16) return;
@@ -406,7 +416,7 @@ const PetLive = (function () {
       setState(a, el.dataset.state || 'idle');
       if (el._act !== a.actOf) { a.actOf = el._act; if (el._act && ms - el._act.at < 900) perform(a, el._act.name); }   // трюк или ужимка из js/pets.js
       // Ещё не приехало — под холстом видна обычная картинка; не загружается совсем — она и остаётся
-      if (!render(a, now, a.px, { lv: slow })) { if (a.on && a.src && fails[a.src] > 2) off(el); continue; }
+      if (!render(a, now, a.px, { lv: slow, crown: !!el.dataset.crown })) { if (a.on && a.src && fails[a.src] > 2) off(el); continue; }
       if (!a.cv) {
         const body = a.src ? el : el.querySelector('.pet-body'); if (!body) continue;
         a.cv = document.createElement('canvas'); a.cv.className = a.src ? 'face-cv' : 'pet-img pet-cv'; a.cv.setAttribute('aria-hidden', 'true'); a.ctx = a.cv.getContext('2d'); body.appendChild(a.cv);
@@ -414,6 +424,7 @@ const PetLive = (function () {
       if (a.cv.width !== a.px) a.cv.width = a.cv.height = a.px; else a.ctx.clearRect(0, 0, a.px, a.px);
       a.ctx.drawImage(glc, 0, 0, a.px, a.px, 0, 0, a.px, a.px);
       if (a.toy && (a.toy.fire > .02 || a.toy.bub > .02)) Toy.fx(a.ctx, a.toy, a.px / 2, a.px * (FOOT + TPAD) / TV, a.px * S / TV * .9, true, a.px);
+      if (a.toy && el.dataset.crown) crown(a);
       if (a.body) carry(a, el);
       if (!a.on) { a.on = true; el.classList.add('live'); }
     }
@@ -439,5 +450,5 @@ const PetLive = (function () {
     if (KINDS.indexOf(kind) < 0 || still() || !init() || !toys) return Promise.resolve();
     model(kind + '-s'); return models[kind + '-s'].job.then(() => { if (fine) { model(kind); return models[kind].job; } });
   }
-  return { start, scan, draw, render, actor, setState, perform, governor, file, image, warm, FIT, TV, ready: () => init(), canvas: () => glc, live: () => live.size };
+  return { start, scan, draw, render, actor, setState, perform, governor, file, image, warm, FIT, CROWN, TV, ready: () => init(), canvas: () => glc, live: () => live.size };
 })();

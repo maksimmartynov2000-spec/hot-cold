@@ -545,3 +545,76 @@ body.on-chat.kb-open .card { padding-bottom: 10px; }
   #screenGame :is(#guessInput, #finalInput)::placeholder { font-size: 20px; }
   #screenGame :is(#tSubmitGuess, #tFinalSubmit) { min-height: 64px; font-size: 20px; padding: 0 22px; }
 }
+
+/* ================= ФИНАЛ ПРИКЛЮЧЕНИЯ (js/finale.js) ================= */
+/* Сцена --w: всё внутри — в её долях, поэтому одинаково на телефоне, планшете и лёжа */
+.finale { --w: min(calc(var(--app-w, 100vw) - 24px), 440px, calc(var(--app-h, 100vh) * 0.56)); z-index: 90; padding: calc(14px + env(safe-area-inset-top)) 12px calc(16px + var(--sab) + var(--gap, 0px)); color: #fff; text-align: center;
+  background: radial-gradient(circle at 50% 38%, #7a48ee 0%, #3f22a4 34%, #1a0f55 68%, #0d0730 100%); overflow: hidden auto; cursor: pointer; outline: none; animation: biIn 0.35s ease-out; }
+.finale.out { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.fin-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fin-in { position: relative; margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 480px; }
+.fin-title { margin: 0; font-size: clamp(27px, 8.4vw, 40px); line-height: 1.1; font-weight: 1000; color: #ffd23f; text-shadow: 0 3px 0 #8a4b00, 0 8px 18px rgba(0, 0, 0, 0.45); text-wrap: balance; animation: biDrop 0.6s 0.1s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.fin-show { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 0.97); }
+.fin-rays { position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 1.5); aspect-ratio: 1; margin: calc(var(--w) * -0.75) 0 0 calc(var(--w) * -0.75); border-radius: 50%; opacity: 0.16; transition: opacity 0.8s; pointer-events: none;
+  background: repeating-conic-gradient(#fff3b8 0deg 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%); mask: radial-gradient(circle, #000 12%, transparent 66%); animation: finTurn 40s linear infinite; }
+.finale.end .fin-rays { opacity: 0.38; }
+@keyframes finTurn { to { transform: rotate(360deg); } }
+.fin-boss { --d: calc(var(--w) * 0.158); position: absolute; left: calc(var(--x) * var(--w) - var(--d) / 2); top: calc(var(--y) * var(--w) - var(--d) / 2); width: var(--d); height: var(--d); transform: scale(0); opacity: 0; }
+.fin-boss.on { transform: none; opacity: 1; transition: transform 0.45s cubic-bezier(0.3, 1.9, 0.5, 1), opacity 0.12s; }
+.finale.end .fin-boss.on { animation: finHop 1.1s calc(var(--i) * 0.11s) ease-in-out infinite; }
+@keyframes finHop { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(-9%); } }
+.fin-face { position: relative; display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 50%; border: 3px solid #ffd166; background: var(--wc); overflow: hidden; box-shadow: 0 0 16px color-mix(in srgb, var(--wc) 75%, transparent), 0 5px 9px rgba(0, 0, 0, 0.4); }
+.fin-face .icon-art { display: block; width: 100%; height: 100%; }
+.fin-face .face-cv { width: 115%; height: 115%; }
+.fin-stand { position: absolute; left: 50%; bottom: 1%; width: 52%; height: 13%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse at 50% 28%, #ffe59a, #f3a92c 58%, #a85f10); box-shadow: 0 calc(var(--w) * 0.018) 0 #7a3f08, 0 calc(var(--w) * 0.04) 22px rgba(0, 0, 0, 0.45); }
+.fin-hero { position: absolute; left: 50%; bottom: 5.5%; width: 56%; aspect-ratio: 1; transform: translateX(-50%); }
+.fin-hero .pet { width: 100%; height: 100%; }
+.fin-hero.cup > img:first-child { position: absolute; left: 6%; bottom: 3%; width: 88%; }
+.fin-crown { position: absolute; z-index: 3; left: calc((var(--cx, 0.5) - var(--cw, 0.34) / 2) * 100%); bottom: calc((1 - var(--cy, 0.33)) * 100%); width: calc(var(--cw, 0.34) * 100%); opacity: 0; filter: drop-shadow(0 0 9px rgba(255, 224, 130, 0.75)); }
+.fin-crown.on { opacity: 1; }
+/* Живой питомец держит корону сам: она нарисована вместе с головой */
+.finale.end .pet.live[data-crown] ~ .fin-crown { opacity: 0; }
+/* Место под итог есть с самого начала — сцена не прыгает, когда он появляется */
+.fin-text { display: grid; width: 100%; max-width: 420px; }
+.fin-text > * { grid-area: 1 / 1; }
+.fin-lead { align-self: start; margin: 0; padding: 0 6px; font-size: 18px; line-height: 1.3; font-weight: 800; text-wrap: balance; transition: opacity 0.25s; }
+.finale.gives .fin-lead { opacity: 0; }
+.fin-more { display: flex; flex-direction: column; align-items: center; gap: 7px; opacity: 0; transform: translateY(14px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.finale.end .fin-more { opacity: 1; transform: none; pointer-events: auto; }
+.fin-more p { margin: 0; padding: 0 6px; }
+.fin-gives { font-size: 20px; line-height: 1.2; font-weight: 900; text-wrap: balance; }
+.fin-stars { font-size: 17px; font-weight: 800; padding: 3px 14px !important; border-radius: 99px; background: rgba(10, 5, 40, 0.5); font-variant-numeric: tabular-nums; }
+.fin-stars b { color: #ffd23f; font-size: 21px; }
+.fin-next { font-size: 14.5px; line-height: 1.32; font-weight: 700; color: rgba(255, 255, 255, 0.88); text-wrap: balance; }
+.fin-ok { margin-top: 5px; }
+@media (max-height: 700px) and (orientation: portrait) { .finale { --w: min(calc(var(--app-w, 100vw) - 24px), 440px, calc(var(--app-h, 100vh) * 0.5)); } .fin-title { font-size: 26px; } }
+@media (orientation: landscape) and (min-height: 501px) { .finale { --w: min(440px, calc(var(--app-h, 100vh) * 0.5)); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .finale { --w: calc(var(--app-h, 100vh) - 30px); padding-top: 10px; padding-bottom: 10px; }
+  .fin-in { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: 10px 22px; max-width: 780px; }
+  .fin-show { grid-column: 1; grid-row: 1 / -1; } .fin-title { grid-column: 2; grid-row: 2; font-size: 28px; } .fin-text { grid-column: 2; grid-row: 3; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .finale, .finale * { animation: none !important; transition: none !important; } }
+
+/* Вершина над десятым миром: ночь со звёздами переходит в небо Облачного города */
+.adv-summit { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: -44px; padding: 26px 16px 76px; color: #fff; text-align: center; overflow: hidden;
+  background: radial-gradient(circle at 18% 22%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 81% 16%, #fff 0 1.4px, transparent 2px), radial-gradient(circle at 68% 41%, #ffe9a8 0 1.2px, transparent 1.8px), radial-gradient(circle at 9% 56%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 91% 62%, #fff 0 1.1px, transparent 1.7px), radial-gradient(circle at 33% 9%, #cfd8ff 0 1px, transparent 1.6px), linear-gradient(#150c46, #33229a 55%, #4a6fe0); }
+.as-rays { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%; opacity: 0.1; pointer-events: none;
+  background: repeating-conic-gradient(#fff3b8 0deg 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%); mask: radial-gradient(circle, #000 8%, transparent 62%); animation: finTurn 60s linear infinite; }
+.adv-summit.won .as-rays { opacity: 0.32; }
+.as-name { position: relative; font-size: 24px; font-weight: 1000; color: #ffd23f; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.as-cup { position: relative; width: 190px; } .as-cup img { display: block; width: 100%; }
+.adv-summit:not(.won) .as-cup img { filter: brightness(0.62) saturate(0.7); }
+.as-cup .as-crown { position: absolute; left: 27%; top: -13%; width: 46%; transform: rotate(-7deg); }
+.adv-summit.won .as-cup { margin-top: 16px; }
+.as-left { position: relative; padding: 5px 14px; border-radius: 99px; background: rgba(10, 5, 40, 0.5); font-size: 15px; font-weight: 800; }
+.as-go { position: relative; margin-top: 4px; }
+
+/* Корона у того, кто прошёл всё: иконка в профиле, вкладка профиля, карточка Приключения, строка в достижениях */
+#accountFace.champ, #screenMode .mode-btn.champ { position: relative; overflow: visible; }
+.pf-crown { position: absolute; left: 50%; top: -31px; width: 54px; margin-left: -27px; z-index: 2; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4)); }
+.mode-btn.champ::before, #accountFace.champ::before { content: ''; position: absolute; background: url(icons/crown.webp) center / contain no-repeat; pointer-events: none; z-index: 2; }
+#accountFace.champ::before { left: 50%; top: -9px; width: 20px; height: 14px; margin-left: -10px; }
+#screenMode .mode-btn.champ::before { left: 33px; top: -9px; width: 50px; height: 34px; transform: rotate(-9deg); }
+#achAdv.champ::before { content: ''; display: inline-block; width: 22px; height: 15px; margin-right: 5px; vertical-align: -1px; background: url(icons/crown.webp) center / contain no-repeat; }

@@ -826,6 +826,7 @@ function openAdventure() {
   endLessonMode();
   showScreen('adventure');
   renderAdventure(true);
+  if (finaleDue) setTimeout(finaleCheck, 500);
   // Тексты миров 6+ — своим файлом: пришёл — перерисовать имена
   if (!ADV_PACKS[currentLang]) advLoadPack().then(() => { if (screen === 'adventure') renderAdventure(); });
   // Карту перерисовываем, только если база что-то поменяла
@@ -979,7 +980,7 @@ function renderAdventure(scroll) {
   });
   // Мир 1 — внизу страницы, дальние миры — выше
   worlds.reverse();
-  document.getElementById('advMap').replaceChildren(...worlds);
+  document.getElementById('advMap').replaceChildren(advSummit(), ...worlds);
   advPaintScenes();
   if (scroll) advScrollNext(true);
   else if (!advTouched) advScrollNext(false);
@@ -995,7 +996,7 @@ function advScrollNext(fresh) {
   if (fresh) advTouched = false;
   const go = () => {
     if (advTouched || screen !== 'adventure') return;
-    const next = document.querySelector('#advMap .adv-tile.next') ||
+    const next = document.querySelector('#advMap .adv-tile.next') || (advChampion() && document.querySelector('#advMap .adv-summit')) ||
       document.querySelector('#advMap .adv-world[data-w="' + advCurrentWorld() + '"]');
     if (!next) return;
     const r = next.getBoundingClientRect();
@@ -1193,6 +1194,7 @@ function advAward() {
   advRemember(c.n + 1);
   advSetStar(c.n, k);
   lossStreak(c.n, true);
+  if (c.n + 1 === ADV_TOTAL && was === 0) finaleSoon();
   vsBot.advAward = { k: k, was: was, now: Math.max(was, k), gained: Math.max(0, k - was) };
   advReport(c.n, k);
   return vsBot.advAward;

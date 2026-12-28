@@ -3324,6 +3324,7 @@ async function openFriendAch(name) {
     if (a && typeof a.total === 'number') {
       line.textContent = t().adv.pfLine.replace('{s}', a.total).replace('{m}', ADV_TOTAL * 3)
         .replace('{w}', Math.floor((a.done || 0) / ADV_PER_WORLD)).replace('{t}', ADV_WORLDS.length);
+      line.classList.toggle('champ', (a.done || 0) >= ADV_TOTAL);
       line.classList.remove('hidden');
     }
   } catch (e) {}

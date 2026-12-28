@@ -692,10 +692,11 @@ async function shopWear(kind, code, off) {
 // перечитывается, всплывает «+X 🪙 +Y 💎». База без 068 — молчим
 let giftShown = null;
 async function checkGift() {
-  if (!runAuth() || typeof sb === 'undefined' || !sb || giftShown) return;
+  // Нет подарка — может ждать праздник: Приключение пройдено до того, как у него появился финал
+  if (!runAuth() || typeof sb === 'undefined' || !sb || giftShown) { finaleCheck(true); return; }
   let g = null;
-  try { g = await friendRpc('my_gift', { p_v: 2 }); } catch (e) { return; }
-  if (!g || !g.code || giftShown) return;
+  try { g = await friendRpc('my_gift', { p_v: 2 }); } catch (e) {}
+  if (!g || !g.code || giftShown) { finaleCheck(true); return; }
   giftShown = g;
   const G = t().shop.gift;
   document.getElementById('gfTitle').textContent = G.title;
@@ -716,4 +717,5 @@ async function giftCollect() {
   if (typeof sfx === 'function') sfx('buy');
   walletToast(g.coins, g.gems);
   if (typeof loadWallet === 'function') loadWallet();
+  setTimeout(() => finaleCheck(true), 1600);
 }

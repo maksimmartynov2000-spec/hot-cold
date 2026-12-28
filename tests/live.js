@@ -190,8 +190,10 @@ function serve() {
     // Прыжок двигает холст и тень и ничего после себя не оставляет
     const jump = await page.evaluate(async () => {
       const el = document.querySelector('#screenMode .pc-pet .pet.live'), cv = el.querySelector('.pet-cv'), sh = el.querySelector('.pet-shadow'); let top = 0, turn = 0, thin = 1;
-      petReact(el, 'flip'); setTimeout(() => loadLook(), 60);          // пришли свежие данные — трюк не обрывается
-      const t0 = performance.now(); while (performance.now() - t0 < 1700) { await new Promise(q => setTimeout(q, 20)); const m = /translate\(([-\d.]+)%, ?([-\d.]+)%\)/.exec(cv.style.transform); if (m) top = Math.min(top, +m[2]); turn = Math.max(turn, Math.abs(el._live.toy.p.flip)); thin = Math.min(thin, +sh.style.opacity || 1); }
+      // Часы здесь — по кадрам, поэтому и конец трюка (petReact ставит его таймером) должен идти по ним: иначе занятый процессор обрывает сальто
+      const real = window.setTimeout; window.setTimeout = (f, ms) => { if (!(ms > 1000)) return real(f, ms); const end = performance.now() + ms, w = () => performance.now() >= end ? f() : real(w, 10); return real(w, 10); };
+      petReact(el, 'flip'); window.setTimeout = real; setTimeout(() => loadLook(), 60);          // пришли свежие данные — трюк не обрывается
+      const t0 = performance.now(); while (performance.now() - t0 < 1700) { await new Promise(requestAnimationFrame); const m = /translate\(([-\d.]+)%, ?([-\d.]+)%\)/.exec(cv.style.transform); if (m) top = Math.min(top, +m[2]); turn = Math.max(turn, Math.abs(el._live.toy.p.flip)); thin = Math.min(thin, +sh.style.opacity || 1); }
       let still = false; for (let i = 0; i < 400 && !still; i++) { await new Promise(q => setTimeout(q, 20)); still = cv.style.transform === '' && !el.classList.contains('r-flip'); }
       return { top: Math.round(top), turn: Math.round(turn), thin, still, same: el.isConnected };
     });
@@ -305,6 +307,32 @@ check('смена эмоции — без рывка: за кадр ни оди�
       return { share: +(gl / Math.max(1, put)).toFixed(2), gl, dense: +(cv.width / 390).toFixed(2) };
     });
     check('заставка при экономии заряда: питомцы в каждом кадре, холст не мельчает', r.gl > 20 && r.share > .9 && r.dense > 2.3, JSON.stringify(r));
+    await ctx.close();
+  });
+
+  // ---------- корона в финале Приключения держится на голове ----------
+  tasks.push(async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    await applyStub(page, { user: 'Максим' });
+    await page.goto('http://127.0.0.1:' + port + '/index.html');
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+      localStorage.setItem(advKey(), '100'); localStorage.setItem(advStarsKey(), '2'.repeat(100)); window.myPet = () => 'badger'; myPet = window.myPet;
+      await advLoadPack(); finaleShow(); finaleEnd();
+      const pet = document.querySelector('.fin-hero .pet'), wait = ms => new Promise(q => setTimeout(q, ms));
+      for (let i = 0; i < 60 && !pet.querySelector('.pet-cv'); i++) await wait(100);
+      // Лиловый бархат короны: где он на холсте питомца и сколько его
+      const velvet = () => { const c = pet.querySelector('.pet-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, x = 0, y = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 2] > 110 && d[i + 2] > d[i + 1] + 70 && d[i] > d[i + 1] + 30) { n++; x += i / 4 % c.width; y += Math.floor(i / 4 / c.width); }
+        return { n, x: n ? x / n / c.width : 0, y: n ? y / n / c.height : 0 }; };
+      const seen = []; for (let i = 0; i < 14; i++) { await wait(170); seen.push(velvet()); }
+      const still = getComputedStyle(document.querySelector('.fin-crown')).opacity;
+      delete pet.dataset.crown; await wait(400); const bare = velvet().n;
+      return { live: pet.classList.contains('live'), min: Math.min(...seen.map(s => s.n)), bare, ys: seen.map(s => +s.y.toFixed(3)), still };
+    });
+    check('корона нарисована на живом питомце в каждом кадре, одна и движется вместе с головой', r.live && r.still === '0' && r.min > 60 && r.bare < r.min / 4 && Math.max(...r.ys) - Math.min(...r.ys) > .004 && Math.max(...r.ys) < .45, JSON.stringify(r));
     await ctx.close();
   });
 

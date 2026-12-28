@@ -179,6 +179,8 @@ function paintAvatar(el, name) {
   const bg = colorOf(name);
   el.style.background = avatarBgCss(bg);
   el.classList.toggle('shine', isShinyBg(bg));
+  // Прошёл всё Приключение — на большой иконке в профиле корона (js/finale.js)
+  if (el.id === 'pfAvatar' && name === myName() && advChampion()) el.insertAdjacentHTML('beforeend', '<img class="pf-crown" src="icons/crown.webp" alt="" draggable="false">');
   // Рамка с пути — тонким кольцом и на маленьких кружках
   if (el.id !== 'pfAvatar') {
     const fr = name === myName() ? (typeof onlineInfo !== 'undefined' && onlineInfo && onlineInfo.frame) : (avatarCache[name] || {}).frame;
@@ -237,6 +239,7 @@ function updateAccountChip() {
   // не узнает, пока случайно не зайдёт к друзьям. Нажатие приведёт ко входу
   const box = document.getElementById('accountFace');
   box.classList.toggle('guest', !auth);
+  box.classList.toggle('champ', !!auth && advChampion());
   const face = document.getElementById('accountChipName');
   if (auth) {
     paintAvatar(face, auth.username);
@@ -1704,11 +1707,12 @@ function renderAdvMenu(M) {
   const ad = document.getElementById('tAdvInfo'), S = t().stage;
   const done = advDone(), all = done >= ADV_TOTAL, n = Math.min(done, ADV_TOTAL - 1), c = advChar(n);
   if (n >= 50 && !ADV_PACKS[currentLang]) advLoadPack().then(() => { if (screen === 'mode') renderAdvMenu(M); });
-  ad.textContent = all ? done + '/' + ADV_TOTAL : done ? S.menuNext.replace('{name}', advName(n)) : M.adv;
+  ad.textContent = all ? t().adv.fin.menu : done ? S.menuNext.replace('{name}', advName(n)) : M.adv;
   ad.classList.remove('hidden');
   const face = document.getElementById('advFace');
   face.innerHTML = iconArt(c.icon, 0) || '🤖';
   face.style.background = c.world.color;
+  face.parentNode.classList.toggle('champ', all);
   const bar = document.getElementById('advBar'), meta = document.getElementById('tAdvMeta');
   bar.classList.toggle('hidden', !done);
   meta.classList.toggle('hidden', !done);
