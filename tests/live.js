@@ -151,7 +151,9 @@ function serve() {
     let worst = 0; const look = async (n, ms) => { for (let i = 0; i < n; i++) { await page.waitForTimeout(ms); worst = Math.max(worst, await page.evaluate(() => __black())); } };
     await look(8, 250);
     check('портрет соперника лёг в видеопамять с третьего раза — живой', await page.waitForFunction(() => document.querySelector('#screenMode .adv-face.live .face-cv'), null, { timeout: 8000 }).then(() => true, () => false));
-    await page.evaluate(() => openShop('pet')); await look(10, 250);
+    // Карточки магазина крупные: чтобы все восемь были на экране сразу, экран — шире, витрина — прокручена
+    await page.setViewportSize({ width: 600, height: 1100 });
+    await page.evaluate(() => openShop('pet').then(() => { document.getElementById('shopScroll').scrollTop = 240; })); await look(10, 250);
     await page.waitForFunction(() => document.querySelector('#shopGrid .pet[data-pet="shrimp"].live'), null, { timeout: 9000 }).catch(() => {});
     const r = await page.evaluate(() => Object.fromEntries(['crab', 'shrimp', 'owl'].map(k => { const e = document.querySelector('#shopGrid .pet[data-pet="' + k + '"]'); return [k, !!e.querySelector('.pet-cv') + ' ' + getComputedStyle(e.querySelector('img.pet-img')).visibility]; })));
     check('не легло в видеопамять — чёрного квадрата нет ни в одном кадре', worst < .05, 'доля чёрного: ' + worst);

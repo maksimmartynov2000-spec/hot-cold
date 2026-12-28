@@ -402,6 +402,9 @@ body[data-board] #screenGame :is(#guessInput, #finalInput) { background: var(--i
 .chat-pad .stk-open { padding: 2px 8px; } .chat-pad .stk-open img { display: block; width: 34px; height: 34px; } .chat-pad .stk-open.on { background: #5b50f0; }
 .chat-stickers { flex: none; padding: 8px; border-radius: 16px; background: rgba(0, 0, 0, 0.24); } .chat-stickers.hidden { display: none; }
 
+/* Места бывают светлыми: под названием игры и кошельком небо темнее, иначе букв не видно */
+.hero-bg.at-place::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 118px; background: linear-gradient(rgba(18, 10, 58, 0.66), rgba(18, 10, 58, 0.5) 45%, transparent); pointer-events: none; }
+.hero-bg.at-place .garland { z-index: 1; }
 /* Под открытым окном сцена меню стоит; телефон не успевает (js/petlive.js) — стоит и без окна */
 body:has(.modal-backdrop:not(.hidden)) #heroBg .pv *, html.slow-pic .pv * { animation-play-state: paused; }
 

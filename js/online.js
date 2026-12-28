@@ -1728,6 +1728,7 @@ function renderHero() {
     heroKey = sig;
     // Место из магазина — своя картина и своё движение; в праздники поверх неё снег и гирлянда
     bg.style.backgroundImage = place ? placeUrl(place) : sceneUrl(key, 'stage');
+    bg.classList.toggle('at-place', !!place);
     bg.innerHTML = nlCalm() ? '' : (place ? placeLiveHtml(place) : '') + (place && !ny ? '' : sceneAirHtml(ny ? 'snow' : sceneOf(key).air, ny ? 26 : 14));
     if (ny) bg.insertAdjacentHTML('beforeend', garlandHtml(W));
   }
