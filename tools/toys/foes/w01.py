@@ -8,23 +8,23 @@ def earplate(s, f, lo, hi, col='ear'):
     for k in (-1, 1): F = V(k, 1, 1); a, b = V(*lo) * F, V(*hi) * F; s.shape(lambda p: f(p * F), np.minimum(a, b), np.maximum(a, b), .018, col, s.head, .05)
 
 def hedgehog():
-    SK, JAW, MUZ, TIP = (V(0, 1.38, .02), V(.530, .455, .440)), (V(0, 1.20, .08), V(.520, .270, .400)), (V(0, 1.170, .40), V(.215, .150, .215)), (V(0, 1.205, .55), V(.115, .095, .130))
-    ear, inn = flatear((.440, 1.665, .13), (.140, .150, .070), (-6, 18, -30))
+    SK, JAW, MUZ, TIP = (V(0, 1.38, .02), V(.530, .455, .440)), (V(0, 1.20, .08), V(.520, .270, .400)), (V(0, 1.170, .40), V(.215, .150, .215)), (V(0, 1.215, .60), V(.100, .085, .150))
+    ear, inn = flatear((.470, 1.600, .13), (.112, .120, .060), (-6, 18, -40))
     def head(p): q = mirror(p); return smin(smin(smin(smin(ell(p, *SK), ell(p, *JAW), .16), ell(p, *MUZ), .12), ell(p, *TIP), .08), ear(q), .04)
     hm = lambda v: (np.where(v[:, 2] < -.02, .3, -.3), smax(disc2(np.abs(v[:, 0]), v[:, 1], (.0, 1.17), (.36, .20)), disc2(np.abs(v[:, 0]), v[:, 1], (.21, 1.36), (.20, .21)), .10) * .25, -.3, -.3)
-    s = beast(1, ['quill', 'tip', 'ear', 'apple', 'stem', 'leaf'], head, (.205, 1.375, .138), 0, hm, .34, bm=lambda v: (np.where(v[:, 2] < -.05, .3, -.3), bell(v, .36, .44), -.3, -.3), bf=.42, brow=(.215, 1.600, .070, .024), nose=(1.228, (.082, .066, .058)), mouth=[1.098, .34, 1.20, .92, 1], cheek=[.36, 1.165, .12, .08], cheekUp=[.32, 1.10, .16, .10], k=.92)
+    s = beast(1, ['quill', 'tip', 'ear', 'apple', 'stem', 'leaf'], head, (.205, 1.375, .138), 0, hm, .34, bm=lambda v: (np.where(v[:, 2] < -.05, .3, -.3), bell(v, .36, .44), -.3, -.3), bf=.42, brow=(.215, 1.600, .070, .024), nose=(1.232, (.074, .060, .056)), mouth=[1.098, .34, 1.20, .92, 1], cheek=[.36, 1.165, .12, .08], cheekUp=[.32, 1.10, .16, .10], k=.92)
     earplate(s, inn, (.28, 1.50, .06), (.62, 1.86, .28))
     # Иголки: на затылке, макушке и спине; к лицу редеют и ложатся, край — мысиком на лбу
     rng = np.random.default_rng(5)
     for C, R, N, B in (((0, 1.41, -.10), (.590, .500, .440), 460, s.head), ((0, .70, -.14), (.560, .640, .420), 250, s.chest)):
-        i = np.arange(N) + .5; y = 1 - 2 * i / N; th = np.pi * (1 + 5 ** .5) * i; r = np.sqrt(1 - y * y); D = np.stack([r * np.cos(th), y, r * np.sin(th)], -1); lim = .08 + 1.25 * np.clip(D[:, 1] - .52, 0, 1) + .22 * np.clip(.22 - np.abs(D[:, 0]), 0, 1) * (D[:, 1] > .5) - .10 * np.clip(-D[:, 1], 0, 1) if B == s.head else np.full(N, .06)
+        i = np.arange(N) + .5; y = 1 - 2 * i / N; th = np.pi * (1 + 5 ** .5) * i; r = np.sqrt(1 - y * y); D = np.stack([r * np.cos(th), y, r * np.sin(th)], -1); lim = .10 + 1.50 * np.clip(D[:, 1] - .40, 0, 1) + .55 * np.clip(.24 - np.abs(D[:, 0]), 0, 1) * (D[:, 1] > .4) - .10 * np.clip(-D[:, 1], 0, 1) if B == s.head else np.full(N, .06)
         for d in D[D[:, 2] < lim]:
             a = V(*C) + d * V(*R) * .90; e = flat(d * V(1, 1, .75) + V(0, .12, -.22) + rng.normal(0, .07, 3)); l = .275 + rng.uniform(-.03, .05); t = np.linspace(0, 1, 6)
             s.put(tube(a + e * (t * l)[:, None] + V(0, -.05, 0) * (t ** 2)[:, None], .046 * np.array([1, .98, .84, .60, .32, .04]), 7), 'quill', B, .25, 'tip', lambda v, a=a, e=e, l=l: ((v - a) @ e - l * .60) * 1.0)
     # Яблоко с листком
     A = V(0, .680, .590); s.shape(lambda p: smax(smin(ell(p, A + V(-.055, 0, 0), V(.150, .165, .165)), ell(p, A + V(.055, 0, 0), V(.150, .165, .165)), .05), -ell(p, A + V(0, .195, 0), V(.075, .070, .075)), .05), A - .26, A + .26, .017, 'apple', s.chest, .8)
     s.put(tube(curve([A + V(0, .10, 0), A + V(.01, .18, 0), A + V(.035, .24, .01)], 7), .015, 8), 'stem', s.chest, .2); s.put(leaf(A + V(.02, .185, .01), (1, .42, .25), (-.3, .8, .6), .19, .055), 'leaf', s.chest, .4)
-    return s.save(dict(base='#e9c69a', dark='#5b3a25', light='#f8e3c3', belly='#f6dfba', pink='#d9977c', iris='#6b3a17', nose='#2a1c18', brow='#6d4526', lid='#f0d2a8', blush='#ef8f7a', quill='#6a4327', tip='#c79a6a', ear='#e6a58c', apple='#d9261c', stem='#5a3a1c', leaf='#57a82c'))
+    return s.save(dict(base='#e9c69a', dark='#5b3a25', light='#f8e3c3', belly='#f6dfba', pink='#d9977c', iris='#6b3a17', nose='#2a1c18', brow='#6d4526', lid='#f0d2a8', blush='#ef8f7a', quill='#6a4327', tip='#c79a6a', ear='#e6a58c', apple='#d9261c', stem='#5a3a1c', leaf='#7fd03a'))
 
 def squirrel():
     SK, JAW, MUZ, CHK = (V(0, 1.41, 0), V(.480, .450, .440)), (V(0, 1.19, .06), V(.500, .235, .400)), (V(0, 1.180, .38), V(.205, .140, .200)), (V(.330, 1.165, .22), V(.265, .190, .240))
@@ -61,17 +61,17 @@ def raccoon():
 
 def hare():
     SK, JAW, MUZ, CHK = (V(0, 1.36, 0), V(.455, .430, .420)), (V(0, 1.18, .05), V(.455, .225, .380)), (V(0, 1.150, .36), V(.180, .125, .190)), (V(.200, 1.130, .30), V(.200, .140, .190))
-    c, dg = V(.265, 2.020, -.06), (-6, 10, -15); r = V(.125, .430, .070); ci = c + V(0, .0, .055); ear = lambda q: smax(ell(rot(q, c, dg), c, r), -ell(rot(q, ci, dg), ci, V(.078, .360, .048)), .03); inn = lambda q: ell(rot(q, c, dg), c + V(0, -.01, .008), V(.080, .365, .026))
+    c, dg = V(.262, 1.930, -.06), (-6, 10, -17); r = V(.128, .355, .070); ci = c + V(0, .0, .055); ear = lambda q: smax(ell(rot(q, c, dg), c, r), -ell(rot(q, ci, dg), ci, V(.080, .290, .048)), .03); inn = lambda q: ell(rot(q, c, dg), c + V(0, -.01, .008), V(.082, .295, .026))
     lock = lambda p: np.minimum(cap(p, V(0, 1.72, .14), V(-.05, 1.90, .20), .075, .014), cap(p, V(.03, 1.72, .12), V(.12, 1.87, .16), .070, .014))
     def head(p): q = mirror(p); return smin(smin(smin(smin(smin(ell(p, *SK), ell(p, *JAW), .14), ell(q, *CHK), .08), ell(p, *MUZ), .08), lock(p), .05), ear(q), .05)
-    def hm(v): q, y, z = ab(v); bl = (.045 + .10 * step(1.40, 1.12, y) - q - .3 * step(1.70, 1.80, y)) * .9; a = smax(disc2(q, y, (.16, 1.105), (.350, .185)), disc2(q, y, (.225, 1.360), (.180, .200)), .05) * .25; return np.where(ear(mirror(v)) < .02, (y - 2.26) * .5, -.3), np.where((z < .02) | (y > 1.78), -.3, smax(a, bl, .03)), -.3, -.3
+    def hm(v): q, y, z = ab(v); bl = (.045 + .10 * step(1.40, 1.12, y) - q - .3 * step(1.70, 1.80, y)) * .9; a = smax(disc2(q, y, (.16, 1.105), (.350, .185)), disc2(q, y, (.225, 1.360), (.180, .200)), .05) * .25; return np.where(ear(mirror(v)) < .02, (y - 2.12) * .6, -.3), np.where((z < .02) | (y > 1.78), -.3, smax(a, bl, .03)), -.3, -.3
     s = beast(4, ['ear', 'carrot', 'line', 'leaf', 'leaf2', 'tooth'], head, (.205, 1.375, .134), 0, hm, .50, box=((-.76, .84, -.60), (.76, 2.52, .68)), torso=((V(0, .465, .02), V(.455, .415, .400)), (V(0, .765, 0), V(.375, .30, .30))), arms=(.340, .835, 0), bm=lambda v: (-.3, bell(v, .30, .46, .58), -.3, -.3), bf=.62, brow=(.215, 1.600, .066, .022), nose=(1.222, (.056, .040, .040)), mouth=[1.115, .32, 1.19, .92, 1], cheek=[.34, 1.13, .11, .08], cheekUp=[.29, 1.09, .16, .10], k=.90, pads=False, glove=.44)
     earplate(s, inn, (.10, 1.58, -.12), (.52, 2.46, .10)); z = s.on(.03, 1.06)[2]
     for k in (-1, 1): s.shape(lambda p: smax(ell(p, V(k * .032, 1.060, z + .004), V(.031, .056, .022)), p[..., 1] - 1.100, .01), (k * .032 - .06, .98, z - .06), (k * .032 + .06, 1.14, z + .06), .009, 'tooth', s.head, .6)
     # Морковка наискось: остриём влево вниз, ботва вправо вверх
     A, B = V(-.30, .44, .55), V(.29, .88, .57); d = flat(B - A); s.shape(lambda p: smin(chain(p, [A, A * .5 + B * .5, B], [.022, .098, .135], .03), 9. + 0 * p[..., 0], .01), A - .16, B + .20, .017, 'carrot', s.chest, .5, 'line', lambda v: np.sin(((v - A) @ d) * 46 + 1.2 * np.sin(v[:, 0] * 9)) * .12 - .108)
     for i, (x, y, z, l) in enumerate(((.75, 1., .1, .34), (1., .62, .15, .36), (1.1, .25, .1, .32), (.35, 1.1, .05, .28), (.95, .8, -.3, .30))): s.put(leaf(B + d * .10, (x, y, z), (-.3, .3, 1), l, .075, .15), 'leaf2' if i % 2 else 'leaf', s.chest, .3); s.put(tube([B + d * .06, B + d * .12 + flat(V(x, y, z)) * l * .5], [.026, .010], 8), 'leaf', s.chest, .3)
-    return s.save(dict(base='#b98c62', dark='#6b472c', light='#fdf1e0', belly='#fbeedb', pink='#e59a92', iris='#7a4716', nose='#d9737a', brow='#7a5433', lid='#c99d74', blush='#ff9a94', ear='#f0a9a4', carrot='#f07a1a', line='#c9560c', leaf='#4f9d2a', leaf2='#6fbf3a', tooth='#fffaf0'))
+    return s.save(dict(base='#b98c62', dark='#6b472c', light='#fdf1e0', belly='#fbeedb', pink='#e59a92', iris='#7a4716', nose='#d9737a', brow='#7a5433', lid='#c99d74', blush='#ff9a94', ear='#f0a9a4', carrot='#f07a1a', line='#c9560c', leaf='#6cc22e', leaf2='#95de4c', tooth='#fffaf0'))
 
 def fawn():
     SK, JAW, MUZ = (V(0, 1.42, -.01), V(.430, .410, .410)), (V(0, 1.24, .08), V(.340, .240, .360)), (V(0, 1.150, .36), V(.195, .150, .215))
@@ -79,7 +79,7 @@ def fawn():
     def head(p): q = mirror(p); return smin(smin(smin(ell(p, *SK), ell(p, *JAW), .16), ell(p, *MUZ), .11), smin(ear(q), cap(q, V(.36, 1.52, -.03), V(.48, 1.54, -.05), .075, .070), .05), .05)
     def hm(v): q, y, z = ab(v); a = smax(disc2(q, y, (0, 1.105), (.205, .150)), disc2(q, y, (.200, 1.395), (.180, .205)), .02) * .25; return np.where(ear(mirror(v)) < .02, np.maximum(q - .84, (z < -.075) * .2 - .1), -.3), np.where(z < .02, -.3, a), -.3, -.3
     spots = [(x, y, r) for x, y, r in ((.30, .70, .036), (.36, .56, .042), (.31, .42, .036), (.40, .38, .032), (.27, .84, .028), (.42, .70, .030), (.36, .24, .038))]
-    s = beast(6, ['ear', 'horn', 'pinkf', 'bluef', 'yelf', 'mid', 'leaf', 'spot'], head, (.200, 1.400, .140), 0, hm, .40, box=((-1.00, .90, -.60), (1.00, 1.92, .68)), torso=((V(0, .440, .0), V(.430, .420, .380)), (V(0, .770, 0), V(.335, .30, .285))), arms=(.300, .835, .02), L=(.29, .29), bf=.45, glove=.46, pads=False, bm=lambda v: ((v[:, 0] * 0 - .3), bell(v, .24, .50, .60), -.3, np.max([r - np.sqrt((np.abs(v[:, 0]) - x) ** 2 + (v[:, 1] - y) ** 2) for x, y, r in spots], 0) * 2.),
+    s = beast(6, ['ear', 'horn', 'pinkf', 'bluef', 'yelf', 'mid', 'leaf', 'spot'], head, (.200, 1.400, .140), 0, hm, .40, box=((-1.00, .90, -.60), (1.00, 1.92, .68)), torso=((V(0, .440, .0), V(.430, .420, .380)), (V(0, .770, 0), V(.335, .30, .285))), arms=(.300, .835, .02), L=(.29, .29), bf=.45, glove=.53, pads=False, bm=lambda v: ((v[:, 0] * 0 - .3), bell(v, .24, .50, .60), -.3, np.max([r - np.sqrt((np.abs(v[:, 0]) - x) ** 2 + (v[:, 1] - y) ** 2) for x, y, r in spots], 0) * 2.),
               brow=(.215, 1.618, .064, .020), nose=(1.205, (.088, .064, .056)), mouth=[1.068, .34, 1.17, .80, 1], cheek=[.30, 1.24, .10, .07], cheekUp=[.26, 1.14, .14, .09], k=.80)
     earplate(s, inn, (.36, 1.40, -.16), (.94, 1.74, .10))
     for k in (-1, 1):                                       # рожки, ресницы
@@ -94,7 +94,7 @@ def fawn():
         for j in range(5): g = 2 * np.pi * j / 5 + i; o = c + (u * np.cos(g) + w * np.sin(g)) * .062 * big; s.shape(lambda p: np.sqrt((((p - o) @ np.stack([u, w, nrm * 2.1], 1)) ** 2).sum(-1)) - .046 * big, o - .075 * big, o + .075 * big, .014, col, s.head, .15)
         s.put(sphere(c + nrm * .018, np.full(3, .034 * big), 12, 8), 'mid', s.head, .2)
         for g in (-1, 1): s.put(leaf(c - nrm * .03, u * g + V(0, .35 * (1 if (i + g) % 2 else -1), 0), nrm, .15, .045), 'leaf', s.head, .3)
-    return s.save(dict(base='#b9682d', dark='#6e3f20', light='#fae3c0', belly='#fbe6c6', pink='#e9a08c', iris='#7a4413', nose='#2a1c1a', brow='#6d3a18', lid='#c97a3c', blush='#ff9a86', ear='#f0a596', horn='#7a5536', pinkf='#f06fb0', bluef='#5b8ff0', yelf='#ffb52e', mid='#ffe27a', leaf='#5aa534', spot='#fff0d6'))
+    return s.save(dict(base='#b9682d', dark='#6e3f20', light='#fae3c0', belly='#fbe6c6', pink='#e9a08c', iris='#7a4413', nose='#2a1c1a', brow='#6d3a18', lid='#c97a3c', blush='#ff9a86', ear='#f0a596', horn='#7a5536', pinkf='#f06fb0', bluef='#5b8ff0', yelf='#ffb52e', mid='#ffe27a', leaf='#7ccb3e', spot='#fff0d6'))
 
 def fox():
     SK, JAW, MUZ, CHN = (V(0, 1.38, 0), V(.520, .430, .440)), (V(0, 1.20, .06), V(.520, .235, .400)), (V(0, 1.140, .42), V(.180, .125, .250)), (V(0, 1.050, .30), V(.18, .09, .18))
@@ -102,7 +102,7 @@ def fox():
     def head(p): q = mirror(p); d = smin(ell(p, *SK), ell(p, *JAW), .15); d = smin(d, cap(q, V(.40, 1.18, .06), V(.780, 1.215, -.02), .15, .016), .11); d = smin(d, cap(q, V(.38, 1.09, .06), V(.640, 1.02, .0), .12, .018), .09); d = smin(d, np.minimum(cap(p, V(-.02, 1.76, .10), V(-.07, 1.93, .16), .075, .014), cap(p, V(.03, 1.76, .10), V(.09, 1.90, .15), .070, .014)), .05); return smin(smin(smin(d, ell(p, *MUZ), .12), ell(p, *CHN), .08), ear(q), .05)
     TP = curve([(-.10, .25, -.30), (-.45, .24, -.36), (-.72, .44, -.34), (-.82, .74, -.32), (-.90, 1.03, -.32)], 12); TR = np.interp(np.linspace(0, 1, 12), [0, .35, .65, .85, 1], [.11, .20, .235, .15, .03]); tail = lambda p: chain(p, TP, TR, .05)
     def hm(v): q, y, z = ab(v); low = 1.185 + .10 * step(.10, .36, q) - .02 * step(.4, .7, q) + .03 * step(.12, .0, q); a = np.where(z < -.08, -.3, (low - y) * .9 + .015 * np.sin(q * 40)); e = ear(mirror(v)) < .02; return np.where(e, np.maximum((y - 1.985) * .8, (z < -.10) * .02 - .3 * (y < 1.985)), -.3), np.where(e, -.3, a), -.3, -.3
-    s = beast(7, ['ear', 'cape', 'cape2'], head, (.215, 1.365, .136), 0, hm, lambda v: .64 - .32 * step(.1, .42, v[:, 2]), box=((-.88, .88, -.60), (.88, 2.24, .76)), extra=lambda p, d: np.minimum(d, tail(p)), bbox=((-1.24, .0, -.66), (.62, 1.36, .62)), bf=lambda v: np.where(tail(v) < .03, 1., .8), glove=.38, bm=lambda v: (-.3, np.where(tail(v) < .03, (v[:, 1] - .80 + .02 * np.sin(v[:, 0] * 40)) * 1.2, bell(v, .27, .46, .66)), -.3, -.3),
+    s = beast(7, ['ear', 'cape', 'cape2'], head, (.215, 1.365, .136), 0, hm, lambda v: .64 - .32 * step(.1, .42, v[:, 2]), box=((-.88, .88, -.60), (.88, 2.24, .76)), extra=lambda p, d: np.minimum(d, tail(p)), bbox=((-1.24, .0, -.66), (.62, 1.36, .62)), bf=lambda v: np.where(tail(v) < .03, 1., .8), glove=.47, bm=lambda v: (-.3, np.where(tail(v) < .03, (v[:, 1] - .80 + .02 * np.sin(v[:, 0] * 40)) * 1.2, bell(v, .27, .46, .66)), -.3, -.3),
               brow=(.225, 1.598, .076, .024), nose=(1.205, (.078, .058, .054)), mouth=[1.072, .34, 1.18, .95, 1], cheek=[.40, 1.12, .10, .07], cheekUp=[.32, 1.07, .16, .10])
     earplate(s, inn, (.18, 1.50, -.14), (.62, 2.10, .16))
     # Плащ: ткань на плечах, спереди разошлась, узел у горла
@@ -112,7 +112,7 @@ def fox():
     s.shape(cape, (-.90, .02, -.70), (.90, 1.14, .66), .021, 'cape', s.chest, -.12)
     K = V(0, 1.000, .430); s.shape(lambda p: smin(ell(p, K, V(.085, .070, .060)), smin(ell(rot(p, K, (0, 0, 28)), K + V(-.125, .0, .0), V(.110, .062, .040)), ell(rot(p, K, (0, 0, -28)), K + V(.125, .0, .0), V(.110, .062, .040)), .01), .02), K - .30, K + .30, .015, 'cape2', s.chest, .1)
     for k in (-1, 1): s.put(leaf(K + V(0, -.02, .02), (k * .5, -1, .1), (0, .1, 1), .27, .066, -.05), 'cape2', s.chest, .1)
-    return s.save(dict(base='#e5681a', dark='#3b2018', light='#fff3e2', belly='#fff1de', pink='#e59a80', iris='#8a4a10', nose='#1f1719', brow='#7a2f0c', lid='#f07c2c', blush='#ff8a5a', ear='#f0b49a', cape='#3f7d22', cape2='#5a9e2f'))
+    return s.save(dict(base='#e5681a', dark='#3b2018', light='#fff3e2', belly='#fff1de', pink='#e59a80', iris='#8a4a10', nose='#1f1719', brow='#7a2f0c', lid='#f07c2c', blush='#ff8a5a', ear='#f0b49a', cape='#3f7d22', cape2='#6fb83a'))
 
 def bear():
     SK, JAW, MUZ, CHN = (V(0, 1.40, -.01), V(.570, .470, .470)), (V(0, 1.20, .04), V(.580, .280, .430)), (V(0, 1.160, .39), V(.250, .175, .210)), (V(0, 1.055, .33), V(.20, .10, .17))
@@ -151,6 +151,6 @@ def wizard():
     for q in ((( X + .02, .98, Z0), (X - .12, 1.10, Z0), (X - .16, 1.26, Z0), (X - .08, 1.38, Z0)), ((X + .03, .98, Z0), (X + .16, 1.10, Z0), (X + .21, 1.24, Z0), (X + .15, 1.36, Z0))): s.put(tube(curve(q, 12), np.linspace(.050, .018, 12), 10), 'wood', s.chest, .15)
     s.put(sphere(V(X + .025, 1.225, Z0), np.full(3, .130), 28, 20), 'orb', s.chest, 1.)
     s.put(oring((0, .93, .0), .40, .34, .075), 'hat', s.chest, -.14)
-    return s.save(dict(base='#4d7a26', dark='#f0b48e', light='#f0b48e', belly='#f7f5f2', pink='#f0b48e', iris='#3f8f3a', nose='#e08a6a', brow='#f7f5f2', lid='#f2bd9a', blush='#ee7a5e', skin='#ee9f7a', hat='#4f8426', band='#7a4a22', gold='#e8b83a', wood='#7a5230', orb='#ffc94a', leaf='#7fbf3a', fall='#e0752a'))
+    return s.save(dict(base='#4d7a26', dark='#f0b48e', light='#f0b48e', belly='#f7f5f2', pink='#f0b48e', iris='#3f8f3a', nose='#e08a6a', brow='#f7f5f2', lid='#f2bd9a', blush='#ee7a5e', skin='#ee9f7a', hat='#4f8426', band='#7a4a22', gold='#e8b83a', wood='#7a5230', orb='#ffc94a', leaf='#9ad84a', fall='#f28a34'))
 
 FOES = {1: hedgehog, 2: squirrel, 3: raccoon, 4: hare, 6: fawn, 7: fox, 8: bear, 10: wizard}

@@ -40,5 +40,5 @@ def beast(n, acc, head, eye, colors, hm=None, hf=.6, box=((-.86, .84, -.62), (.8
 def leaf(c, d, up, l, w, bend=.25, n=9):
     """Лист: от точки c в сторону d, лицом к up"""
     c, d, up = V(*c), flat(V(*d)), flat(V(*up)); sd = np.cross(d, up); t = np.linspace(0, 1, n); rows = []
-    for u in np.linspace(-1, 1, 7): rows.append([c + d * a * l + sd * u * w * np.sin(np.pi * min(a * .92 + .06, 1)) ** .8 + up * (bend * l * a * (1 - a) * 2 - .10 * w * (1 - abs(u))) for a in t])
+    for u in np.linspace(1, -1, 7): rows.append([c + d * a * l + sd * u * w * np.sin(np.pi * min(a * .92 + .06, 1)) ** .8 + up * (bend * l * a * (1 - a) * 2 - .10 * w * (1 - abs(u))) for a in t])
     return sheet(rows)
