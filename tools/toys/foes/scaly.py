@@ -54,8 +54,8 @@ def snake(n, acc, colors, spotm, eye=(.215, 1.415, .128), **k):
 def anaconda():
     SK, MZ, JAW = (V(0, 1.42, -.02), V(.460, .350, .420)), (V(0, 1.215, .25), V(.365, .205, .360)), (V(0, 1.18, .0), V(.440, .235, .390)); hd = lambda p: smin(smin(ell(p, *SK), ell(p, *JAW), .12), ell(p, *MZ), .13)
     P = spread(46, (0, 1.40, -.04), (.47, .40, .44), 4, lambda P: (P[:, 2] < .12) | (P[:, 1] > 1.62)); g = np.random.default_rng(8)
-    CP = [V(np.cos(a) * .60 + 0, .62 + .05 * np.sin(i * 2.), np.sin(a) * .60) for i, a in enumerate(np.linspace(.15, 3.0, 9))]; Q = [(x, y) for x, y in ((-.24, .86), (.25, .78), (-.25, .62), (.26, 1.0))]
-    sp = lambda v, c: np.max([(.082 if i % 2 else .055) - np.sqrt((((v - q) * V(1, 1.2, 1)) ** 2).sum(1)) for i, q in enumerate(CP)], 0) if c else np.max([.060 - np.sqrt((v[:, 0] - x) ** 2 + (v[:, 1] - y) ** 2) for x, y in Q], 0)
+    CP = [V(np.cos(a) * .88, .58 + .05 * (-1) ** i, np.sin(a) * .71) for i, a in enumerate(np.linspace(.15, 3.0, 10))]; Q = [(x, y) for x, y in ((-.24, .86), (.25, .78), (-.25, .62), (.26, 1.0))]
+    sp = lambda v, c: np.max([(.110 if i % 2 else .075) - np.sqrt((((v - q) * V(1, 1.1, 1)) ** 2).sum(1)) for i, q in enumerate(CP)], 0) if c else np.max([.060 - np.sqrt((v[:, 0] - x) ** 2 + (v[:, 1] - y) ** 2) for x, y in Q], 0)
     hm = lambda v: (np.maximum(np.max([.058 - np.sqrt(((v - c) ** 2).sum(1)) for c in P], 0) * 2., np.where(v[:, 2] > 0, strokes(np.abs(v[:, 0]), v[:, 1], [(.34, 1.40, .47, 1.27, .034)]), -.3)), np.where(v[:, 2] < -.1, -.3, (1.120 + .05 * step(.1, .4, np.abs(v[:, 0])) - v[:, 1]) * .9), -.3, -.3)
     s = snake(470, ['pet1', 'pet2', 'pet3', 'pet4', 'stam', 'leaf', 'leaf2'], 0, sp, head=hd, hm=hm, mouth=[1.115, .26, 1.18, 1.65, 0], cheek=[.38, 1.24, .10, .06], cheekUp=[.35, 1.18, .14, .08], brow=(.225, 1.615, .072, .020)); lashes(s, .128, l=.085); nostrils(s, .095, 1.300, .022)
     # Венок: гибискусы, плюмерии и листья монстеры

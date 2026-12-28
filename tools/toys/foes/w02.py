@@ -52,8 +52,8 @@ def monkey():
 
 def bowsnake():
     SK, MZ, JAW = (V(0, 1.42, -.02), V(.450, .360, .420)), (V(0, 1.215, .25), V(.355, .205, .350)), (V(0, 1.18, .0), V(.430, .235, .390)); hd = lambda p: smin(smin(smin(ell(p, *SK), ell(p, *JAW), .12), ell(p, *MZ), .13), ell(mirror(p), V(.235, 1.500, .20), V(.165, .160, .170)), .08)
-    P = spread(64, (0, 1.40, -.04), (.47, .42, .44), 5, lambda P: (P[:, 2] < .12) | (P[:, 1] > 1.56)); CP = [V(np.cos(a) * .60, .60 + .04 * np.sin(i * 2.), np.sin(a) * .60) for i, a in enumerate(np.linspace(.1, 3.04, 8))]
-    sp = lambda v, c: np.max([(.085 if i % 2 else .060) - np.sqrt((((v - q) * V(1, 1.25, 1)) ** 2).sum(1)) for i, q in enumerate(CP)], 0) if c else np.max([.052 - np.sqrt((np.abs(v[:, 0]) - x) ** 2 + (v[:, 1] - y) ** 2) for x, y in ((.25, .86), (.27, .68))], 0)
+    P = spread(64, (0, 1.40, -.04), (.47, .42, .44), 5, lambda P: (P[:, 2] < .12) | (P[:, 1] > 1.56)); CP = [V(np.cos(a) * .88, .58 + .05 * (-1) ** i, np.sin(a) * .71) for i, a in enumerate(np.linspace(.1, 3.04, 11))]
+    sp = lambda v, c: np.max([(.105 if i % 2 else .075) - np.sqrt((((v - q) * V(1, 1.1, 1)) ** 2).sum(1)) for i, q in enumerate(CP)], 0) if c else np.max([.052 - np.sqrt((np.abs(v[:, 0]) - x) ** 2 + (v[:, 1] - y) ** 2) for x, y in ((.25, .86), (.27, .68))], 0)
     hm = lambda v: (np.max([.060 - np.sqrt(((v - c) ** 2).sum(1)) for c in P], 0) * 2., np.where(v[:, 2] < -.1, -.3, (1.120 + .05 * step(.1, .4, np.abs(v[:, 0])) - v[:, 1]) * .9), -.3, -.3)
     s = snake(16, ['bow', 'bow2', 'dot'], 0, sp, eye=(.235, 1.480, .136), head=hd, hm=hm, mouth=[1.115, .26, 1.18, 1.65, 0], cheek=[.38, 1.22, .10, .06], cheekUp=[.35, 1.17, .14, .08], brow=(.240, 1.695, .070, .020)); nostrils(s, .080, 1.300, .020); fork(s, 1.112, l=.20, x=.0)
     K = V(0, .850, .345)      # бантик в горошек
