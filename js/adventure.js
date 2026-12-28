@@ -1,12 +1,12 @@
 // ================= ПРИКЛЮЧЕНИЕ =================
-// Вместо «Игры с ботом» — путь через миры (в замысле 50), по десять
-// соперников в каждом. Соперник — персонаж со своим правилом: кто-то
+// Вместо «Игры с ботом» — путь через десять миров, по десять соперников
+// в каждом. Соперник — персонаж со своим правилом: кто-то
 // торопится, кто-то прячет ходы, кто-то ходит первым. Обыграл — открылся
 // следующий. Десятый в мире — босс: играем до двух побед, а за него игрок
 // получает иконку босса. Сложность — общий переключатель (легко / нормально /
 // трудно), а не выбор бота.
 //
-// Прогресс — число обыгранных соперников подряд (0…500). Хранится в телефоне,
+// Прогресс — число обыгранных соперников подряд (0…100). Хранится в телефоне,
 // а у вошедшего ещё и в базе (adventure_sync): так он переезжает на другой
 // телефон и база знает, какие иконки боссов открыты.
 //
@@ -18,80 +18,28 @@
 // рентген, лава, заморозка), обычные соперники играют без ловушек, босс и
 // «Фокусник» — с ловушками
 
-// Всего миров в замысле — 50; выходят партиями, готовые — в ADV_WORLDS.
-// С шестого мира — волны по пять миров (см. advLevel), у героев — правила-данные
-// (ADV_HEROES), тексты — отдельным файлом на язык (js/adv-<язык>.js).
-// frost — у всех соперников мира числа с минусом. rule — особое правило мира:
-// storm — бонусов вдвое больше, traps — ловушки в каждом бою (не только у
-// босса), first — каждый раунд первым ходит соперник
-const ADV_WORLD_MAX = 50;
+// Миров десять, больше не будет: миры 11–50 удалены 28.12.2026 решением владельца.
+// С шестого мира у героев — правила-данные (ADV_HEROES), тексты — отдельным
+// файлом на язык (js/adv-<язык>.js). frost — у всех соперников мира числа с
+// минусом. rule — особое правило мира: storm — бонусов вдвое больше
 const ADV_WORLDS = [
   { key: 'forest', range: 20, color: '#2bd18f', boss: '🧙', bonus: 'shield' },
   { key: 'jungle', range: 50, color: '#a3e635', boss: '🦍', bonus: 'half' },
   { key: 'sea', range: 100, color: '#42c8ff', boss: '🦑', bonus: 'xray' },
   { key: 'fire', range: 200, color: '#ff8a3d', boss: '🐲', bonus: 'lava' },
   { key: 'space', range: 500, color: '#a66bff', boss: '🛸', bonus: 'freeze' },
-  // Волна 2
   { key: 'lemurs', range: 50, color: '#17c3b2', bonus: 'shield' },
   { key: 'arctic', range: 100, color: '#5aa9ff', bonus: 'freeze', frost: true },
   { key: 'desert', range: 150, color: '#e0a23a', bonus: 'compass' },
   { key: 'farm', range: 200, color: '#6fc04a', bonus: 'div3' },
-  { key: 'sky', range: 300, color: '#8f9dff', bonus: 'half', rule: 'storm' },
-  // Волна 3
-  { key: 'garden', range: 100, color: '#d66bff', bonus: 'div5' },
-  { key: 'dino', range: 150, color: '#a8b83a', bonus: 'xray' },
-  { key: 'pirate', range: 200, color: '#e0574f', bonus: 'thief', rule: 'first' },
-  { key: 'spooky', range: 300, color: '#5b5bd6', bonus: 'lava', rule: 'traps' },
-  { key: 'castle', range: 500, color: '#e6b422', bonus: 'mirror' },
-  // Волна 4
-  { key: 'savanna', range: 100, color: '#f0a04b', bonus: 'shield' },
-  { key: 'dragons', range: 150, color: '#e8553f', bonus: 'lava' },
-  { key: 'abyss', range: 300, color: '#2e86de', bonus: 'xray', frost: true },
-  { key: 'bamboo', range: 300, color: '#4cc38a', bonus: 'div3' },
-  { key: 'ufo', range: 500, color: '#5b6cff', bonus: 'div5', rule: 'first' },
-  // Волна 5
-  { key: 'australia', range: 150, color: '#ff7f50', bonus: 'thief' },
-  { key: 'circus', range: 200, color: '#e84393', bonus: 'mirror', rule: 'storm' },
-  { key: 'crystal', range: 300, color: '#7ed6df', bonus: 'compass' },
-  { key: 'mammoth', range: 400, color: '#74b9ff', bonus: 'freeze', frost: true },
-  { key: 'rainbow', range: 500, color: '#fd79a8', bonus: 'half' },
-  // Волна 6
-  { key: 'swamp', range: 150, color: '#5f8f3e', bonus: 'shield', rule: 'traps' },
-  { key: 'tsardom', range: 200, color: '#e74c3c', bonus: 'div3' },
-  { key: 'peaks', range: 300, color: '#6c8ebf', bonus: 'freeze', frost: true },
-  { key: 'robots', range: 400, color: '#95a5a6', bonus: 'div5', rule: 'first' },
-  { key: 'myths', range: 500, color: '#8e44ad', bonus: 'lava' },
-  // Волна 7
-  { key: 'autumn', range: 200, color: '#d35400', bonus: 'thief' },
-  { key: 'pyramids', range: 300, color: '#d4a017', bonus: 'half' },
-  { key: 'atlantis', range: 300, color: '#16a085', bonus: 'compass', frost: true },
-  { key: 'dreams', range: 400, color: '#6c5ce7', bonus: 'mirror', rule: 'storm' },
-  { key: 'forge', range: 500, color: '#c0392b', bonus: 'lava', rule: 'traps' },
-  // Волна 8
-  { key: 'stadium', range: 200, color: '#ff9f1c', bonus: 'shield' },
-  { key: 'detective', range: 300, color: '#8d6e63', bonus: 'compass' },
-  { key: 'galapagos', range: 300, color: '#26a69a', bonus: 'div3', rule: 'storm' },
-  { key: 'wildwest', range: 400, color: '#c56b2c', bonus: 'thief', rule: 'first' },
-  { key: 'yokai', range: 500, color: '#e84a5f', bonus: 'mirror', rule: 'traps', frost: true },
-  // Волна 9
-  { key: 'indonesia', range: 200, color: '#00b894', bonus: 'half' },
-  { key: 'academy', range: 300, color: '#0984e3', bonus: 'div5', rule: 'storm' },
-  { key: 'temple', range: 400, color: '#c0a062', bonus: 'lava', rule: 'traps' },
-  { key: 'steppe', range: 400, color: '#a3cb38', bonus: 'xray', rule: 'first' },
-  { key: 'asgard', range: 500, color: '#4a69bd', bonus: 'thief', frost: true },
-  // Волна 10
-  { key: 'newzealand', range: 300, color: '#3dc1d3', bonus: 'shield' },
-  { key: 'amazon', range: 300, color: '#009432', bonus: 'half', rule: 'traps' },
-  { key: 'magic', range: 400, color: '#9b59b6', bonus: 'mirror', rule: 'storm' },
-  { key: 'heroes', range: 500, color: '#ff3f34', bonus: 'xray', rule: 'first' },
-  { key: 'time', range: 500, color: '#f9ca24', bonus: 'freeze', rule: 'storm', frost: true }
+  { key: 'sky', range: 300, color: '#8f9dff', bonus: 'half', rule: 'storm' }
 ];
 // Иконка за босса: у первых пяти миров — эмодзи, дальше — портрет самого
-// босса. Список — на все 50 миров. Копия — в базе (adventure_icons), сверяется тестом
-const ADV_ICONS = Array.from({ length: ADV_WORLD_MAX }, (_, w) => (w < 5 ? ADV_WORLDS[w].boss : 'adv-' + (w + 1) * 10));
+// босса. Копия — в базе (adventure_icons), сверяется тестом
+const ADV_ICONS = ADV_WORLDS.map((W, w) => W.boss || 'adv-' + (w + 1) * 10);
 ADV_WORLDS.forEach((W, w) => { if (!W.boss) W.boss = ADV_ICONS[w]; });
 const ADV_PER_WORLD = 10;
-// Сколько соперников уже можно сыграть
+// Сколько всего соперников
 const ADV_TOTAL = ADV_WORLDS.length * ADV_PER_WORLD;
 // С шестого мира новый мир открывает не только победа над боссом, но и
 // звёзды в прошлом мире: стимул переиграть на «Нормально» и «Трудно»
@@ -257,30 +205,23 @@ const ADV_RULES = {
 
 // ---------- герои с шестого мира: правило — данными ----------
 // Первые 50 соперников — правила-функции выше. С шестого мира герой — запись
-// в ADV_HEROES: on: [когда, что, раз за раунд (1) или каждый раз (0)] и черты
-// (level, think, tokens, first, forget, gamble, immune, noTokens, pick).
-// У босса вместо on — две способности, a1 и a2. Так 450 героев — таблица, а не
-// 450 функций, и тест проверяет, что сочетания не повторяются.
+// в ADV_HEROES: on: [когда, что, раз за раунд (1) или каждый раз (0)] или pick,
+// ещё level — поправка силы. У босса вместо on — две способности, a1 и a2. Тест
+// проверяет, что сочетания не повторяются.
 //   когда, после хода: youHot / youVeryHot / youWarm / youCold / youVeryCold —
 //     пояс вашего хода («Горячо», «Очень горячо», «Тепло» и ближе; «Холодно»,
 //     «Очень холодно» и дальше); youCloser / youColder — вы теплее или холоднее,
 //     чем своим прошлым ходом; me… — то же про ход соперника; meN:k / youN:k —
-//     его (ваш) k-й ход в раунде; meEvery:k / youEvery:k / every:k — каждый
-//     k-й ход: его, ваш, любой. Без хода: start — начало раунда; youArm / meArm
-//     — взвели «⚡ +1 ход»
-//   что: giveYou / giveMe / giveBoth — «⚡ +1 ход» вам, ему, обоим; steal — ваш
-//     «⚡» уходит ему; burn — ваш «⚡» пропадает, burnMe — его; swapTokens —
-//     меняетесь «⚡»; skipYou / freezeYou / skipMe — пропуск хода (freeze — ещё
-//     и 🧊); again — тот, кто сходил, ходит ещё раз; double — следующий ход
-//     соперника двойной; hide — этот ход не видно; fogYou — до конца раунда не
-//     видно его ходов, blindYou — своих; memoryYou — видны только два последних
-//     хода; lavaYou — ваш следующий ход — шальной бросок; tellDir / tellParity /
-//     tellHalf — говорит вам «больше/меньше», чётность, половину; knowDir /
-//     knowParity / knowHalf — знает сам; tellDiv3 / tellDiv5 / tellTens /
-//     tellUnits — говорит, делится ли на 3, на 5, цифру десятков, последнюю
-//     цифру; knowDiv3 / knowDiv5 / knowTens / knowUnits — знает сам
-//   pick — как выбирает число: tens (круглые), mirror (зеркально вашему), creep
-//     (шажками), up (всё выше), lucky (с семёркой)
+//     его (ваш) k-й ход в раунде; meEvery:k / every:k — каждый k-й ход: его, любой
+//   что: giveYou / giveMe — «⚡ +1 ход» вам, ему; steal — ваш «⚡» уходит ему;
+//     burn — ваш «⚡» пропадает; skipYou / freezeYou / skipMe — пропуск хода
+//     (freeze — ещё и 🧊); again — тот, кто сходил, ходит ещё раз; double —
+//     следующий ход соперника двойной; hide — этот ход не видно; fogYou — до конца
+//     раунда не видно его ходов; memoryYou — видны только два последних хода;
+//     lavaYou — ваш следующий ход — шальной бросок; tellDir / tellParity /
+//     tellHalf — говорит вам «больше/меньше», чётность, половину; knowParity —
+//     чётность знает сам
+//   pick — как выбирает число: tens (круглые), mirror (зеркально вашему)
 function advTrend(R, m) {
   const mine = history.filter(h => h.p === m.p && !h.timeout);
   const i = mine.indexOf(m);
@@ -296,16 +237,12 @@ const ADV_WHEN = {
   youCloser: (R, m) => m.p === 0 && R.tier(m) < 8 && advTrend(R, m) > 0,
   youColder: (R, m) => m.p === 0 && advTrend(R, m) < 0,
   meHot: (R, m) => m.p === 1 && advHot(R, m),
-  meVeryHot: (R, m) => m.p === 1 && advVeryHot(R, m),
   meWarm: (R, m) => m.p === 1 && advWarm(R, m),
-  meCold: (R, m) => m.p === 1 && R.tier(m) <= ADV_COLD,
-  meVeryCold: (R, m) => m.p === 1 && R.tier(m) === 0,
   meCloser: (R, m) => m.p === 1 && R.tier(m) < 8 && advTrend(R, m) > 0,
   meColder: (R, m) => m.p === 1 && advTrend(R, m) < 0,
   meN: (R, m, k) => m.p === 1 && R.count(1) === k,
   youN: (R, m, k) => m.p === 0 && R.count(0) === k,
   meEvery: (R, m, k) => m.p === 1 && R.count(1) % k === 0,
-  youEvery: (R, m, k) => m.p === 0 && R.count(0) % k === 0,
   every: (R, m, k) => history.length % k === 0
 };
 // false — не вышло (нечего забрать): правило молчит и не тратит «раз за раунд»;
@@ -323,29 +260,12 @@ const ADV_ACT = {
   hide: (R, m) => { R.hide(m); },
   // Туман и слепота вместе закрыли бы всё — как и у бонусов, второго нет
   fogYou: R => { if (D.fog[0] || D.blind[0]) return false; R.fog(0); },
-  blindYou: R => { if (D.blind[0] || D.fog[0]) return false; R.blind(0); },
   memoryYou: R => { if (D.shortMemory[0]) return false; R.memory(0); },
   lavaYou: R => { R.lava(0); },
   tellDir: (R, m) => { const k = R.dir(m.guess); R.know(0, k, m.guess); return { k: R.word(k, m.guess) }; },
   tellParity: R => { R.know(0, 'parity'); return { k: R.word('parity') }; },
   tellHalf: R => { R.know(0, 'half'); return { k: R.word('half') }; },
-  knowParity: R => { R.know(1, 'parity'); },
-  knowHalf: R => { R.know(1, 'half'); },
-  // Сам узнаёт, больше загаданное этого числа или меньше. Вам не скажет
-  knowDir: (R, m) => { R.know(1, R.dir(m.guess), m.guess); },
-  // Математика (с 36-го мира): делится ли на 3 и на 5, цифра десятков, последняя
-  // цифра — по модулю, как у бонусов ➗3, ➗5, 🔟, 🔢. tell… — вам, know… — себе
-  tellDiv3: R => { R.know(0, 'div3'); return { k: R.word('div3') }; },
-  tellDiv5: R => { R.know(0, 'div5'); return { k: R.word('div5') }; },
-  tellTens: R => { R.know(0, 'tens'); return { k: R.word('tens') }; },
-  tellUnits: R => { R.know(0, 'units'); return { k: R.word('units') }; },
-  knowDiv3: R => { R.know(1, 'div3'); },
-  knowDiv5: R => { R.know(1, 'div5'); },
-  knowTens: R => { R.know(1, 'tens'); },
-  knowUnits: R => { R.know(1, 'units'); },
-  swapTokens: () => { if (D.tokens[0] === D.tokens[1]) return false; D.tokens.reverse(); },
-  giveBoth: R => { R.give(0, 1); R.give(1, 1); },
-  burnMe: R => { if (!D.tokens[1]) return false; R.take(1, 1); }
+  knowParity: R => { R.know(1, 'parity'); }
 };
 // Свой способ выбирать число: null — как обычно
 const ADV_PICKS = {
@@ -365,76 +285,24 @@ const ADV_PICKS = {
     if (!mine.length) return null;
     const v = RANGE_MIN + RANGE_MAX - mine[mine.length - 1].guess;
     return v >= RANGE_MIN && v <= RANGE_MAX && cand[v - RANGE_MIN] && !R.named(v) ? v : null;
-  },
-  // Растёт вверх: ближайшее возможное число выше своего прошлого
-  up: (R, cand) => {
-    const me = history.filter(h => h.p === 1);
-    if (!me.length || R.left(cand) <= 6) return null;
-    for (let v = me[me.length - 1].guess + 1; v <= RANGE_MAX; v++) if (cand[v - RANGE_MIN] && !R.named(v)) return v;
-    return null;
-  },
-  // Любит семёрки: число с цифрой 7 поближе к задуманному, пока возможных много
-  lucky: (R, cand, plan) => {
-    if (R.left(cand) <= 6) return null;
-    for (let d = 0; d <= RANGE_MAX - RANGE_MIN; d++) {
-      for (const v of [plan - d, plan + d]) {
-        if (v >= RANGE_MIN && v <= RANGE_MAX && cand[v - RANGE_MIN] && !R.named(v) && /7/.test(String(v))) return v;
-      }
-    }
-    return null;
-  },
-  // Маленькими шажками рядом со своим прошлым числом
-  creep: (R, cand) => {
-    const me = history.filter(h => h.p === 1);
-    if (!me.length) return null;
-    const x = me[me.length - 1].guess;
-    for (let d = 1; d <= 3; d++) {
-      for (const v of [x - d, x + d]) {
-        if (v >= RANGE_MIN && v <= RANGE_MAX && cand[v - RANGE_MIN] && !R.named(v)) return v;
-      }
-    }
-    return null;
   }
 };
 // Запись героя → правило с теми же крючками, что у первых пятидесяти
 function advCompile(spec) {
   const R = Object.assign({}, spec);
   const list = spec.boss ? [['a1', spec.a1], ['a2', spec.a2]] : spec.on ? [['rule', spec.on]] : [];
-  const run = (Rc, kind, on, m, act) => {
+  const run = (Rc, kind, on, m) => {
     if (on[2] && Rc.round.once[kind]) return false;
-    const v = (act || ADV_ACT[on[1]])(Rc, m);
+    const v = ADV_ACT[on[1]](Rc, m);
     if (v === false) return false;
     if (on[2]) Rc.round.once[kind] = true;
     Rc.fire(kind, v || undefined);
     return true;
   };
   const key = on => on[0].split(':')[0], arg = on => +(on[0].split(':')[1] || 0);
-  const starts = list.filter(([, on]) => key(on) === 'start');
-  const arms = list.filter(([, on]) => key(on) === 'youArm' || key(on) === 'meArm');
-  const afters = list.filter(([, on]) => ADV_WHEN[key(on)]);
-  // Черта без «когда» (первым ходит, минус-числа, свой способ ходить…) —
-  // говорит о себе в начале боя
-  R.start = Rc => {
-    starts.forEach(([kind, on]) => run(Rc, kind, on, null));
-    if (!list.length && !spec.pick && D.round === 1) Rc.fire('rule');
-  };
-  if (afters.length) {
+  if (list.length) {
     R.after = (Rc, m) => {
-      for (const [kind, on] of afters) if (ADV_WHEN[key(on)](Rc, m, arg(on)) && run(Rc, kind, on, m)) break;
-    };
-  }
-  if (arms.length) {
-    // Взведённый «⚡» уже списан со счёта: steal отдаёт его сопернику, burn —
-    // просто гасит. Обычные steal/burn забрали бы второй, ещё не взведённый
-    const onArm = { steal: Rc => { Rc.give(1, 1); }, burn: () => {} };
-    R.arm = (Rc, p) => {
-      for (const [kind, on] of arms) {
-        if ((key(on) === 'youArm') !== (p === 0)) continue;
-        const cut = p === 0 ? onArm[on[1]] : null;
-        // Ваш «⚡» перехвачен или сгорел: двух ходов подряд не будет
-        if (run(Rc, kind, on, null, cut) && cut) return true;
-      }
-      return false;
+      for (const [kind, on] of list) if (ADV_WHEN[key(on)](Rc, m, arg(on)) && run(Rc, kind, on, m)) break;
     };
   }
   if (list.some(([, on]) => on[1] === 'double')) {
@@ -450,7 +318,7 @@ function advCompile(spec) {
   }
   return R;
 }
-// Герои миров 6–50: правило — запись, а не функция (см. advCompile). Номер
+// Герои миров 6–10: правило — запись, а не функция (см. advCompile). Номер
 // героя n = 50 + индекс; тексты — в js/adv-<язык>.js в том же порядке
 const ADV_HEROES = [
   // 6 · Остров лемуров (51–60)
@@ -507,447 +375,7 @@ const ADV_HEROES = [
   { icon: '✉️', on: ['youColder', 'giveYou', 1], level: 0.06 },
   { icon: '🪂', on: ['meColder', 'hide', 0], level: 0.22 },
   { icon: '📦', on: ['youN:2', 'giveYou', 1], level: 0.2 },
-  { boss: true, icon: '👑', a1icon: '🌩️', a1: ['youCloser', 'skipYou', 1], a2icon: '🌧️', a2: ['every:4', 'hide', 1], level: -0.28 },
-  // 11 · Цветочный сад (101–110)
-  { icon: '🍯', on: ['meHot', 'giveMe', 1], level: -0.04 },
-  { icon: '🌈', on: ['youWarm', 'tellParity', 1], level: 0.05 },
-  { icon: '📖', on: ['meN:3', 'knowHalf', 1] },
-  { icon: '🐌', pick: 'creep', think: [2.5, 4], level: -0.14 },
-  { icon: '🎻', on: ['every:3', 'tellParity', 1], level: 0.13 },
-  { icon: '🚁', on: ['meWarm', 'again', 1], level: -0.13 },
-  { icon: '💪', on: ['youArm', 'skipMe', 1], level: 0.11 },
-  { icon: '🌸', on: ['meCloser', 'giveYou', 1], level: 0.11 },
-  { icon: '🕳️', on: ['meN:3', 'again', 1], level: -0.09 },
-  { boss: true, icon: '👑', a1icon: '🐝', a1: ['youCloser', 'fogYou', 1], a2icon: '🪤', a2: ['youVeryHot', 'skipYou', 1], level: -0.14 },
-  // 12 · Долина динозавров (111–120)
-  { icon: '🦏', on: ['meVeryHot', 'skipYou', 1], level: -0.06 },
-  { icon: '🦔', on: ['youArm', 'burn', 1], level: -0.1 },
-  { icon: '🪶', on: ['youColder', 'double', 1], level: -0.07 },
-  { icon: '🦒', on: ['meN:3', 'tellHalf', 1], level: 0.02 },
-  { icon: '🔨', on: ['youVeryHot', 'burn', 1] },
-  { icon: '💨', on: ['meN:2', 'again', 1], think: [0.5, 1.2], level: -0.04 },
-  { icon: '🥚', on: ['meN:1', 'skipMe', 1], level: 0.31 },
-  { icon: '🎺', on: ['youCold', 'tellDir', 0], level: 0.04 },
-  { icon: '🌊', on: ['meWarm', 'hide', 1], level: -0.11 },
-  { boss: true, icon: '👑', a1icon: '🦖', a1: ['meHot', 'freezeYou', 1], a2icon: '👣', a2: ['meN:4', 'double', 1], level: -0.03 },
-  // 13 · Пиратский остров (121–130)
-  { icon: '📢', on: ['meColder', 'tellDir', 0], level: -0.07 },
-  { icon: '🏴‍☠️', on: ['youHot', 'steal', 1], level: -0.13 },
-  { icon: '🪙', on: ['youVeryHot', 'giveYou', 1] },
-  { icon: '⭐', on: ['start', 'tellParity', 0], level: 0.48 },
-  { icon: '📯', on: ['meN:3', 'freezeYou', 1], level: -0.18 },
-  { icon: '🦞', on: ['youCloser', 'hide', 1], level: -0.04 },
-  { icon: '🗺️', on: ['meN:2', 'tellHalf', 1], level: 0.08 },
-  { icon: '🗝️', on: ['youColder', 'steal', 1], level: -0.02 },
-  { icon: '💥', on: ['meVeryHot', 'lavaYou', 1], level: -0.1 },
-  { boss: true, icon: '👑', a1icon: '⚔️', a1: ['youVeryHot', 'steal', 1], a2icon: '💣', a2: ['every:5', 'skipYou', 1], level: -0.23 },
-  // 14 · Деревня Хэллоуин (131–140)
-  { icon: '👻', on: ['meHot', 'hide', 1], level: -0.08 },
-  { icon: '👉', on: ['youN:2', 'tellDir', 1], level: 0.07 },
-  { icon: '🧹', on: ['meVeryHot', 'again', 1], level: 0.03 },
-  { icon: '🩹', on: ['youN:3', 'skipYou', 1], level: -0.12 },
-  { icon: '🔌', on: ['meN:2', 'lavaYou', 1], level: -0.1 },
-  { icon: '🕸️', on: ['youWarm', 'skipYou', 1], level: 0.01 },
-  { icon: '😵', on: ['youColder', 'lavaYou', 1], level: -0.02 },
-  { icon: '🌕', on: ['every:6', 'double', 1], level: 0.15 },
-  { icon: '🦶', on: ['meCloser', 'skipYou', 1], level: 0.02 },
-  { boss: true, icon: '👑', a1icon: '🦇', a1: ['meVeryHot', 'fogYou', 1], a2icon: '🧛', a2: ['youCloser', 'burn', 1], level: -0.33 },
-  // 15 · Королевский замок (141–150)
-  { icon: '🐸', on: ['youVeryCold', 'again', 1], level: 0.06 },
-  { icon: '📜', on: ['youN:1', 'skipYou', 1], level: 0.02 },
-  { icon: '🃏', on: ['every:3', 'lavaYou', 1], level: -0.14 },
-  { icon: '🩰', on: ['meCloser', 'hide', 1], level: -0.18 },
-  { icon: '🦚', on: ['meN:1', 'tellHalf', 1], level: 0.21 },
-  { icon: '🧲', on: ['meCloser', 'steal', 1], level: -0.13 },
-  { icon: '🤺', on: ['meHot', 'burn', 1], level: -0.07 },
-  { icon: '🗡️', on: ['meN:2', 'tellParity', 1], first: true, level: 0.3 },
-  { icon: '🌉', on: ['youN:2', 'steal', 1], level: -0.05 },
-  { boss: true, icon: '👑', a1icon: '🦁', a1: ['youVeryHot', 'memoryYou', 1], a2icon: '👑', a2: ['meWarm', 'double', 1], level: -0.17 },
-  // 16 · Саванна (151–160)
-  { icon: '🐤', on: ['youCloser', 'tellParity', 1] },
-  { icon: '🌼', on: ['meCold', 'giveYou', 1] },
-  { icon: '🏁', on: ['meN:1', 'double', 1], level: -0.1 },
-  { icon: '😆', on: ['youColder', 'tellDir', 1], level: 0.04 },
-  { icon: '🙈', on: ['youHot', 'hide', 1], level: -0.04 },
-  { icon: '🌿', on: ['meCloser', 'double', 1], level: -0.02 },
-  { icon: '🐃', on: ['every:4', 'skipYou', 1], level: -0.11 },
-  { icon: '👀', on: ['meN:2', 'knowHalf', 1], level: 0.13 },
-  { icon: '✒️', on: ['youN:3', 'tellHalf', 1], level: 0.11 },
-  { boss: true, icon: '👑', a1icon: '🔄', a1: ['youCloser', 'swapTokens', 1], a2icon: '🐾', a2: ['youHot', 'skipYou', 1], level: 0.116 },
-  // 17 · Драконья долина (161–170)
-  { icon: '🔥', on: ['youCloser', 'giveMe', 1], level: -0.08 },
-  { icon: '🎐', on: ['meWarm', 'tellDir', 1], level: 0.05 },
-  { icon: '🤧', on: ['youN:2', 'lavaYou', 1], level: -0.1 },
-  { icon: '💨', on: ['meN:3', 'double', 1], level: -0.03 },
-  { icon: '👻', on: ['meN:3', 'hide', 1], level: -0.01 },
-  { icon: '💛', on: ['youColder', 'again', 1], level: 0.15 },
-  { icon: '🔊', on: ['every:3', 'skipYou', 1], level: -0.1 },
-  { icon: '💰', on: ['youN:2', 'burn', 1], level: -0.09 },
-  { icon: '☁️', on: ['meColder', 'skipMe', 1], level: 0.16 },
-  { boss: true, icon: '👑', a1icon: '🌋', a1: ['meVeryHot', 'blindYou', 1], a2icon: '🐲', a2: ['every:4', 'double', 1], level: -0.27 },
-  // 18 · Тёмная бездна (171–180)
-  { icon: '🏮', on: ['youCold', 'tellParity', 1], level: 0.11 },
-  { icon: '🐙', on: ['meHot', 'fogYou', 1], level: -0.27 },
-  { icon: '✨', on: ['meN:1', 'knowHalf', 1], level: 0.01 },
-  { icon: '🛡️', on: ['youArm', 'giveMe', 1], level: -0.05 },
-  { icon: '😇', on: ['youVeryCold', 'giveYou', 1], level: 0.14 },
-  { icon: '🦐', on: ['meCloser', 'lavaYou', 1], level: -0.11 },
-  { icon: '😮', on: ['youVeryHot', 'hide', 1], level: -0.02 },
-  { icon: '🫠', on: ['every:3', 'skipMe', 1], level: 0.32 },
-  { icon: '🪞', on: ['meHot', 'knowParity', 1], level: -0.1 },
-  { boss: true, icon: '👑', a1icon: '🌑', a1: ['meHot', 'blindYou', 1], a2icon: '🐚', a2: ['youColder', 'burn', 1], level: -0.25 },
-  // 19 · Бамбуковая роща (181–190)
-  { icon: '🐒', on: ['meWarm', 'steal', 1], level: -0.3 },
-  { icon: '🍎', on: ['youN:3', 'giveYou', 1], level: 0.06 },
-  { icon: '💃', on: ['meN:4', 'skipMe', 1], level: 0.08 },
-  { icon: '🎏', on: ['every:5', 'giveYou', 1], level: 0.08 },
-  { icon: '🎐', on: ['meVeryHot', 'hide', 1], level: -0.21 },
-  { icon: '🍃', on: ['youN:1', 'hide', 1], level: -0.12 },
-  { icon: '💡', on: ['youColder', 'tellHalf', 1], level: 0.32 },
-  { icon: '🧶', on: ['youWarm', 'burn', 1], level: -0.12 },
-  { icon: '🧗', pick: 'up', level: 0.21 },
-  { boss: true, icon: '👑', a1icon: '🧘', a1: ['meN:2', 'knowDir', 1], a2icon: '🎍', a2: ['youWarm', 'freezeYou', 1], level: -0.14 },
-  // 20 · Станция НЛО (191–200)
-  { icon: '🛸', on: ['every:6', 'tellHalf', 1], level: -0.09 },
-  { icon: '🎈', on: ['youN:3', 'lavaYou', 1], level: -0.33 },
-  { icon: '👥', on: ['meN:4', 'again', 1], level: -0.12 },
-  { icon: '🐌', on: ['youVeryCold', 'skipYou', 1], level: 0.11 },
-  { icon: '💥', on: ['meCloser', 'burn', 1], level: -0.11 },
-  { icon: '🎒', on: ['meN:1', 'giveMe', 1], level: -0.06 },
-  { icon: '📡', on: ['every:2', 'tellDir', 1], level: 0.23 },
-  { icon: '💭', on: ['meEvery:3', 'knowDir', 0], level: 0.22 },
-  { icon: '🚀', on: ['youHot', 'giveMe', 1], level: 0.14 },
-  { boss: true, icon: '👑', a1icon: '🌌', a1: ['every:4', 'freezeYou', 1], a2icon: '🌟', a2: ['meHot', 'again', 1], level: -0.15 },
-  // 21 · Австралия (201–210)
-  { icon: '🦘', on: ['youN:1', 'double', 1], level: -0.11 },
-  { icon: '🐨', on: ['youWarm', 'skipMe', 1], level: 0.04 },
-  { icon: '🟫', on: ['youCold', 'burn', 1], level: -0.04 },
-  { icon: '📡', on: ['meN:2', 'tellDir', 1], level: 0.08 },
-  { icon: '🪡', on: ['youWarm', 'giveMe', 1], level: -0.08 },
-  { icon: '🗯️', on: ['every:3', 'tellDir', 1] },
-  { icon: '😂', on: ['youColder', 'skipMe', 1], level: 0.22 },
-  { icon: '😊', on: ['youCloser', 'giveBoth', 1], level: -0.05 },
-  { icon: '🔥', on: ['meN:1', 'burn', 1], level: -0.09 },
-  { boss: true, icon: '👑', a1icon: '🐊', a1: ['youHot', 'freezeYou', 1], a2icon: '☀️', a2: ['meN:3', 'giveMe', 1], level: -0.19 },
-  // 22 · Цирк (211–220)
-  { icon: '7️⃣', pick: 'lucky', level: -0.04 },
-  { icon: '☂️', on: ['meCloser', 'knowHalf', 1], level: -0.02 },
-  { icon: '🤹', on: ['every:3', 'giveMe', 1], level: -0.1 },
-  { icon: '⭕', on: ['meVeryHot', 'burnMe', 1], level: 0.17 },
-  { icon: '🦙', on: ['youColder', 'hide', 1], level: 0.03 },
-  { icon: '🏋️', on: ['meHot', 'steal', 1], level: -0.12 },
-  { icon: '🐞', on: ['every:2', 'double', 1], level: -0.14 },
-  { icon: '🤸', on: ['every:4', 'tellParity', 1], level: 0.43 },
-  { icon: '🎩', on: ['meWarm', 'fogYou', 1], level: -0.24 },
-  { boss: true, icon: '👑', a1icon: '🎪', a1: ['every:5', 'double', 1], a2icon: '🧐', a2: ['youCloser', 'knowDir', 1], level: -0.07 },
-  // 23 · Хрустальные пещеры (221–230)
-  { icon: '🪨', on: ['youCold', 'giveMe', 1], level: -0.07 },
-  { icon: '💗', on: ['meColder', 'giveYou', 1], level: 0.04 },
-  { icon: '🔮', on: ['youN:2', 'knowHalf', 1], level: 0.11 },
-  { icon: '🔦', on: ['youHot', 'tellParity', 1], level: 0.27 },
-  { icon: '💧', on: ['meN:2', 'freezeYou', 1], level: -0.09 },
-  { icon: '💠', on: ['youVeryHot', 'blindYou', 1], level: -0.22 },
-  { icon: '🕯️', on: ['meCloser', 'knowParity', 1], level: 0.03 },
-  { icon: '🦗', on: ['every:3', 'knowParity', 1], level: -0.21 },
-  { icon: '⛏️', on: ['youCloser', 'tellHalf', 1], level: 0.16 },
-  { boss: true, icon: '👑', a1icon: '🔷', a1: ['youN:3', 'burn', 1], a2icon: '🧊', a2: ['meCloser', 'freezeYou', 1], level: -0.05 },
-  // 24 · Эпоха мамонтов (231–240)
-  { icon: '❄️', on: ['youCold', 'freezeYou', 1], level: -0.16 },
-  { icon: '🦷', on: ['meN:2', 'burn', 1], level: -0.27 },
-  { icon: '🧣', on: ['youN:1', 'giveYou', 1], level: 0.1 },
-  { icon: '🛌', on: ['youCold', 'skipMe', 1] },
-  { icon: '📯', on: ['meN:3', 'tellParity', 1], level: 0.2 },
-  { icon: '👀', on: ['every:3', 'hide', 1], level: -0.1 },
-  { icon: '🐚', on: ['meN:3', 'giveYou', 1], level: 0.24 },
-  { icon: '🤗', on: ['youColder', 'giveBoth', 1], level: 0.19 },
-  { icon: '🐈', on: ['meVeryHot', 'steal', 1], level: -0.23 },
-  { boss: true, icon: '👑', a1icon: '🌨️', a1: ['every:6', 'freezeYou', 1], a2icon: '🤝', a2: ['meN:2', 'giveBoth', 1], level: -0.32 },
-  // 25 · Радужная страна (241–250)
-  { icon: '🦄', on: ['meN:1', 'knowParity', 1], level: -0.37 },
-  { icon: '☁️', on: ['meWarm', 'tellHalf', 1], level: -0.04 },
-  { icon: '🌀', on: ['youN:3', 'freezeYou', 1], level: -0.27 },
-  { icon: '🎨', on: ['every:7', 'giveYou', 1], level: 0.21 },
-  { icon: '☯️', on: ['youN:1', 'knowHalf', 1], level: 0.14 },
-  { icon: '💢', on: ['meHot', 'skipYou', 1], level: 0.1 },
-  { icon: '🕺', on: ['youHot', 'tellDir', 1], level: 0.18 },
-  { icon: '🌺', on: ['every:2', 'giveMe', 1], level: -0.01 },
-  { icon: '✒️', on: ['meN:4', 'fogYou', 1], level: 0.08 },
-  { boss: true, icon: '👑', a1icon: '🐉', a1: ['youVeryHot', 'fogYou', 1], a2icon: '🔀', a2: ['meHot', 'swapTokens', 1], level: -0.34 },
-  // 26 · Болото (251–260)
-  { icon: '🌾', on: ['youN:1', 'tellHalf', 1], level: 0.02 },
-  { icon: '📯', on: ['every:6', 'skipYou', 1], level: -0.09 },
-  { icon: '✋', on: ['youCold', 'steal', 1], level: -0.05 },
-  { icon: '🐸', on: ['youCloser', 'giveYou', 1] },
-  { icon: '🦟', on: ['youCloser', 'tellDir', 1], level: -0.01 },
-  { icon: '🦫', on: ['meN:3', 'burn', 1], level: 0.02 },
-  { icon: '🍃', on: ['youWarm', 'lavaYou', 1], level: -0.1 },
-  { icon: '🪵', on: ['every:3', 'giveBoth', 1], level: -0.05 },
-  { icon: '👃', on: ['meCloser', 'tellParity', 1], level: 0.22 },
-  { boss: true, icon: '👑', a1icon: '🫧', a1: ['youColder', 'freezeYou', 1], a2icon: '🪷', a2: ['youN:1', 'giveMe', 1], level: -0.14 },
-  // 27 · Тридевятое царство (261–270)
-  { icon: '🎶', on: ['youColder', 'tellParity', 1], level: 0.04 },
-  { icon: '💬', on: ['meCloser', 'tellHalf', 1], level: -0.04 },
-  { icon: '🌲', on: ['meWarm', 'giveMe', 1], level: -0.07 },
-  { icon: '🐉', on: ['meVeryHot', 'double', 1], level: -0.18 },
-  { icon: '🏠', on: ['meEvery:2', 'hide', 0], level: -0.14 },
-  { icon: '🪶', on: ['youHot', 'giveYou', 1], level: 0.16 },
-  { icon: '🦅', on: ['meN:3', 'tellDir', 1], level: 0.05 },
-  { icon: '🧹', on: ['youArm', 'double', 1], level: 0.02 },
-  { icon: '🪄', on: ['youN:1', 'knowDir', 1], level: 0.18 },
-  { boss: true, icon: '👑', a1icon: '🥶', a1: ['every:5', 'freezeYou', 1], a2icon: '⏩', a2: ['youCloser', 'double', 1], level: -0.24 },
-  // 28 · Горные вершины (271–280)
-  { icon: '🐂', on: ['youN:1', 'skipMe', 1], level: -0.07 },
-  { icon: '😴', on: ['meHot', 'skipMe', 1], level: 0.26 },
-  { icon: '🐏', on: ['every:2', 'freezeYou', 1] },
-  { icon: '🎵', on: ['every:4', 'tellHalf', 1], level: 0.02 },
-  { icon: '🛟', on: ['every:4', 'giveYou', 1], level: 0.1 },
-  { icon: '🐭', on: ['meWarm', 'burn', 1], level: -0.22 },
-  { icon: '💍', on: ['meN:1', 'steal', 1], level: -0.23 },
-  { icon: '⛰️', on: ['meHot', 'lavaYou', 1], level: -0.1 },
-  { icon: '🔭', on: ['meHot', 'tellParity', 1], level: 0.25 },
-  { boss: true, icon: '👑', a1icon: '🐾', a1: ['youCloser', 'blindYou', 1], a2icon: '🏔️', a2: ['meWarm', 'knowDir', 1], level: -0.35 },
-  // 29 · Фабрика роботов (281–290)
-  { icon: '🐕', on: ['every:2', 'knowDir', 1], level: 0.09 },
-  { icon: '🔌', on: ['every:2', 'burn', 1], level: -0.14 },
-  { icon: '🚁', on: ['every:4', 'tellDir', 1], level: 0.14 },
-  { icon: '🧲', on: ['youN:1', 'steal', 1], level: -0.14 },
-  { icon: '🔋', on: ['start', 'giveMe', 1], level: 0.01 },
-  { icon: '🦾', on: ['youN:2', 'freezeYou', 1], level: -0.13 },
-  { icon: '🔍', on: ['meN:3', 'knowParity', 1], level: 0.11 },
-  { icon: '🥫', on: ['meCloser', 'swapTokens', 1], level: 0.04 },
-  { icon: '🛞', on: ['every:3', 'double', 1], level: 0.06 },
-  { boss: true, icon: '👑', a1icon: '📡', a1: ['meN:2', 'fogYou', 1], a2icon: '⚙️', a2: ['meCloser', 'giveMe', 1], level: -0.41 },
-  // 30 · Мир мифов (291–300)
-  { icon: '🏹', on: ['meN:1', 'knowDir', 1], level: 0.1 },
-  { icon: '🐶', on: ['meEvery:3', 'again', 0], level: -0.16 },
-  { icon: '👁️', on: ['youCloser', 'knowHalf', 1], level: 0.23 },
-  { icon: '🧜', on: ['youCold', 'fogYou', 1], level: -0.18 },
-  { icon: '🐐', on: ['youN:2', 'skipYou', 1], level: 0.02 },
-  { icon: '🧞', on: ['youArm', 'steal', 1], level: -0.04 },
-  { icon: '🐑', on: ['every:5', 'giveMe', 1], level: 0.18 },
-  { icon: '💰', on: ['every:4', 'steal', 1], level: -0.06 },
-  { icon: '🦊', on: ['meWarm', 'blindYou', 1], level: -0.05 },
-  { boss: true, icon: '👑', a1icon: '🧶', a1: ['youN:2', 'memoryYou', 1], a2icon: '🐮', a2: ['meN:1', 'freezeYou', 1], level: -0.23 },
-  // 31 · Осенний лес (301–310)
-  { icon: '🐿️', on: ['youN:3', 'giveBoth', 1], level: -0.03 },
-  { icon: '🪵', on: ['every:2', 'tellHalf', 1], level: -0.06 },
-  { icon: '🍁', on: ['meCloser', 'tellDir', 1] },
-  { icon: '🧣', on: ['every:3', 'steal', 1], level: -0.17 },
-  { icon: '🐗', on: ['meN:3', 'skipMe', 1], level: 0.1 },
-  { icon: '🪶', on: ['youN:2', 'hide', 1], level: -0.13 },
-  { icon: '🗯️', on: ['youCold', 'tellHalf', 1], level: 0.07 },
-  { icon: '🦨', on: ['meN:3', 'skipYou', 1], level: -0.17 },
-  { icon: '💤', on: ['meVeryHot', 'skipMe', 1], level: 0.41 },
-  { boss: true, icon: '👑', a1icon: '🍂', a1: ['every:3', 'freezeYou', 1], a2icon: '🦌', a2: ['meWarm', 'knowHalf', 1], level: -0.1 },
-  // 32 · Долина пирамид (311–320)
-  { icon: '📜', on: ['meHot', 'tellHalf', 1], level: -0.01 },
-  { icon: '☀️', on: ['youHot', 'lavaYou', 1], level: -0.2 },
-  { icon: '✨', on: ['meN:1', 'giveYou', 1], level: 0.03 },
-  { icon: '⚖️', on: ['every:4', 'swapTokens', 1], level: -0.04 },
-  { icon: '👁️', on: ['every:5', 'tellDir', 1], level: 0.07 },
-  { icon: '💦', on: ['youN:3', 'burnMe', 1], level: 0.21 },
-  { icon: '🌊', on: ['meN:1', 'hide', 1], level: -0.11 },
-  { icon: '🥚', on: ['every:6', 'giveMe', 1], level: 0.11 },
-  { icon: '🌅', on: ['youColder', 'knowParity', 1], level: -0.04 },
-  { boss: true, icon: '👑', a1icon: '🥵', a1: ['every:2', 'lavaYou', 1], a2icon: '🌞', a2: ['meVeryHot', 'giveMe', 1], level: -0.12 },
-  // 33 · Атлантида (321–330)
-  { icon: '🐬', on: ['youN:3', 'tellDir', 1], level: 0.02 },
-  { icon: '⛵', on: ['every:5', 'hide', 1], level: -0.2 },
-  { icon: '🐡', on: ['meWarm', 'freezeYou', 1], level: -0.03 },
-  { icon: '🐚', on: ['youN:2', 'tellParity', 1], level: 0.31 },
-  { icon: '🦑', on: ['meN:3', 'fogYou', 1], level: -0.29 },
-  { icon: '🌀', on: ['meCloser', 'knowDir', 1], level: 0.06 },
-  { icon: '🦭', on: ['every:4', 'skipMe', 1], level: 0.28 },
-  { icon: '🐠', on: ['meN:2', 'steal', 1], level: -0.2 },
-  { icon: '🗡️', on: ['youHot', 'knowDir', 1], level: 0.1 },
-  { boss: true, icon: '👑', a1icon: '🔱', a1: ['youCloser', 'memoryYou', 1], a2icon: '🌊', a2: ['meWarm', 'skipYou', 1], level: -0.47 },
-  // 34 · Страна снов (331–340)
-  { icon: '🐘', on: ['youN:4', 'memoryYou', 1], level: -0.22 },
-  { icon: '😴', on: ['every:6', 'skipMe', 1], level: 0.2 },
-  { icon: '🌙', on: ['every:3', 'knowHalf', 1], level: 0.12 },
-  { icon: '🥱', on: ['youN:1', 'freezeYou', 1], level: -0.02 },
-  { icon: '☂️', on: ['youHot', 'blindYou', 1], level: -0.25 },
-  { icon: '🦇', on: ['meHot', 'knowHalf', 1], level: 0.15 },
-  { icon: '🕸️', on: ['youN:3', 'steal', 1], level: -0.04 },
-  { icon: '🚶', on: ['youCold', 'again', 1], level: 0.13 },
-  { icon: '🐈', on: ['every:4', 'lavaYou', 1], level: -0.06 },
-  { boss: true, icon: '👑', a1icon: '🌌', a1: ['meN:1', 'fogYou', 1], a2icon: '⭐', a2: ['youVeryHot', 'giveMe', 1], level: -0.61 },
-  // 35 · Кузница гномов (341–350)
-  { icon: '🔨', on: ['meN:2', 'skipYou', 1], level: -0.11 },
-  { icon: '🕯️', on: ['youColder', 'blindYou', 1], level: -0.01 },
-  { icon: '⚒️', on: ['every:3', 'knowDir', 1], level: 0.2 },
-  { icon: '🛒', on: ['meN:3', 'steal', 1], level: -0.09 },
-  { icon: '♨️', on: ['youHot', 'fogYou', 1], level: -0.4 },
-  { icon: '👃', on: ['every:4', 'knowParity', 1], level: -0.05 },
-  { icon: '🍀', on: ['youN:2', 'giveMe', 1], level: 0.15 },
-  { icon: '⚔️', on: ['meVeryHot', 'freezeYou', 1], level: 0.14 },
-  { icon: '💥', on: ['meN:1', 'lavaYou', 1], level: 0.12 },
-  { boss: true, icon: '👑', a1icon: '⛏️', a1: ['meN:2', 'memoryYou', 1], a2icon: '💎', a2: ['every:2', 'steal', 1], level: -0.58 },
-  // 36 · Стадион чемпионов (351–360)
-  { icon: '🏃', on: ['meCold', 'again', 1], level: -0.05 },
-  { icon: '🥊', on: ['youN:4', 'skipYou', 1], level: -0.09 },
-  { icon: '🏊', on: ['meN:4', 'giveMe', 1], level: -0.01 },
-  { icon: '🏋️', on: ['meCloser', 'skipMe', 1], level: 0.3 },
-  { icon: '🏒', on: ['meVeryHot', 'burn', 1], level: -0.15 },
-  { icon: '⛸️', on: ['every:6', 'hide', 1], level: -0.1 },
-  { icon: '🤸', on: ['youWarm', 'double', 1], level: -0.05 },
-  { icon: '🥤', on: ['meEvery:3', 'giveYou', 1], level: 0.12 },
-  { icon: '🏀', on: ['meWarm', 'giveYou', 1], level: 0.06 },
-  { boss: true, icon: '👑', a1icon: '📣', a1: ['meN:4', 'freezeYou', 1], a2icon: '🥇', a2: ['every:5', 'steal', 1], level: -0.21 },
-  // 37 · Детективный квартал (361–370)
-  { icon: '🔎', on: ['youVeryCold', 'tellHalf', 1], level: -0.05 },
-  { icon: '📋', on: ['meN:4', 'tellDir', 1], level: -0.01 },
-  { icon: '🔑', on: ['every:6', 'tellUnits', 1], level: 0.13 },
-  { icon: '🕶️', on: ['youN:2', 'knowDiv3', 1], level: -0.32 },
-  { icon: '✉️', on: ['youN:3', 'tellParity', 1], level: 0.19 },
-  { icon: '🗂️', on: ['youN:4', 'tellTens', 1], level: 0.12 },
-  { icon: '🖐️', on: ['meWarm', 'knowParity', 1], level: -0.25 },
-  { icon: '🗣️', on: ['every:5', 'tellHalf', 1], level: 0.11 },
-  { icon: '🔓', on: ['youEvery:3', 'steal', 1], level: 0.08 },
-  { boss: true, icon: '👑', a1icon: '🎭', a1: ['every:4', 'fogYou', 1], a2icon: '💍', a2: ['meColder', 'steal', 1], level: -0.48 },
-  // 38 · Галапагосы (371–380)
-  { icon: '🧂', on: ['meColder', 'skipYou', 1], level: -0.18 },
-  { icon: '🩰', on: ['youVeryHot', 'double', 1], level: -0.11 },
-  { icon: '🔴', on: ['youWarm', 'fogYou', 1], level: -0.39 },
-  { icon: '🔬', on: ['meN:3', 'tellDiv3', 1], level: 0.09 },
-  { icon: '😴', on: ['meEvery:4', 'skipYou', 1], level: 0.11 },
-  { icon: '🌊', on: ['every:2', 'hide', 1], level: -0.05 },
-  { icon: '🐟', on: ['meVeryCold', 'giveYou', 1], level: 0.3 },
-  { icon: '💪', on: ['meEvery:2', 'giveMe', 1], level: -0.07 },
-  { icon: '🦅', on: ['youN:4', 'tellDir', 1], level: 0.27 },
-  { boss: true, icon: '👑', a1icon: '🐢', a1: ['start', 'knowHalf', 1], a2icon: '⏩', a2: ['youCold', 'double', 1], level: 0.13 },
-  // 39 · Дикий Запад (381–390)
-  { icon: '🐕', on: ['youVeryHot', 'tellParity', 1], level: 0.19 },
-  { icon: '🐺', on: ['every:3', 'memoryYou', 1], level: -0.64 },
-  { icon: '🐍', on: ['youVeryCold', 'freezeYou', 1], level: 0.05 },
-  { icon: '🐎', on: ['meEvery:2', 'again', 1], level: -0.18 },
-  { icon: '📌', on: ['meCold', 'skipYou', 1], level: 0.14 },
-  { icon: '💨', on: ['meVeryCold', 'again', 1], level: 0.13 },
-  { icon: '🦉', on: ['youN:2', 'knowDir', 1], level: 0.12 },
-  { icon: '🦎', on: ['meN:4', 'burn', 1], level: 0.11 },
-  { icon: '🦌', on: ['youEvery:3', 'double', 0], level: 0.09 },
-  { boss: true, icon: '👑', a1icon: '🤠', a1: ['youArm', 'skipYou', 1], a2icon: '📛', a2: ['every:6', 'steal', 1], level: -0.25 },
-  // 40 · Страна ёкаев (391–400)
-  { icon: '🥒', on: ['meVeryCold', 'giveMe', 1], level: 0.24 },
-  { icon: '🍃', on: ['meEvery:4', 'lavaYou', 0], level: 0.23 },
-  { icon: '🐈', on: ['meEvery:2', 'double', 1], level: 0.02 },
-  { icon: '🌀', on: ['youN:2', 'blindYou', 1], level: -0.07 },
-  { icon: '🌳', on: ['every:4', 'memoryYou', 1], level: -0.39 },
-  { icon: '✨', on: ['start', 'knowDiv5', 1], level: 0.18 },
-  { icon: '❄️', on: ['every:5', 'fogYou', 1], level: -0.19 },
-  { icon: '🎎', on: ['meEvery:3', 'steal', 1], level: 0.16 },
-  { icon: '♨️', on: ['every:2', 'memoryYou', 1], level: -0.21 },
-  { boss: true, icon: '👑', a1icon: '🥁', a1: ['meN:3', 'memoryYou', 1], a2icon: '💪', a2: ['meCold', 'steal', 1], level: -0.15 },
-  // 41 · Острова Индонезии (401–410)
-  { icon: '🌿', on: ['youCold', 'hide', 1], level: -0.13 },
-  { icon: '🐦', on: ['every:2', 'tellParity', 1], level: 0.46 },
-  { icon: '🍈', on: ['youN:4', 'giveYou', 1] },
-  { icon: '🛌', on: ['meEvery:4', 'skipMe', 0], level: -0.03 },
-  { icon: '🦥', on: ['youN:3', 'skipMe', 1], level: 0.18 },
-  { icon: '👃', on: ['youCold', 'memoryYou', 1], level: -0.25 },
-  { icon: '🎨', on: ['meColder', 'fogYou', 1], level: -0.26 },
-  { icon: '🍿', on: ['youEvery:3', 'giveBoth', 1], level: 0.02 },
-  { icon: '🍯', on: ['meHot', 'giveBoth', 1], level: -0.01 },
-  { boss: true, icon: '👑', a1icon: '🦎', a1: ['youN:4', 'freezeYou', 1], a2icon: '🍖', a2: ['meEvery:3', 'giveMe', 1], level: -0.15 },
-  // 42 · Академия учёных (411–420)
-  { icon: '🦇', on: ['meEvery:2', 'knowDir', 0], level: -0.09 },
-  { icon: '⚙️', on: ['youN:2', 'tellTens', 1], level: 0.23 },
-  { icon: '🧪', on: ['every:5', 'lavaYou', 1], level: -0.21 },
-  { icon: '⛏️', on: ['youCold', 'knowTens', 1], level: -0.01 },
-  { icon: '💬', on: ['meN:2', 'tellDiv3', 1], level: 0.1 },
-  { icon: '⚗️', on: ['youWarm', 'knowDiv5', 1], level: -0.17 },
-  { icon: '📐', on: ['youN:3', 'tellDiv5', 1], level: 0.2 },
-  { icon: '📏', on: ['meVeryHot', 'tellTens', 1], level: 0.33 },
-  { icon: '🧫', on: ['meCloser', 'knowUnits', 1], level: -0.33 },
-  { boss: true, icon: '👑', a1icon: '🎓', a1: ['start', 'knowUnits', 1], a2icon: '📝', a2: ['youN:3', 'tellUnits', 1], level: -0.54 },
-  // 43 · Затерянный храм (421–430)
-  { icon: '🪶', on: ['youVeryHot', 'tellHalf', 1], level: 0.03 },
-  { icon: '📣', on: ['youHot', 'memoryYou', 1], level: -0.45 },
-  { icon: '🐗', on: ['meN:4', 'knowParity', 1], level: 0.04 },
-  { icon: '🐒', on: ['youEvery:2', 'steal', 1], level: -0.17 },
-  { icon: '💧', on: ['meCold', 'double', 1], level: 0.25 },
-  { icon: '🌙', on: ['every:6', 'fogYou', 1], level: -0.14 },
-  { icon: '🐆', on: ['meN:4', 'hide', 1], level: 0.28 },
-  { icon: '👅', on: ['meEvery:3', 'burn', 1], level: 0.13 },
-  { icon: '🔥', on: ['meN:3', 'lavaYou', 1], level: -0.02 },
-  { boss: true, icon: '👑', a1icon: '👁️', a1: ['meColder', 'freezeYou', 1], a2icon: '🔄', a2: ['meN:1', 'swapTokens', 1], level: -0.04 },
-  // 44 · Великая степь (431–440)
-  { icon: '😾', on: ['youN:4', 'burn', 1], level: 0.12 },
-  { icon: '🏜️', on: ['meVeryCold', 'hide', 1], level: 0.09 },
-  { icon: '🐴', on: ['youN:2', 'double', 1], level: -0.07 },
-  { icon: '🏇', on: ['meEvery:4', 'again', 0], level: -0.09 },
-  { icon: '🐫', on: ['every:6', 'giveBoth', 1], level: 0.22 },
-  { icon: '🐿️', on: ['meColder', 'knowTens', 1], level: 0.21 },
-  { icon: '🦃', on: ['youEvery:3', 'skipYou', 1], level: 0.16 },
-  { icon: '🦨', on: ['meEvery:2', 'memoryYou', 1], level: -0.45 },
-  { icon: '🦊', on: ['meCloser', 'blindYou', 1], level: -0.15 },
-  { boss: true, icon: '👑', a1icon: '🦅', a1: ['youCold', 'lavaYou', 1], a2icon: '👁️', a2: ['meVeryHot', 'knowDir', 1], level: 0.1 },
-  // 45 · Асгард (441–450)
-  { icon: '🐎', on: ['meVeryCold', 'double', 1], level: 0.22 },
-  { icon: '🪶', on: ['youWarm', 'knowDir', 1], level: 0.21 },
-  { icon: '📯', on: ['meEvery:2', 'knowParity', 1], level: 0.03 },
-  { icon: '🐺', on: ['youN:1', 'burn', 1], level: 0.18 },
-  { icon: '🌩️', on: ['meEvery:3', 'skipYou', 0] },
-  { icon: '❄️', on: ['youEvery:2', 'freezeYou', 1], level: 0.16 },
-  { icon: '⚔️', on: ['every:3', 'fogYou', 1], level: -0.37 },
-  { icon: '🐈', on: ['youN:1', 'memoryYou', 1], level: -0.06 },
-  { icon: '🐻', on: ['start', 'fogYou', 1], level: -0.34 },
-  { boss: true, icon: '👑', a1icon: '🌊', a1: ['meN:4', 'lavaYou', 1], a2icon: '🐍', a2: ['youVeryCold', 'fogYou', 1], level: 0.05 },
-  // 46 · Новая Зеландия (451–460)
-  { icon: '🥝', on: ['youHot', 'tellHalf', 1], level: -0.04 },
-  { icon: '🦜', on: ['meEvery:2', 'steal', 1], level: -0.18 },
-  { icon: '🤗', on: ['youVeryCold', 'giveBoth', 1], level: 0.03 },
-  { icon: '🐦', on: ['youCloser', 'knowParity', 1], level: -0.19 },
-  { icon: '🦗', on: ['meCold', 'skipMe', 1], level: 0.07 },
-  { icon: '🌾', on: ['youN:3', 'giveMe', 1], level: 0.03 },
-  { icon: '🎶', on: ['youEvery:2', 'tellDir', 1], level: 0.08 },
-  { icon: '🏖️', on: ['start', 'skipMe', 1], level: 0.22 },
-  { icon: '🍃', on: ['youEvery:3', 'hide', 1], level: -0.04 },
-  { boss: true, icon: '👑', a1icon: '👁️', a1: ['start', 'knowParity', 1], a2icon: '🦎', a2: ['meCold', 'tellDir', 1], level: -0.29 },
-  // 47 · Амазония (461–470)
-  { icon: '🔌', on: ['youVeryCold', 'burn', 1], level: 0.05 },
-  { icon: '🐬', on: ['meVeryHot', 'knowHalf', 1], level: 0.03 },
-  { icon: '🐟', on: ['meColder', 'burn', 1], level: 0.1 },
-  { icon: '😵', on: ['meHot', 'memoryYou', 1], level: -0.41 },
-  { icon: '🐸', on: ['meN:2', 'blindYou', 1], level: -0.25 },
-  { icon: '🦅', on: ['meVeryCold', 'freezeYou', 1], level: 0.23 },
-  { icon: '🔀', on: ['youN:2', 'swapTokens', 1], level: 0.22 },
-  { icon: '🌰', on: ['youN:4', 'giveMe', 1], level: 0.36 },
-  { icon: '🦋', on: ['meCloser', 'fogYou', 1], level: -0.29 },
-  { boss: true, icon: '👑', a1icon: '🐍', a1: ['youEvery:3', 'freezeYou', 1], a2icon: '🌿', a2: ['start', 'steal', 1], level: -0.32 },
-  // 48 · Школа магии (471–480)
-  { icon: '✉️', on: ['youN:4', 'tellHalf', 1], level: -0.06 },
-  { icon: '🧪', on: ['youN:4', 'lavaYou', 1], level: -0.06 },
-  { icon: '🪄', on: ['youN:3', 'knowHalf', 1], level: 0.07 },
-  { icon: '📜', on: ['meN:4', 'tellParity', 1], level: 0.04 },
-  { icon: '🐈', on: ['meCold', 'hide', 1], level: -0.05 },
-  { icon: '🌪️', on: ['meEvery:3', 'double', 1], level: -0.04 },
-  { icon: '🔀', on: ['every:3', 'swapTokens', 1], level: 0.12 },
-  { icon: '🎩', on: ['every:2', 'again', 1], level: 0.11 },
-  { icon: '🍵', on: ['youEvery:2', 'giveMe', 0], level: -0.17 },
-  { boss: true, icon: '👑', a1icon: '✨', a1: ['youCold', 'blindYou', 1], a2icon: '🌟', a2: ['meN:1', 'knowDiv3', 1], level: -0.55 },
-  // 49 · Город супергероев (481–490)
-  { icon: '💨', on: ['meEvery:4', 'double', 0], level: 0.05 },
-  { icon: '🪨', on: ['meEvery:2', 'freezeYou', 1], level: 0.14 },
-  { icon: '👻', on: ['youN:3', 'fogYou', 1], level: -0.16 },
-  { icon: '🥊', on: ['meN:4', 'skipYou', 1], level: -0.17 },
-  { icon: '🦡', on: ['meVeryCold', 'steal', 1], immune: ['freeze', 'lava'], level: 0.15 },
-  { icon: '🎯', on: ['every:4', 'burn', 1], level: 0.14 },
-  { icon: '📡', on: ['meCold', 'fogYou', 1], level: -0.07 },
-  { icon: '🏎️', on: ['youEvery:2', 'double', 0], level: -0.01 },
-  { icon: '🎙️', on: ['meEvery:3', 'lavaYou', 0], level: -0.08 },
-  { boss: true, icon: '👑', a1icon: '🌀', a1: ['youArm', 'lavaYou', 1], a2icon: '💥', a2: ['every:5', 'blindYou', 1], level: -0.38 },
-  // 50 · Трон Времени (491–500)
-  { icon: '🦤', on: ['youEvery:2', 'skipYou', 1], level: 0.08 },
-  { icon: '🔭', on: ['every:2', 'knowTens', 1], level: 0.18 },
-  { icon: '🐺', on: ['youN:3', 'blindYou', 1], level: 0.17 },
-  { icon: '🪲', on: ['meEvery:2', 'fogYou', 1], level: -0.39 },
-  { icon: '🐄', on: ['meN:1', 'memoryYou', 1], level: -0.26 },
-  { icon: '🐧', on: ['youN:2', 'knowParity', 1], level: -0.06 },
-  { icon: '🦅', on: ['meEvery:3', 'freezeYou', 1], level: 0.12 },
-  { icon: '🦓', on: ['start', 'blindYou', 1], level: 0.11 },
-  { icon: '🐚', on: ['youEvery:2', 'memoryYou', 1], level: 0.09 },
-  { boss: true, icon: '👑', a1icon: '🕰️', a1: ['start', 'freezeYou', 1], a2icon: '♾️', a2: ['meHot', 'knowUnits', 1], level: -0.21 }
+  { boss: true, icon: '👑', a1icon: '🌩️', a1: ['youCloser', 'skipYou', 1], a2icon: '🌧️', a2: ['every:4', 'hide', 1], level: -0.28 }
 ];
 const advHeroRules = [];
 function advHeroRule(n) {
@@ -964,8 +392,8 @@ function advChar(n) {
 }
 
 // ---------- тексты миров 6+ ----------
-// Лежат отдельным файлом на язык (js/adv-ru.js …): 450 героев на семи
-// языках раздули бы загрузку игры. Файл кладёт свои тексты в ADV_PACKS.
+// Лежат отдельным файлом на язык (js/adv-ru.js …), чтобы не задерживать
+// загрузку игры. Файл кладёт свои тексты в ADV_PACKS.
 // Пока он не пришёл — «…», и карта перерисуется, когда придёт
 const ADV_PACKS = {};
 function advPack() { return ADV_PACKS[currentLang] || null; }
@@ -998,17 +426,12 @@ function advLoadPack(lang) {
 // убавили, чтобы доля побед осталась прежней (подобрано симуляцией). С шестого
 // мира — поправка мира, а у героя — своя (level в ADV_HEROES): правило, что
 // помогает вам, — соперник умнее, и наоборот. Цель «среднего игрока» на
-// «Нормально» — в первом мире волны около 57% побед, к пятому — около 33%
-const ADV_BRAIN_SHIFT = [-0.03, -0.04, -0.1, -0.11, 0, 0.2, -0.04, -0.06, -0.07, -0.06, 0.06, -0.01, -0.03, -0.18, -0.17, 0.02, -0.01, -0.08, -0.07, -0.12, 0.08, -0.02, -0.08, -0.02, -0.1, 0.06, -0.02, 0.05, -0.17, -0.13, 0.08, -0.01, 0.02, 0.02, -0.12, 0.08, 0.06, -0.03, 0.01, -0.14, 0.12, 0.04, -0.05, -0.1, -0.12, 0.04, -0.03, 0.09, -0.06, -0.09];
-// С шестого мира — волны по пять миров: внутри волны сильнее, первый мир
-// волны — передышка, от волны к волне чуть сильнее
-function advWaveBase(w) {
-  const wave = Math.floor(w / 5), pos = w % 5;
-  return Math.min(0.9, 0.17 + 0.03 * wave + 0.14 * pos);
-}
+// «Нормально» — в шестом мире около 57% побед, к десятому — около 33%
+const ADV_BRAIN_SHIFT = [-0.03, -0.04, -0.1, -0.11, 0, 0.2, -0.04, -0.06, -0.07, -0.06];
+// С шестого мира счёт заново: шестой — передышка, дальше до десятого всё сильнее
 function advLevel(c) {
   if (c.R.levelSet) return c.R.levelSet;
-  const base = c.w < 5 ? 0.08 + c.w * 0.18 : advWaveBase(c.w);
+  const base = c.w < 5 ? 0.08 + c.w * 0.18 : 0.2 + 0.14 * (c.w - 5);
   const L = base + c.i * 0.012 + (c.boss ? 0.06 : 0) + (c.R.level || 0) + (ADV_BRAIN_SHIFT[c.w] || 0);
   return Math.max(0.02, Math.min(0.98, L));
 }
@@ -1062,7 +485,6 @@ function advCtx() {
     },
     skip: (p, freeze) => R.guard(p, q => { D.skip[q] = true; if (freeze) D.frozen[q] = true; }),
     fog: p => R.guard(p, q => { if (!D.fog[q]) { D.fog[q] = true; D.fogFrom[q] = 0; } }),
-    blind: p => R.guard(p, q => { if (!D.blind[q]) { D.blind[q] = true; D.blindFrom[q] = 0; } }),
     memory: p => R.guard(p, q => { D.shortMemory[q] = true; }),
     lava: p => R.guard(p, q => { D.autoLava[q] = true; }),
     again: () => { D.extraTurn = true; },
@@ -1074,22 +496,12 @@ function advCtx() {
       if (key === 'half') k.half = secret <= halfMark() ? 'low' : 'high';
       if (key === 'gt') k.gt = k.gt === undefined ? x : Math.max(k.gt, x);
       if (key === 'lt') k.lt = k.lt === undefined ? x : Math.min(k.lt, x);
-      const a = Math.abs(secret);
-      if (key === 'div3') k.div3 = a % 3 === 0;
-      if (key === 'div5') k.div5 = a % 5 === 0;
-      if (key === 'tens') k.tens = Math.floor(a / 10) % 10;
-      if (key === 'units') k.units = a % 10;
     },
     // Слово для реплики: «чётное», «больше 23», «не больше 50»
     word: (key, x) => {
       const W = t().adv.kw;
       if (key === 'parity') return Math.abs(secret) % 2 === 0 ? W.even : W.odd;
       if (key === 'half') return (secret <= halfMark() ? W.low : W.high).replace('{m}', formatNum(halfMark()));
-      const a = Math.abs(secret);
-      if (key === 'div3') return a % 3 === 0 ? W.div3 : W.notDiv3;
-      if (key === 'div5') return a % 5 === 0 ? W.div5 : W.notDiv5;
-      if (key === 'tens') return W.tens.replace('{d}', Math.floor(a / 10) % 10);
-      if (key === 'units') return W.units.replace('{d}', a % 10);
       return W[key].replace('{n}', formatNum(x));
     },
     // Правило сработало: в первый раз за раунд — большой карточкой посреди
@@ -1155,7 +567,7 @@ function advRoundStart() {
   const R = advCtx();
   if (!R) return;
   R.round.queue = [];
-  if (R.rule.first || R.c.world.rule === 'first') { D.starter = 1; D.cur = 1; }
+  if (R.rule.first) { D.starter = 1; D.cur = 1; }
   if (R.rule.start) R.rule.start(R);
   if (R.round.guarded) advGuarded(R.c, 'rule');
   const queue = R.round.queue;
@@ -1262,6 +674,7 @@ function advDone() {
   } catch (e) { return 0; }
 }
 function advRemember(n) {
+  n = Math.min(ADV_TOTAL, n);
   if (n <= advDone()) return;
   try { localStorage.setItem(advKey(), String(n)); } catch (e) {}
 }
@@ -1271,14 +684,14 @@ function advStarsKey() { return advKey().replace('hc_adv_', 'hc_advs_'); }
 function advStars() {
   try {
     const v = localStorage.getItem(advStarsKey()) || '';
-    return /^[0-3]{0,500}$/.test(v) ? v : '';
+    return /^[0-3]*$/.test(v) ? v.slice(0, ADV_TOTAL) : '';
   } catch (e) { return ''; }
 }
 function advStarAt(n) { return +(advStars()[n] || 0); }
 // Слить со звёздами из базы: на каждом месте — лучшее
 function advMergeStars(other) {
-  if (typeof other !== 'string' || !/^[0-3]{0,500}$/.test(other)) return;
-  const a = advStars(), len = Math.max(a.length, other.length);
+  if (typeof other !== 'string' || !/^[0-3]*$/.test(other)) return;
+  const a = advStars(), len = Math.min(ADV_TOTAL, Math.max(a.length, other.length));
   let out = '';
   for (let i = 0; i < len; i++) out += Math.max(+(a[i] || 0), +(other[i] || 0));
   try { localStorage.setItem(advStarsKey(), out); } catch (e) {}
@@ -1300,9 +713,18 @@ function advWorldStars(w) {
 function advStarRow(k) { return '★'.repeat(k) + '☆'.repeat(3 - k); }
 // Звёзды за победу на этой сложности
 function advDiffStars(diff) { return ADV_DIFFS.indexOf(diff) + 1; }
+// Миры 11–50 удалены 28.12.2026: их прогресс и звёзды стираются и в телефоне
+function advTrim() {
+  try {
+    if (parseInt(localStorage.getItem(advKey())) > ADV_TOTAL) localStorage.setItem(advKey(), String(ADV_TOTAL));
+    const v = localStorage.getItem(advStarsKey()) || '';
+    if (v.length > ADV_TOTAL) localStorage.setItem(advStarsKey(), v.slice(0, ADV_TOTAL));
+  } catch (e) {}
+}
 // Соперники до прошлого запуска звёзд не записаны: пройдены — значит, хоть
 // одна звезда у каждого есть
 function advFillStars() {
+  advTrim();
   const done = advDone(), s = advStars();
   if (s.length >= done && s.slice(0, done).indexOf('0') < 0) return;
   let out = '';
@@ -1555,13 +977,6 @@ function renderAdventure(scroll) {
     sec.appendChild(advWorldPath(w, open));
     return sec;
   });
-  // Миры выходят партиями: сколько ещё впереди — над самым верхним
-  if (ADV_WORLDS.length < ADV_WORLD_MAX) {
-    const soon = document.createElement('div');
-    soon.className = 'adv-soon';
-    soon.textContent = A.soon.replace('{n}', ADV_WORLD_MAX - ADV_WORLDS.length);
-    worlds.push(soon);
-  }
   // Мир 1 — внизу страницы, дальние миры — выше
   worlds.reverse();
   document.getElementById('advMap').replaceChildren(...worlds);
@@ -1640,7 +1055,7 @@ function openAdvCard(n) {
     '<span class="ac-best">' + escapeHtml(A.best) + colon() + '<b class="s' + best + '">' + advStarRow(best) + '</b></span>' +
     '<button type="button" class="ac-bonus" onclick="openBonusGuide(\'' + bk + '\')">' + escapeHtml(A.worldBonus) + colon() +
       bonusOf(bk) + (digit ? ', ' + escapeHtml(A.bossBonus).replace('{b}', bonusOf(digit)) : '') +
-      (c.boss || c.R.bonus === 'magic' || c.world.rule === 'traps' ? ' · ' + escapeHtml(A.traps) : '') + '</button>' +
+      (c.boss || c.R.bonus === 'magic' ? ' · ' + escapeHtml(A.traps) : '') + '</button>' +
     (rule ? '<span class="ac-rule">' + escapeHtml(A.ruleLabel) + colon() + '<b>' + rule[0] + ' ' + escapeHtml(rule[1]) + '</b> — ' +
       escapeHtml(rule[2]) + '</span>' : '') +
     '<span class="ac-gold">' + escapeHtml(advWorldGold(c.w) ? A.goldDone : A.cardGold.replace('{n}', advWorldThree(c.w))) + '</span>';
@@ -1695,7 +1110,7 @@ function startAdventure(n) {
   bonusSet = {
     first: digit ? 2 : 1,
     good: [c.world.bonus].concat(digit ? [digit] : [], ['extra', 'fog', 'blind'], magic || knight ? allGood : []),
-    trap: (c.boss || magic || c.world.rule === 'traps') ? BONUS_TRAP : [],
+    trap: (c.boss || magic) ? BONUS_TRAP : [],
     count: mult > 1 ? mult * autoBonusCountFor(rangeCount()) : 0
   };
   vsBot = { adv: c, diff: diff, bot: { key: c.icon, icon: c.icon, color: c.world.color, level: advLevel(c),
@@ -1708,7 +1123,7 @@ function startAdventure(n) {
   D.wins = [0, 0];
   D.round = 1;
   D.matchOver = false;
-  D.starter = (c.R.first || c.world.rule === 'first') ? 1 : 0;
+  D.starter = c.R.first ? 1 : 0;
   closeBossIntro();
   if (c.boss) bossIntro(c);
   startRound();

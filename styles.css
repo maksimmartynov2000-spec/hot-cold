@@ -2525,13 +2525,11 @@ body.booting > *:not(.splash) { visibility: hidden; animation: hc-reveal 0s line
 /* Низ описания тает под кнопками: видно, что дальше есть ещё */
 .adv-card .ac-actions::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px;
   background: linear-gradient(rgb(34 28 85 / 0), var(--surface)); pointer-events: none; }
-/* ---- Приключение: 50 миров ----
+/* ---- Приключение: 10 миров ----
    Закрытый мир говорит в шапке, почему закрыт: нужен босс или звёзды в прошлом мире */
 .aw-gate { font-size: 13px; font-weight: 800; color: rgb(255 255 255 / 0.85); line-height: 1.35; }
 .aw-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .aw-stars { white-space: nowrap; }
-.adv-soon { margin: 4px 0 8px; padding: 12px; border-radius: 18px; text-align: center; font-weight: 800; color: var(--muted);
-  border: 2px dashed rgb(var(--ink) / 0.15); }
 /* Бонус и правило мира: значки у имени на карте, строка в карточке */
 .aw-tags { margin-left: 8px; font-size: 15px; letter-spacing: 2px; white-space: nowrap; vertical-align: 1px; }
 .aw-tags .art-span { vertical-align: middle; }

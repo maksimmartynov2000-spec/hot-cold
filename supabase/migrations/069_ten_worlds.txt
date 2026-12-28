@@ -1,0 +1,372 @@
+-- Приключение — десять миров: миры 11–50 удалены насовсем, награды щедрее.
+-- Применять в Supabase: SQL Editor → вставить целиком → Run. Применить ДО мёржа.
+-- Назад не вернуть: прогресс и звёзды миров 11–50 стираются. Повторный запуск
+-- ничего не ломает и подарок второй раз не выдаёт.
+--
+-- • Прогресс — до 100 соперников, звёзды — до 300. Что было дальше, стёрто.
+--   Монеты, кристаллы и покупки остаются у игрока.
+-- • Иконка удалённого соперника в профиле → босс десятого мира (adv-100).
+-- • Достижения за 600, 1000 и 1500 звёзд, за 25 и 50 миров и за 25 и 50 миров
+--   на ★★★ убраны у всех: в десяти мирах их не получить.
+-- • Награды: звезда — 20 🪙 (было 10), босс мира — 10 💎 (было 3), мир на ★★★ —
+--   15 💎 (было 5).
+-- • Подарок: всем, кто уже играл в Приключение, — разница по новым ставкам за
+--   пройденное в мирах 1–10. Игра покажет его красивым окном один раз.
+
+-- ============ 1. Подарок: разница за уже пройденное ============
+-- Считается по тому, что УЖЕ выплачено по прежним ставкам (adv_paid, boss_paid,
+-- gold_paid). Раз на игрока: ключ gift:econ3 в wallet_log и строка в gifts
+create or replace function econ3_gift()
+returns int language plpgsql security definer set search_path = public, pg_temp as $$
+declare r record; c int; g int; n int := 0;
+begin
+  for r in select w.username, left(coalesce(w.adv_paid, ''), 100) as ap, left(coalesce(w.boss_paid, ''), 10) as bp,
+                  left(coalesce(w.gold_paid, ''), 10) as gp
+             from wallet w where wallet_person(w.username) loop
+    c := 10 * adventure_star_total(r.ap);
+    g := 7 * (length(r.bp) - length(replace(r.bp, '1', ''))) + 10 * (length(r.gp) - length(replace(r.gp, '1', '')));
+    if (c > 0 or g > 0) and wallet_add(r.username, c, g, 'gift', 'gift:econ3') then
+      insert into gifts(username, code, coins, gems) values (r.username, 'econ3', c, g) on conflict do nothing;
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end;
+$$;
+-- Только пока в базе прежние ставки: при повторном запуске новички, которым уже
+-- платили по новым, доплату не получат
+do $$
+begin
+  if exists (select 1 from pg_proc where proname = 'adventure_wallet' and pronamespace = 'public'::regnamespace
+                                     and prosrc like '%10 * (cur - paid)%') then
+    perform econ3_gift();
+  end if;
+end;
+$$;
+
+-- ============ 2. Миры 11–50: стереть прогресс, звёзды, иконки и достижения ============
+update students set adventure = least(adventure, 100), adventure_stars = left(adventure_stars, 100)
+ where adventure > 100 or length(adventure_stars) > 100;
+update wallet set adv_paid = left(adv_paid, 100), boss_paid = left(boss_paid, 10), gold_paid = left(gold_paid, 10)
+ where length(adv_paid) > 100 or length(boss_paid) > 10 or length(gold_paid) > 10;
+update students set avatar = 'adv-100' where avatar ~ '^adv-[0-9]+$' and substr(avatar, 5)::int > 100;
+delete from achievements where code in ('adv_stars_600', 'adv_stars_1000', 'adv_stars_1500',
+                                        'adv_worlds_25', 'adv_worlds_50', 'adv_gold_25', 'adv_gold_50');
+
+alter table students drop constraint if exists student_adventure_range;
+alter table students add constraint student_adventure_range check (adventure between 0 and 100);
+alter table students drop constraint if exists student_adventure_stars;
+alter table students add constraint student_adventure_stars check (adventure_stars ~ '^[0-3]*$' and length(adventure_stars) <= 100);
+
+-- ============ 3. Иконки: боссы и соперники десяти миров ============
+-- Копии — в js/adventure.js (ADV_ICONS, ADV_CHAR_ICONS), сверяются тестом
+create or replace function adventure_icons()
+returns text[] language sql immutable as $$
+  select array['🧙','🦍','🦑','🐲','🛸'] || array(select 'adv-' || (w * 10) from generate_series(6, 10) w order by w);
+$$;
+create or replace function adventure_char_icons()
+returns text[] language sql immutable as $$
+  -- lpad(…, 2) обрезал бы «100» до «10»: дополняем нулём только однозначные
+  select array_agg('adv-' || lpad(i::text, greatest(2, length(i::text)), '0') order by i) from generate_series(1, 100) i;
+$$;
+alter table students drop constraint if exists student_avatar_allowed;
+alter table students add constraint student_avatar_allowed
+  check (avatar is null or avatar = any (avatar_choices() || reward_icons() || tutorial_icon() || quest_icons()
+                                         || adventure_icons() || adventure_char_icons() || pass_icons()
+                                         || shop_codes('icon')));
+
+-- Сколько миров пройдено и сколько — целиком на 3★
+create or replace function adventure_worlds(p_done int)
+returns int language sql immutable as $$ select least(10, greatest(0, coalesce(p_done, 0)) / 10); $$;
+create or replace function adventure_gold_worlds(p_stars text)
+returns int language sql immutable as $$
+  select count(*)::int from generate_series(0, 9) w
+  where substr(coalesce(p_stars, ''), w * 10 + 1, 10) = '3333333333';
+$$;
+
+-- ============ 4. Прогресс — до 100 соперников ============
+create or replace function adventure_star_merge(p_a text, p_b text)
+returns text language sql immutable as $$
+  select coalesce(string_agg(greatest(
+           coalesce(nullif(substr(coalesce(p_a, ''), i, 1), ''), '0'),
+           coalesce(nullif(substr(coalesce(p_b, ''), i, 1), ''), '0')), '' order by i), '')
+  from generate_series(1, least(100, greatest(length(coalesce(p_a, '')), length(coalesce(p_b, ''))))) i;
+$$;
+
+create or replace function adventure_save(p_username text, p_pin text, p_done int)
+returns int
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; r int;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  update students
+     set adventure = greatest(adventure, least(100, greatest(0, coalesce(p_done, 0))))
+   where username = me
+  returning adventure into r;
+  perform adventure_wallet(me);
+  return r;
+end;
+$$;
+
+create or replace function adventure_sync(p_username text, p_pin text, p_done int, p_stars text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; s students; st text; pay jsonb;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  -- Игра прошлой версии ещё присылает до 500 звёзд — лишнее отрежет adventure_star_merge
+  if p_stars is not null and (p_stars !~ '^[0-3]*$' or length(p_stars) > 500) then raise exception 'bad_stars'; end if;
+  select * into s from students where username = me for update;
+  st := adventure_star_merge(s.adventure_stars, p_stars);
+  update students
+     set adventure = greatest(adventure, least(100, greatest(0, coalesce(p_done, 0)))),
+         adventure_stars = st
+   where username = me
+  returning * into s;
+  perform achievements_sync(me);
+  pay := adventure_wallet(me);
+  return jsonb_build_object('done', s.adventure, 'stars', s.adventure_stars,
+                            'total', adventure_star_total(s.adventure_stars),
+                            'coins', pay->'coins', 'gems', pay->'gems');
+end;
+$$;
+
+create or replace function adventure_result(p_username text, p_pin text, p_n int, p_stars int)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; s students; was int; got int; st text; pay jsonb;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  if p_n is null or p_n < 0 or p_n > 499 or p_stars is null or p_stars < 1 or p_stars > 3 then
+    raise exception 'bad_result';
+  end if;
+  select * into s from students where username = me for update;
+  -- Соперник из удалённых миров 11–50 (игра прошлой версии): прогресса и наград
+  -- за него больше нет, но и ошибки нет
+  if p_n > 99 then
+    return jsonb_build_object('done', s.adventure, 'stars', s.adventure_stars,
+                              'total', adventure_star_total(s.adventure_stars), 'new', 0, 'coins', 0, 'gems', 0);
+  end if;
+  -- Дальше открытого соперника не прыгнуть
+  if p_n > s.adventure then raise exception 'not_open'; end if;
+  st := rpad(s.adventure_stars, greatest(length(s.adventure_stars), p_n + 1), '0');
+  was := substr(st, p_n + 1, 1)::int;
+  got := greatest(0, p_stars - was);
+  if got > 0 then st := overlay(st placing p_stars::text from p_n + 1 for 1); end if;
+  update students
+     set adventure_stars = st,
+         adventure = greatest(adventure, p_n + 1)
+   where username = me
+  returning * into s;
+  perform stats_game(me, true);
+  perform quest_event(me, 'adv_win', 1);
+  perform quest_event(me, 'play', 1);
+  perform quest_event(me, 'win', 1);
+  if got > 0 then perform quest_event(me, 'adv_star', got); end if;
+  perform play_done(me, 10 + 5 * got);
+  if p_stars = 3 then perform weekend_point(me); end if;
+  perform achievements_sync(me);
+  pay := adventure_wallet(me);
+  return jsonb_build_object('done', s.adventure, 'stars', s.adventure_stars,
+                            'total', adventure_star_total(s.adventure_stars), 'new', got,
+                            'coins', pay->'coins', 'gems', pay->'gems');
+end;
+$$;
+
+-- ============ 5. Награды: 20 🪙 за звезду, 10 💎 за босса, 15 💎 за мир на ★★★ ============
+create or replace function adventure_wallet(p_username text)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare s students; w wallet; st text; ap text; bp text; gp text; i int; nw int; cur int; paid int;
+        c int := 0; g int := 0;
+begin
+  if not wallet_person(p_username) then return jsonb_build_object('coins', 0, 'gems', 0); end if;
+  insert into wallet(username) values (p_username) on conflict do nothing;
+  select * into w from wallet where username = p_username for update;
+  select * into s from students where username = p_username;
+  st := left(coalesce(s.adventure_stars, ''), 100);
+  ap := rpad(w.adv_paid, greatest(length(w.adv_paid), length(st)), '0');
+  for i in 1 .. length(st) loop
+    cur := substr(st, i, 1)::int;
+    paid := substr(ap, i, 1)::int;
+    if cur > paid then
+      c := c + 20 * (cur - paid);
+      ap := overlay(ap placing cur::text from i for 1);
+    end if;
+  end loop;
+  bp := rpad(w.boss_paid, 10, '0');
+  gp := rpad(w.gold_paid, 10, '0');
+  for nw in 0 .. 9 loop
+    -- Босс — десятый в мире: пройден, если открыт следующий или у него есть звезда
+    if substr(bp, nw + 1, 1) = '0'
+       and (coalesce(s.adventure, 0) > nw * 10 + 9 or substr(st, nw * 10 + 10, 1) between '1' and '3') then
+      g := g + 10;
+      bp := overlay(bp placing '1' from nw + 1 for 1);
+    end if;
+    if substr(gp, nw + 1, 1) = '0' and substr(st, nw * 10 + 1, 10) = '3333333333' then
+      g := g + 15;
+      gp := overlay(gp placing '1' from nw + 1 for 1);
+    end if;
+  end loop;
+  if c > 0 or g > 0 then
+    update wallet set coins = coins + c, gems = gems + g, adv_paid = ap, boss_paid = bp, gold_paid = gp,
+                      updated_at = now()
+     where username = p_username;
+    insert into wallet_log(username, coins, gems, reason, ref, day)
+    values (p_username, c, g, 'adventure', null, player_day(p_username));
+  end if;
+  return jsonb_build_object('coins', c, 'gems', g);
+end;
+$$;
+
+-- ============ 6. Достижения без недостижимых ============
+-- Порядок кодов — как в игре (ACH_LADDERS), сверяется тестом
+create or replace function achievement_codes()
+returns text[]
+language sql
+immutable
+as $$
+  select array['first_win', 'wins_5', 'wins_10', 'wins_25', 'wins_50', 'wins_100', 'wins_250', 'wins_500', 'wins_1000',
+               'games_10', 'games_50', 'games_200', 'games_500', 'games_1000',
+               'streak_3', 'streak_5', 'streak_10', 'streak_15', 'streak_20',
+               'first_try_1', 'first_try_3', 'first_try_10',
+               'modes_2', 'modes_3', 'modes_4',
+               'league_silver', 'league_gold', 'league_platinum', 'league_diamond', 'legend',
+               'quests_3', 'quests_7', 'quests_14', 'quests_30', 'quests_60', 'quests_100',
+               'run_5', 'run_10', 'run_15', 'run_20', 'run_25', 'run_30',
+               'friends_1', 'friends_3', 'friends_10', 'friends_20',
+               'rivals_1', 'rivals_3', 'rivals_10',
+               'tutorial',
+               'adv_stars_10', 'adv_stars_30', 'adv_stars_60', 'adv_stars_100', 'adv_stars_150',
+               'adv_stars_300',
+               'adv_worlds_1', 'adv_worlds_3', 'adv_worlds_5', 'adv_worlds_10',
+               'adv_gold_1', 'adv_gold_3', 'adv_gold_5', 'adv_gold_10'];
+$$;
+
+create or replace function achievements_sync(p_username text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare st player_stats; fr int; td boolean; ws int; ft int; md int; rv int;
+        s students; ast int; aw int; ag int;
+begin
+  if p_username is null or p_username like '#%' or p_username like '@bot:%' then return; end if;
+  select * into s from students where username = p_username;
+  if s.username is null or s.is_bot then return; end if;
+  insert into player_stats(username) values (p_username) on conflict do nothing;
+  select * into st from player_stats where username = p_username;
+  ws := coalesce(st.best_win_streak, 0);
+  select count(*) into fr from friendships
+  where status = 'accepted' and p_username in (requester, addressee);
+  td := s.tutorial_done;
+  ft := ach_first_try(p_username);
+  md := ach_modes(p_username);
+  rv := ach_friends_beaten(p_username);
+  ast := adventure_star_total(s.adventure_stars);
+  aw := adventure_worlds(s.adventure);
+  ag := adventure_gold_worlds(s.adventure_stars);
+  insert into achievements(username, code)
+  select p_username, c
+  from unnest(array[
+    case when st.online_wins >= 1 then 'first_win' end,
+    case when st.online_wins >= 5 then 'wins_5' end,
+    case when st.online_wins >= 10 then 'wins_10' end,
+    case when st.online_wins >= 25 then 'wins_25' end,
+    case when st.online_wins >= 50 then 'wins_50' end,
+    case when st.online_wins >= 100 then 'wins_100' end,
+    case when st.online_wins >= 250 then 'wins_250' end,
+    case when st.online_wins >= 500 then 'wins_500' end,
+    case when st.online_wins >= 1000 then 'wins_1000' end,
+    case when st.online_games >= 10 then 'games_10' end,
+    case when st.online_games >= 50 then 'games_50' end,
+    case when st.online_games >= 200 then 'games_200' end,
+    case when st.online_games >= 500 then 'games_500' end,
+    case when st.online_games >= 1000 then 'games_1000' end,
+    case when ws >= 3 then 'streak_3' end,
+    case when ws >= 5 then 'streak_5' end,
+    case when ws >= 10 then 'streak_10' end,
+    case when ws >= 15 then 'streak_15' end,
+    case when ws >= 20 then 'streak_20' end,
+    case when ft >= 1 then 'first_try_1' end,
+    case when ft >= 3 then 'first_try_3' end,
+    case when ft >= 10 then 'first_try_10' end,
+    case when md >= 2 then 'modes_2' end,
+    case when md >= 3 then 'modes_3' end,
+    case when md >= 4 then 'modes_4' end,
+    case when st.quest_best >= 3 then 'quests_3' end,
+    case when st.quest_best >= 7 then 'quests_7' end,
+    case when st.quest_best >= 14 then 'quests_14' end,
+    case when st.quest_best >= 30 then 'quests_30' end,
+    case when st.quest_best >= 60 then 'quests_60' end,
+    case when st.quest_best >= 100 then 'quests_100' end,
+    case when st.run_best >= 5 then 'run_5' end,
+    case when st.run_best >= 10 then 'run_10' end,
+    case when st.run_best >= 15 then 'run_15' end,
+    case when st.run_best >= 20 then 'run_20' end,
+    case when st.run_best >= 25 then 'run_25' end,
+    case when st.run_best >= 30 then 'run_30' end,
+    case when fr >= 1 then 'friends_1' end,
+    case when fr >= 3 then 'friends_3' end,
+    case when fr >= 10 then 'friends_10' end,
+    case when fr >= 20 then 'friends_20' end,
+    case when rv >= 1 then 'rivals_1' end,
+    case when rv >= 3 then 'rivals_3' end,
+    case when rv >= 10 then 'rivals_10' end,
+    case when coalesce(td, false) then 'tutorial' end,
+    case when ast >= 10 then 'adv_stars_10' end,
+    case when ast >= 30 then 'adv_stars_30' end,
+    case when ast >= 60 then 'adv_stars_60' end,
+    case when ast >= 100 then 'adv_stars_100' end,
+    case when ast >= 150 then 'adv_stars_150' end,
+    case when ast >= 300 then 'adv_stars_300' end,
+    case when aw >= 1 then 'adv_worlds_1' end,
+    case when aw >= 3 then 'adv_worlds_3' end,
+    case when aw >= 5 then 'adv_worlds_5' end,
+    case when aw >= 10 then 'adv_worlds_10' end,
+    case when ag >= 1 then 'adv_gold_1' end,
+    case when ag >= 3 then 'adv_gold_3' end,
+    case when ag >= 5 then 'adv_gold_5' end,
+    case when ag >= 10 then 'adv_gold_10' end]) c
+  where c is not null
+  on conflict do nothing;
+end;
+$$;
+
+-- ============ 7. Окно подарка ============
+-- p_v — что умеет игра: подарок econ3 ждёт версию с верными подписями (2), прежняя
+-- игра рассказала бы о старых ставках
+drop function if exists my_gift(text, text);
+create or replace function my_gift(p_username text, p_pin text, p_v int default 1)
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare me text; g gifts;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  select * into g from gifts where username = me and seen_at is null and (code <> 'econ3' or p_v >= 2) order by created_at limit 1;
+  if g.username is null then return null; end if;
+  return jsonb_build_object('code', g.code, 'coins', g.coins, 'gems', g.gems);
+end;
+$$;
+
+-- ============ 8. Права ============
+revoke execute on function econ3_gift() from public, anon;
+revoke execute on function adventure_wallet(text) from public, anon;
+revoke execute on function achievements_sync(text) from public, anon;
+grant execute on function my_gift(text, text, int) to anon;
+grant execute on function adventure_save(text, text, int) to anon;
+grant execute on function adventure_sync(text, text, int, text) to anon;
+grant execute on function adventure_result(text, text, int, int) to anon;

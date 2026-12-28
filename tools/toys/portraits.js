@@ -1,7 +1,7 @@
-// Портреты соперников Приключения — снимки объёмных моделей (сделан 141: первые десять миров, боссы всех пятидесяти и № 176).
+// Портреты соперников Приключения — снимки объёмных моделей (все сто: десять миров по десять).
 //   node tools/toys/portraits.js [номера…]   → icons/adv-NN.webp, 384×384
-// Модели — игровые, icons/pets/*.bin, или свои, из foes/: они нужны только здесь, сначала python3 tools/toys/build.py 7. У дракона и креветки в Приключении не питомцы, а родня: босс
-// «Огненный дракон» и «Креветка Щелчок». Их моделей в игре нет, сначала: python3 tools/toys/build.py boss snap
+// Модели — игровые, icons/pets/*.bin, или свои, из foes/: они нужны только здесь, сначала python3 tools/toys/build.py 7. У дракона в Приключении не питомец, а родня: босс
+// «Огненный дракон». Его модели в игре нет, сначала: python3 tools/toys/build.py boss
 // Нужен playwright. Портрет лежит в круге, поэтому низ срезан дугой, как у остальных соперников
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '../..'), OUT = process.env.OUT || path.join(ROOT, 'icons');
 const SIZE = 384;
@@ -21,52 +21,12 @@ const WHO = {
   10: { s: 'idle', p: { mouth: .5, lid: .95, cheek: .3, blush: .8, gx: .2, brow: .3, ...hand('R', .58, .74, .47, [0, 0, 1], [1, -.4, -.2]), ...hand('L', .60, .40, .20) }, z: 1.18, x: -.02, y: -.48, glow: [.742, .622, .20, '255,236,170'] },
   60: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .84, hdY: 7, hdZ: -4, gx: -.2, brow: .2, browT: -8, ...hand('R', .60, .34, .22), ...hand('L', .60, .34, .22) }, z: 1.4, x: .085, y: -0.35 },
   80: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .84, brow: .3, ...hand('R', .60, .30, .22), ...hand('L', .60, .30, .22) }, z: 1.68, x: 0, y: -0.47 },
-  130: { s: 'happy', p: { open: .45, mouth: 1, cheek: .6, brow: -.2, browT: -14, lid: .88, hdZ: 3, ...hand('R', .60, .34, .22), ...hand('L', .60, .34, .22) }, z: 1.3, x: -.02, y: -0.44 },
-  150: { s: 'idle', p: { mouth: 1, cheek: .7, lid: .92, brow: .2 }, z: 1.36, x: 0, y: -0.46 },
-  160: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .86, brow: .5, hdZ: 3, hdY: -5 }, z: 1.46, x: 0, y: -0.48 },
-  280: { s: 'idle', p: { mouth: .9, cheek: .5, lid: .88, hdZ: 4, hdY: -6, gx: .2, brow: .2, browT: -6, ...hand('R', .60, .32, .22), ...hand('L', .60, .32, .22) }, z: 1.29, x: -.09, y: -0.34 },
-  370: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .72, lidT: .16, brow: -.4, browT: -16, hdZ: -3, gx: -.2 }, z: 1.63, x: -.01, y: -0.4 },
-  430: { s: 'idle', p: { mouth: .8, cheek: .4, lid: .84, brow: -.1, browT: -10 }, z: 1.14, x: 0, y: -.42 },
   20: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .84, brow: .1, browT: -12, ...hand('R', .62, .40, .30), ...hand('L', .62, .40, .30) }, z: 1.26, x: 0, y: -.45 },
   70: { s: 'idle', p: { mouth: .9, cheek: .4, lid: .86, brow: .1, browT: -12, ...hand('R', .64, .36, .26), ...hand('L', .64, .36, .26) }, z: 1.30, x: 0, y: -.44 },
-  190: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .84, brow: .4, ...hold(.12, .56, .62) }, z: 1.36, x: 0, y: -.42 },
-  200: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .88, brow: .3, hdZ: 3, ...hand('R', .62, .36, .24), ...hand('L', .62, .36, .24) }, z: 1.36, x: 0, y: -.42 },
-  240: { s: 'idle', p: { mouth: 0, cheek: .4, lid: .86, brow: .4, ...hand('R', .64, .34, .22), ...hand('L', .64, .34, .22) }, z: 1.16, x: 0, y: -.42 },
-  300: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .86, brow: .1, browT: -10, ...hand('R', .60, .36, .26), ...hand('L', .36, .45, .56, [0, -.2, 1], [0, 1, .1], 0, 0) }, z: 1.3, x: 0, y: -0.39 },
-  310: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .84, brow: .4 }, z: 1.08, x: 0, y: -0.39 },
-  360: { s: 'happy', p: { open: .55, mouth: 1, cheek: .8, brow: .5, lid: .96, hdZ: -4, ...hand('R', .84, 1.16, .34, [0, .1, 1], [-.2, -.3, .9]), ...hand('L', .62, .40, .24) }, z: 1.27, x: -.06, y: -0.14 },
-  390: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .80, brow: .1, browT: -10, hdZ: -3, ...hand('R', .64, .34, .22), ...hand('L', .64, .34, .22) }, z: 1.34, x: 0, y: -0.49 },
   90: { s: 'idle', p: { lid: .80, brow: -.2, browT: -14, hdY: 14, hdZ: 3 }, z: 1.46, x: 0, y: -0.42 },
   100: { s: 'idle', p: { lid: .80, brow: -.3, browT: -14 }, z: 1.14, x: 0, y: -0.17 },
-  320: { s: 'idle', p: { lid: .84, brow: 0, browT: -8 }, z: 1.22, x: 0, y: -.52 },
-  420: { s: 'idle', p: { lid: .86, brow: .4, browT: 4, hdZ: 3 }, z: 1.34, x: .01, y: -0.32 },
-  440: { s: 'idle', p: { lid: .74, brow: -.4, browT: -14, hdY: -10 }, z: 1.28, x: 0, y: -.48 },
-  120: { s: 'happy', p: { open: .35, mouth: 1, cheek: .5, lid: .88, brow: .1, browT: -10, hdY: -12, ...hand('R', .34, .62, .44, [-.3, -.5, .8]), ...hand('L', .34, .62, .44, [-.3, -.5, .8]) }, z: 1.56, x: 0, y: -0.54 },
-  170: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .78, brow: -.4, browT: -18, hdY: -6, ...hand('R', .60, .34, .24), ...hand('L', .60, .34, .24) }, z: 1.12, x: 0, y: -0.26 },
-  210: { s: 'happy', p: { open: .35, mouth: 1, cheek: .4, lid: .78, brow: .1, browT: -12, hdY: 10, hdX: -4, ...hand('R', .62, .34, .24), ...hand('L', .62, .34, .24) }, z: 1.56, x: 0, y: -0.4 },
-  250: { s: 'happy', p: { open: .35, mouth: 1, cheek: .7, blush: .9, brow: .5, hdZ: 4, hdY: -5, ...hand('R', .60, .34, .24), ...hand('L', .60, .34, .24) }, z: 1.13, x: 0, y: -0.32 },
-  380: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .72, brow: .4, browT: 6, hdZ: -4, hdY: -6, ...hand('R', .62, .24, .36), ...hand('L', .62, .24, .36) }, z: 1.3, x: 0, y: -0.05 },
-  410: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .70, brow: 0, browT: -14, hdY: -10, ...hand('R', .62, .34, .24), ...hand('L', .62, .34, .24) }, z: 1.63, x: 0, y: -0.47 },
-  450: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .82, brow: .1, browT: -12, hdY: -8, hdZ: -3 }, z: 1.59, x: -.03, y: -0.41 },
-  460: { s: 'idle', p: { mouth: 1, cheek: .4, lid: .76, brow: .2, browT: -4, hdY: 8, ...hand('R', .62, .34, .24), ...hand('L', .62, .34, .24) }, z: 1.56, x: 0, y: -0.38 },
-  470: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .84, brow: .3, hdZ: 4 }, z: 1.46, x: -.02, y: -0.39 },
-  490: { s: 'happy', p: { open: .8, mouth: 1, cheek: .5, brow: .4, browT: -14, pupil: .5, hdZ: 4, ...hand('L', .60, .96, .42, [0, .8, .5], [.2, -.4, .9]), ...hand('R', .54, .34, .30) }, z: 1.41, x: -.03, y: -0.36 },
-  500: { s: 'idle', p: { mouth: .9, cheek: .4, lid: .80, brow: -.1, browT: -12, ...hold(.150, .68, .56) }, z: 1.12, x: 0, y: -0.32 },
-  140: { s: 'idle', p: { mouth: 1, cheek: .3, lid: .76, brow: 0, browT: -16, hdZ: 3, gx: -.2 }, z: 1.58, x: 0, y: -0.27 },
-  220: { s: 'happy', p: { open: .5, mouth: 1, cheek: .8, lid: .92, brow: .6, ...hand('R', .60, .44, .34), ...hand('L', .60, .44, .34) }, z: 1.28, x: 0, y: -0.42 },
-  260: { s: 'idle', p: { mouth: .6, cheek: .5, lid: .92, brow: .3, ...hand('R', .62, .36, .24), ...hand('L', .62, .36, .24) }, z: 1.42, x: 0, y: -0.47 },
-  270: { s: 'idle', p: { mouth: -.2, cheek: .1, blush: .3, lid: .66, lidT: .2, brow: -.9, browT: -20 }, z: 1.51, x: 0, y: -0.47 },
-  330: { s: 'idle', p: { mouth: .6, cheek: .4, lid: .90, brow: .2, browT: -6, ...hand('L', .62, .78, .46, [0, 0, 1], [1, -.4, -.2]), ...hand('R', .64, .38, .24) }, z: 1.34, x: .03, y: -0.43 },
-  350: { s: 'idle', p: { mouth: .5, cheek: .5, lid: .88, brow: .1, browT: -8, ...hand('R', .64, .74, .47, [0, 0, 1], [1, -.4, -.2]), ...hand('L', .64, .74, .47, [0, 0, 1], [1, -.4, -.2]) }, z: 1.18, x: 0, y: -0.2 },
-  400: { s: 'happy', p: { open: .4, mouth: 1, cheek: .5, lid: .84, brow: -.3, browT: -18, ...hand('L', .30, .50, .62, [0, .3, 1], [1, 0, .2]), ...hand('R', .62, .42, .52, [-.6, 0, .8]) }, z: 1.39, x: -.02, y: -0.5 },
-  480: { s: 'idle', p: { mouth: .5, lid: .92, cheek: .4, blush: .8, brow: .5, ...hand('L', .60, .76, .47, [0, 0, 1], [1, -.4, -.2]), ...hand('R', .62, .74, .52, [.6, .1, .8], [0, 1, .2]) }, z: 1.08, x: .02, y: -.45, glow: [.265, .47, .20, '180,240,255'] },
   30: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .92, brow: .3, hdZ: 3 }, z: 1.17, x: 0, y: -0.38 },
   50: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .95, brow: .3, hdZ: -3 }, z: 1.10, x: 0, y: -.48, dome: [.5, .50, .35] },
-  110: { s: 'idle', p: { mouth: 1, cheek: .6, blush: .8, lid: .92, brow: .4, hdZ: 4, ...hand('L', .62, .66, .46, [0, 0, 1], [1, -.4, -.2]), ...hand('R', .44, .46, .40, [-.4, -.2, .8]) }, z: 1.36, x: .02, y: -0.36 },
-  180: { s: 'idle', p: { mouth: .5, cheek: .3, lid: .80, brow: .1, browT: -8 }, z: 1.14, x: 0, y: -.46, back: [.5, .46, .46, '255,246,190'] },
-  230: { s: 'idle', p: { mouth: 1, cheek: .5, blush: .9, lid: .92, brow: .4, hdZ: 3 }, z: 1.24, x: 0, y: -0.38 },
-  290: { s: 'happy', p: { open: .4, mouth: 1, cheek: .4, lid: .96, brow: .5, hdZ: -3, ...hand('L', .66, .98, .40, [0, .9, .4], [.2, -.3, .9]), ...hand('R', .68, .34, .30) }, z: 1.39, x: 0, y: -0.33 },
-  340: { s: 'idle', p: {}, z: 1.06, x: 0, y: -0.39 },
   12: { s: 'idle', p: { mouth: 1, cheek: .5, lid: .95, brow: .3, hdZ: 3, ...hand('R', .54, .34, .30), ...hand('L', .62, .94, .40, [-.1, 1, .1], [.1, 0, 1]) }, z: 1.34, x: 0, y: -0.42 },
   14: { s: 'idle', p: { mouth: 1, cheek: .6, lid: .46, brow: .3, hdZ: -5, ...hand('L', .54, .88, .52, [.3, .5, .6], [-.6, 0, -.8]), ...hand('R', .56, .36, .28) }, z: 1.20, x: .02, y: -.46 },
   15: { s: 'happy', p: { open: .7, mouth: 1, cheek: .6, brow: .5, hdZ: 4, ...hand('L', .62, .78, .50, [0, 0, 1], [1, -.4, -.2]), ...hand('R', .34, .46, .48, [-.8, -.2, .4]) }, z: 1.35, x: 0, y: -0.28 },
@@ -81,7 +41,6 @@ const WHO = {
   23: { m: 'crab', s: 'happy', p: { clL: 27, clR: 27, hdY: 8, LX: .88, RX: .88 }, z: 1.04, x: 0, y: -.01 },
   27: { m: 'penguin', s: 'idle', act: ['own', .8], p: { hdY: -6, mouth: 1, cheek: .9 }, z: 1.36, x: .02, y: -.36 },
   40: { m: 'boss', kind: 'dragon', s: 'happy', p: { ...hand('R', .62, .98, .50, [-.1, .8, .5], [.3, -.5, .9], 0, 0), ...hand('L', .62, .98, .50, [-.1, .8, .5], [.3, -.5, .9], 0, 0), open: .40, mouth: 1, wide: .20, brow: -1, browT: -24, lid: .72, lidT: .26, low: .25, pupil: .36, cheek: 0, hdX: 5, eL: 12, eR: 12, wing: 16, wtip: 10, tail: -40 }, z: 1.36, x: 0, y: -.44 },
-  176: { m: 'snap', kind: 'shrimp', s: 'happy', look: 'freckled', p: { ...hand('R', .56, 1.10, .46, [0, .2, 1], [.7, -.6, .1], 0, 0), hdY: 6, brow: .2, browT: -8, open: .7 }, z: 1.07, x: -.035, y: -.135 },
 };
 (async () => {
   const srv = http.createServer((q, r) => {

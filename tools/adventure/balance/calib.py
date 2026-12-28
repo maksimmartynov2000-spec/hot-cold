@@ -1,13 +1,12 @@
-# Подбор силы героев партии (10 миров) симуляцией «среднего игрока» на «Нормально».
-#   OUT=/tmp/adv-balance python3 -I tools/adventure/balance/calib.py ITER N W0 ROOT
-# W0 — номер первого мира партии с нуля (15 для миров 16–25), ROOT — копия игры, где
-# миры партии включены (activateN.py). Состояние — $OUT/calib_W0.json, итог шага —
-# в вывод: по миру средняя доля побед (цель), доли по героям и силы до шага.
+# Подбор силы героев миров 6–10 симуляцией «среднего игрока» на «Нормально».
+#   OUT=/tmp/adv-balance python3 -I tools/adventure/balance/calib.py ITER N ROOT
+# ROOT — копия игры. Состояние — $OUT/calib_5.json, итог шага — в вывод: по миру
+# средняя доля побед (цель), доли по героям и силы до шага.
 # Цели: обычный i-й герой — A+6−1,5i, босс — B; от волны к волне на 2 п.п. ниже.
 import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('OUT', '/tmp/adv-balance'); os.makedirs(OUT, exist_ok=True)
-it, N, W0, ROOT = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+it, N, W0, ROOT = int(sys.argv[1]), int(sys.argv[2]), 5, sys.argv[3]   # W0 — первый мир с нуля
 A3, B3 = [53.8, 47.8, 41.7, 35.7, 29.8], [36, 30, 25, 19, 12]   # волна миров 16–20
 def A(w): return A3[w % 5] - 2.05 * (w // 5 - 3)
 def B(w): return B3[w % 5] - (w // 5 - 3)
@@ -18,19 +17,16 @@ def base(w):
     return min(0.9, 0.17 + 0.03 * (w // 5) + 0.14 * (w % 5))
 def eff(n, lv):
     return base(n // 10) + (n % 10) * 0.012 + (0.06 if n % 10 == 9 else 0) + lv
-# Партия — 10 миров, последняя (миры 46–50) — 5: всего героев до номера 500 (n до 499)
-first, last = W0 * 10, min(W0 * 10 + 99, 499)
+first, last = W0 * 10, 99
 NW = (last - first + 1) // 10
 state_f = os.path.join(OUT, 'calib_%d.json' % W0)
-# Первый шаг — с прежней силы партии (levelsN.json), если она уже подбиралась
-levels_f = os.path.join(HERE, '..', 'levels%d.json' % ((W0 - 5) // 10 + 1))
+# Первый шаг — с прежней силы (levels.json)
+levels_f = os.path.join(HERE, '..', 'levels.json')
 if os.path.exists(state_f):
     L = {int(k): v for k, v in json.load(open(state_f)).items()}
-elif os.path.exists(levels_f):
+else:
     d = json.load(open(levels_f))
     L = {n: round(d['shift'][str(n // 10)] + d['level'].get(str(n), 0), 3) for n in range(first, last + 1)}
-else:
-    L = {n: (-0.2 if n % 10 == 9 else 0.0) for n in range(first, last + 1)}
 patch = 'for (let w = %d; w < %d; w++) ADV_BRAIN_SHIFT[w] = 0; const LV = ' % (W0, W0 + NW) + \
         json.dumps({str(n - 50): round(v, 3) for n, v in L.items()}) + \
         '; ADV_HEROES.forEach((h, i) => { if (i in LV) h.level = LV[i]; }); advHeroRules.length = 0;'

@@ -21,9 +21,9 @@ do $$ begin
     raise exception 'ОШИБКА: иконка второго мира без 3★';
   exception when others then if sqlerrm not like '%avatar_locked%' then raise; end if;
   end;
-  -- 50 миров (миграция 059): портреты есть до adv-500, за ними — ничего
+  -- Десять миров (миграция 069): портреты есть до adv-100, за ними — ничего
   begin
-    perform set_avatar('Лев', '1234', 'adv-501');
+    perform set_avatar('Лев', '1234', 'adv-101');
     raise exception 'ОШИБКА: несуществующая иконка';
   exception when others then if sqlerrm not like '%invalid_avatar%' then raise; end if;
   end;
@@ -40,14 +40,13 @@ do $$ begin
   end;
   update students set adventure = 60 where username = 'Лев';
   if set_avatar('Лев', '1234', 'adv-60') is distinct from 'adv-60' then raise exception 'ОШИБКА: босс шестого мира не встал'; end if;
-  -- Трёхзначные номера: adv-100, adv-150 (lpad до двух знаков их бы обрезал)
-  if (adventure_char_icons())[100] is distinct from 'adv-100' or (adventure_char_icons())[150] is distinct from 'adv-150'
-     or (adventure_char_icons())[9] is distinct from 'adv-09' then
-    raise exception 'ОШИБКА: имена портретов %', (adventure_char_icons())[95:105];
+  -- Трёхзначный номер: adv-100 (lpad до двух знаков его бы обрезал)
+  if (adventure_char_icons())[100] is distinct from 'adv-100' or (adventure_char_icons())[9] is distinct from 'adv-09' then
+    raise exception 'ОШИБКА: имена портретов %', (adventure_char_icons())[95:100];
   end if;
-  update students set adventure = 150, adventure_stars = repeat('3', 150) where username = 'Лев';
-  if set_avatar('Лев', '1234', 'adv-105') is distinct from 'adv-105' then raise exception 'ОШИБКА: adv-105 не встала'; end if;
-  if set_avatar('Лев', '1234', 'adv-150') is distinct from 'adv-150' then raise exception 'ОШИБКА: босс 15-го мира не встал'; end if;
+  update students set adventure = 100, adventure_stars = repeat('3', 100) where username = 'Лев';
+  if set_avatar('Лев', '1234', 'adv-95') is distinct from 'adv-95' then raise exception 'ОШИБКА: adv-95 не встала'; end if;
+  if set_avatar('Лев', '1234', 'adv-100') is distinct from 'adv-100' then raise exception 'ОШИБКА: босс 10-го мира не встал'; end if;
   update students set adventure = 20, adventure_stars = '3333333333' || '1111111111' where username = 'Лев';
 end $$;
 \echo ok
@@ -64,7 +63,7 @@ begin
   if exists (select 1 from achievements where username = 'Лев' and code = 'adv_gold_3') then
     raise exception 'ОШИБКА: «3 мира» за один';
   end if;
-  if adventure_gold_worlds(repeat('3', 50)) <> 5 or adventure_gold_worlds('') <> 0 or adventure_gold_worlds(repeat('3', 500)) <> 50 then
+  if adventure_gold_worlds(repeat('3', 50)) <> 5 or adventure_gold_worlds('') <> 0 or adventure_gold_worlds(repeat('3', 500)) <> 10 then
     raise exception 'ОШИБКА: подсчёт миров';
   end if;
 end $$;

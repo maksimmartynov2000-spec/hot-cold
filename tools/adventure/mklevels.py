@@ -1,10 +1,9 @@
-# levelsN.json из состояния подбора: сдвиг мира = средняя сила 9 обычных героев,
-# у героя — остаток. python3 -I mklevels.py <state.json> <out.json> <first world index>
+# levels.json из состояния подбора: сдвиг мира = средняя сила 9 обычных героев,
+# у героя — остаток. python3 -I mklevels.py <state.json> <out.json>
 import json, sys
 L = {int(k): v for k, v in json.load(open(sys.argv[1])).items()}
-w0 = int(sys.argv[3])
 shift, level = {}, {}
-for w in range(w0, min(w0 + 10, 50)):   # последняя партия — миры 46–50
+for w in range(5, 10):   # миры 6–10
     reg = [L[w * 10 + i] for i in range(9)]
     s = round(sum(reg) / 9, 2)
     shift[str(w)] = s

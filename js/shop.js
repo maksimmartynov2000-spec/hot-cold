@@ -685,20 +685,21 @@ async function shopWear(kind, code, off) {
   renderShopItem();
 }
 
-// ---------- подарок (миграция 068) ----------
-// Разовое начисление от базы — перерасчёт наград по новым ставкам. Показывается
+// ---------- подарок (миграции 068 и 069) ----------
+// Разовое начисление от базы — перерасчёт наград по новым ставкам: econ2 — всё
+// вдвое, econ3 — Приключение из десяти миров. У каждого свои слова (lead). Показывается
 // один раз красивым окном; «Забрать!» отмечает его показанным, кошелёк
 // перечитывается, всплывает «+X 🪙 +Y 💎». База без 068 — молчим
 let giftShown = null;
 async function checkGift() {
   if (!runAuth() || typeof sb === 'undefined' || !sb || giftShown) return;
   let g = null;
-  try { g = await friendRpc('my_gift', {}); } catch (e) { return; }
+  try { g = await friendRpc('my_gift', { p_v: 2 }); } catch (e) { return; }
   if (!g || !g.code || giftShown) return;
   giftShown = g;
   const G = t().shop.gift;
   document.getElementById('gfTitle').textContent = G.title;
-  document.getElementById('gfLead').textContent = G.lead;
+  document.getElementById('gfLead').textContent = g.code === 'econ2' ? G.leadAll : G.lead;
   document.getElementById('gfGot').innerHTML = '<small>' + escapeHtml(G.got) + '</small>' +
     (g.coins ? '<b class="gf-coins">+' + g.coins + ' 🪙</b>' : '') + (g.gems ? '<b class="gf-gems">+' + g.gems + ' 💎</b>' : '');
   document.getElementById('gfMore').textContent = G.more;
