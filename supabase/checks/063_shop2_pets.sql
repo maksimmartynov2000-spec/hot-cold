@@ -16,8 +16,8 @@ checks(nn, what, ok) as (values
   (2, 'новые разделы: питомцы, вещи для них, градусник, эффект победы',
       (select count(*) from shop_catalog() where kind = 'pet') >= 3
       and (select count(*) from shop_catalog() where kind = 'gear') >= 10
-      and (select count(*) from shop_catalog() where kind = 'thermo') = 4
-      and (select count(*) from shop_catalog() where kind = 'winfx') = 4
+      and (select count(*) from shop_catalog() where kind = 'thermo') >= 4
+      and (select count(*) from shop_catalog() where kind = 'winfx') >= 4
       and exists (select 1 from pg_constraint where conname = 'cosmetic_kind' and pg_get_constraintdef(oid) like '%winfx%')),
   (3, 'у игрока есть питомец, вещи на нём, градусник и эффект победы',
       (select count(*) from information_schema.columns

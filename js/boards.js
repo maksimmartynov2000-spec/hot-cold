@@ -77,10 +77,11 @@ function applyBoard(code) {
   [document.body, document.getElementById('numLine'), document.getElementById('keypad')].forEach(el => boardPaint(el, c));
 }
 // Маленькое поле для магазина: прямая с ходами и кнопки, как в бою
+// Стиля нет — обычный вид кнопок
 function boardMiniHtml(code, keys) {
-  const vars = Object.entries(boardVars(code)).map(([k, v]) => k + ':' + v).join(';').replace(/"/g, '&quot;');
+  const vars = !code ? '' : Object.entries(boardVars(code)).map(([k, v]) => k + ':' + v).join(';').replace(/"/g, '&quot;');
   const dots = [['#3b82f6', 22], ['#f59e0b', 64], ['#ef4444', 81]];
-  return '<span class="bd-mini" data-board="' + code + '" style="' + vars + '"><span class="bd-edge"></span>' +
-    '<span class="numline bd-line" data-board="' + code + '">' + dots.map(([c, x]) => '<i style="left:' + x + '%;background:' + c + '"></i>').join('') + '</span>' +
-    '<span class="keypad" data-board="' + code + '">' + (keys || [1, 2, 3]).map(k => '<b class="key key-' + k + '">' + (k === 'del' ? '⌫' : k) + '</b>').join('') + '</span></span>';
+  return '<span class="bd-mini"' + (code ? ' data-board="' + code + '"' : '') + ' style="' + vars + '"><span class="bd-edge"></span>' +
+    '<span class="numline bd-line"' + (code ? ' data-board="' + code + '"' : '') + '>' + dots.map(([c, x]) => '<i style="left:' + x + '%;background:' + c + '"></i>').join('') + '</span>' +
+    '<span class="keypad"' + (code ? ' data-board="' + code + '"' : '') + '>' + (keys || [1, 2, 3]).map(k => '<b class="key key-' + k + '">' + (k === 'del' ? '⌫' : k) + '</b>').join('') + '</span></span>';
 }

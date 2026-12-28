@@ -9,6 +9,6 @@ const pick = name => {
   if (!m) throw new Error('не нашёл ' + name + ' в коде игры');
   return JSON.parse(m[1].replace(/'/g, '"'));
 };
-const rows = pick('SAY_CODES').map(c => 'say,' + c).concat(pick('QUICK_TALK').map(c => 'quick,' + c));
+const rows = pick('SAY_CODES').map(c => 'say,' + c).concat(pick('QUICK_TALK').map(c => 'quick,' + c), pick('STICKER_MOODS').map(c => 'mood,' + c));
 fs.writeFileSync(path.join(__dirname, 'say_codes_js.csv'), ['kind,code'].concat(rows).join('\n') + '\n');
 console.log('фраз из кода игры:', rows.length);

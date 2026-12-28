@@ -1,0 +1,340 @@
+-- Большое обновление магазина: 38 новых товаров и четыре набора.
+-- Применять в Supabase: SQL Editor → вставить целиком → Run. Применить ДО мёржа.
+-- Повторный запуск ничего не ломает. Ни у кого ничего не отнимает, прежние цены те же.
+--
+-- • Места для питомца на главном экране (place) — 8.
+-- • Стили боя: прямая, панель и кнопки с цифрами (board) — 6.
+-- • Наборы наклеек с питомцами для партии и переписки с другом (sticker) — 8.
+-- • Живые рамки — 6, градусники — 4, эффекты победы — 6.
+-- • Наборы: ледяной, сладкий, морской (за монеты) и космический (за кристаллы), −20%.
+
+-- ============ 1. Новые виды вещей и что сейчас выбрано ============
+alter table students add column if not exists place text;
+alter table students add column if not exists board text;
+alter table cosmetics drop constraint if exists cosmetic_kind;
+alter table cosmetics add constraint cosmetic_kind
+  check (kind in ('frame', 'title', 'phrase', 'icon', 'color', 'pet', 'gear', 'skin', 'thermo', 'winfx', 'place', 'board', 'sticker'));
+
+-- ============ 2. Товары и наборы ============
+-- Те же, что в игре (SHOP_ITEMS и SHOP_BUNDLES в js/shop.js), сверяет проверка
+create or replace function shop_catalog()
+returns table(kind text, code text, coins int, gems int, rarity text)
+language sql immutable as $$
+  values
+    -- Иконки «Стихии»
+    ('icon', 'shop-01', 90, 0, 'common'), ('icon', 'shop-02', 100, 0, 'common'), ('icon', 'shop-03', 110, 0, 'common'),
+    ('icon', 'shop-04', 120, 0, 'common'), ('icon', 'shop-05', 160, 0, 'rare'), ('icon', 'shop-06', 170, 0, 'rare'),
+    ('icon', 'shop-07', 180, 0, 'rare'), ('icon', 'shop-08', 200, 0, 'rare'), ('icon', 'shop-09', 220, 0, 'rare'),
+    ('icon', 'shop-10', 260, 0, 'epic'), ('icon', 'shop-11', 0, 12, 'epic'), ('icon', 'shop-12', 0, 14, 'epic'),
+    ('icon', 'shop-13', 0, 14, 'epic'), ('icon', 'shop-14', 0, 16, 'epic'), ('icon', 'shop-15', 0, 16, 'epic'),
+    ('icon', 'shop-16', 0, 20, 'legend'), ('icon', 'shop-17', 0, 22, 'legend'), ('icon', 'shop-18', 0, 22, 'legend'),
+    ('icon', 'shop-19', 0, 24, 'legend'), ('icon', 'shop-20', 0, 25, 'legend'),
+    -- Рамки
+    ('frame', 'leaf', 100, 0, 'common'), ('frame', 'ocean', 180, 0, 'rare'), ('frame', 'coral', 200, 0, 'rare'),
+    ('frame', 'ember', 220, 0, 'rare'), ('frame', 'night', 300, 0, 'epic'), ('frame', 'galaxy', 0, 14, 'epic'),
+    ('frame', 'aurora', 0, 18, 'legend'), ('frame', 'prism', 0, 20, 'legend'),
+    -- Живые рамки: вокруг кружка что-то кружит, горит или плывёт (070)
+    ('frame', 'sakura', 250, 0, 'rare'), ('frame', 'sea', 300, 0, 'rare'), ('frame', 'snow', 350, 0, 'epic'),
+    ('frame', 'flame', 0, 14, 'epic'), ('frame', 'orbit', 0, 16, 'legend'), ('frame', 'storm', 0, 18, 'legend'),
+    -- Фоны кружка
+    ('color', 'grad-mint', 80, 0, 'common'), ('color', 'grad-peach', 80, 0, 'common'), ('color', 'grad-sky', 90, 0, 'common'),
+    ('color', 'grad-violet', 140, 0, 'rare'), ('color', 'grad-sand', 120, 0, 'rare'), ('color', 'grad-galaxy', 0, 10, 'epic'),
+    ('color', 'grad-rainbow', 0, 14, 'legend'), ('color', 'grad-sun', 0, 12, 'epic'),
+    -- Титулы
+    ('title', 'thinker', 90, 0, 'common'), ('title', 'explorer', 100, 0, 'common'), ('title', 'lucky', 150, 0, 'rare'),
+    ('title', 'strategist', 180, 0, 'rare'), ('title', 'speedy', 160, 0, 'rare'), ('title', 'calm', 110, 0, 'common'),
+    ('title', 'sleuth', 170, 0, 'rare'), ('title', 'friend', 80, 0, 'common'), ('title', 'legend', 0, 15, 'legend'),
+    ('title', 'genius', 0, 12, 'epic'),
+    -- Фразы для чата в партии
+    ('phrase', 'bingo', 60, 0, 'common'), ('phrase', 'respect', 70, 0, 'common'), ('phrase', 'brain', 80, 0, 'common'),
+    ('phrase', 'whatluck', 120, 0, 'rare'), ('phrase', 'thanks', 60, 0, 'common'), ('phrase', 'math', 100, 0, 'rare'),
+    ('phrase', 'comeback', 140, 0, 'rare'), ('phrase', 'bravo', 70, 0, 'common'),
+    -- Питомцы: все восемь покупаются
+    ('pet', 'badger', 450, 0, 'epic'), ('pet', 'owl', 500, 0, 'epic'), ('pet', 'toucan', 450, 0, 'epic'),
+    ('pet', 'cham', 550, 0, 'epic'), ('pet', 'crab', 500, 0, 'epic'), ('pet', 'penguin', 550, 0, 'epic'),
+    ('pet', 'dragon', 600, 0, 'epic'), ('pet', 'shrimp', 450, 0, 'epic'),
+    -- Облики питомцев (кристаллы): <питомец>_<облик>; звёздный — не товар, он за 10-й уровень
+    ('skin', 'badger_honey', 0, 8, 'rare'), ('skin', 'badger_midnight', 0, 12, 'epic'), ('skin', 'badger_snow', 0, 8, 'rare'),
+    ('skin', 'badger_autumn', 0, 10, 'rare'), ('skin', 'badger_mint', 0, 10, 'rare'), ('skin', 'owl_snowy', 0, 8, 'rare'),
+    ('skin', 'owl_night', 0, 12, 'epic'), ('skin', 'owl_ruby', 0, 10, 'rare'), ('skin', 'owl_ash', 0, 8, 'rare'),
+    ('skin', 'owl_moon', 0, 12, 'epic'), ('skin', 'toucan_sunset', 0, 10, 'rare'), ('skin', 'toucan_lime', 0, 8, 'rare'),
+    ('skin', 'toucan_arctic', 0, 10, 'rare'), ('skin', 'toucan_neon', 0, 12, 'epic'), ('skin', 'toucan_cherry', 0, 8, 'rare'),
+    ('skin', 'cham_lava', 0, 12, 'epic'), ('skin', 'cham_ocean', 0, 10, 'rare'), ('skin', 'cham_lemon', 0, 8, 'rare'),
+    ('skin', 'cham_berry', 0, 10, 'rare'), ('skin', 'cham_midnight', 0, 12, 'epic'), ('skin', 'crab_blue', 0, 8, 'rare'),
+    ('skin', 'crab_sand', 0, 8, 'rare'), ('skin', 'crab_neon', 0, 12, 'epic'), ('skin', 'crab_sunny', 0, 10, 'rare'),
+    ('skin', 'crab_deep', 0, 12, 'epic'), ('skin', 'penguin_emperor', 0, 12, 'epic'), ('skin', 'penguin_night', 0, 10, 'rare'),
+    ('skin', 'penguin_snowy', 0, 8, 'rare'), ('skin', 'penguin_rose', 0, 10, 'rare'), ('skin', 'penguin_sunny', 0, 8, 'rare'),
+    ('skin', 'dragon_emerald', 0, 8, 'rare'), ('skin', 'dragon_frost', 0, 10, 'rare'), ('skin', 'dragon_gold', 0, 10, 'rare'),
+    ('skin', 'dragon_amethyst', 0, 10, 'rare'), ('skin', 'dragon_obsidian', 0, 12, 'epic'), ('skin', 'shrimp_neon', 0, 12, 'epic'),
+    ('skin', 'shrimp_gold', 0, 10, 'rare'), ('skin', 'shrimp_mint', 0, 8, 'rare'), ('skin', 'shrimp_lilac', 0, 8, 'rare'),
+    ('skin', 'shrimp_crimson', 0, 10, 'rare'),
+    -- Ауры: четыре общие (стихии и звёзды) и по две своих у каждого
+    ('gear', 'aura_fire', 700, 0, 'epic'), ('gear', 'aura_ice', 700, 0, 'epic'), ('gear', 'aura_storm', 700, 0, 'epic'),
+    ('gear', 'aura_star', 900, 0, 'legend'), ('gear', 'aura_leaves', 500, 0, 'epic'), ('gear', 'aura_fireflies', 500, 0, 'epic'),
+    ('gear', 'aura_moon', 500, 0, 'epic'), ('gear', 'aura_feathers', 500, 0, 'epic'), ('gear', 'aura_tropics', 500, 0, 'epic'),
+    ('gear', 'aura_fruit', 500, 0, 'epic'), ('gear', 'aura_rainbow', 500, 0, 'epic'), ('gear', 'aura_butterflies', 500, 0, 'epic'),
+    ('gear', 'aura_bubbles', 500, 0, 'epic'), ('gear', 'aura_seabed', 500, 0, 'epic'), ('gear', 'aura_snow', 500, 0, 'epic'),
+    ('gear', 'aura_fish', 500, 0, 'epic'), ('gear', 'aura_embers', 500, 0, 'epic'), ('gear', 'aura_clouds', 500, 0, 'epic'),
+    ('gear', 'aura_coral', 500, 0, 'epic'), ('gear', 'aura_jelly', 500, 0, 'epic'),
+    -- Облики градусника
+    ('thermo', 'ice', 200, 0, 'rare'), ('thermo', 'lava', 200, 0, 'rare'), ('thermo', 'neon', 350, 0, 'epic'),
+    ('thermo', 'space', 0, 15, 'legend'), ('thermo', 'candy', 250, 0, 'rare'), ('thermo', 'ocean', 300, 0, 'rare'),
+    ('thermo', 'potion', 0, 12, 'epic'), ('thermo', 'rocket', 0, 14, 'epic'),
+    -- Эффекты победы
+    ('winfx', 'confetti', 120, 0, 'common'), ('winfx', 'fireworks', 240, 0, 'rare'), ('winfx', 'lightning', 400, 0, 'epic'),
+    ('winfx', 'meteors', 0, 18, 'legend'), ('winfx', 'hearts', 180, 0, 'rare'), ('winfx', 'bubbles', 200, 0, 'rare'),
+    ('winfx', 'balloons', 250, 0, 'rare'), ('winfx', 'rocket', 0, 12, 'epic'), ('winfx', 'rainbow', 0, 14, 'epic'),
+    ('winfx', 'parade', 0, 18, 'legend'),
+    -- Места, где живёт питомец на главном экране (070)
+    ('place', 'treehouse', 300, 0, 'rare'), ('place', 'island', 350, 0, 'rare'), ('place', 'igloo', 400, 0, 'rare'),
+    ('place', 'candy', 450, 0, 'epic'), ('place', 'grotto', 0, 18, 'epic'), ('place', 'castle', 0, 20, 'epic'),
+    ('place', 'library', 0, 22, 'legend'), ('place', 'space', 0, 25, 'legend'),
+    -- Стили боя: числовая прямая, панель и кнопки с цифрами (070)
+    ('board', 'wood', 150, 0, 'common'), ('board', 'ice', 250, 0, 'rare'), ('board', 'candy', 300, 0, 'rare'),
+    ('board', 'neon', 0, 14, 'epic'), ('board', 'lava', 0, 16, 'epic'), ('board', 'space', 0, 20, 'legend'),
+    -- Наклейки: набор из восьми картинок с одним питомцем (070)
+    ('sticker', 'badger', 150, 0, 'rare'), ('sticker', 'owl', 150, 0, 'rare'), ('sticker', 'toucan', 150, 0, 'rare'),
+    ('sticker', 'cham', 150, 0, 'rare'), ('sticker', 'crab', 150, 0, 'rare'), ('sticker', 'penguin', 150, 0, 'rare'),
+    ('sticker', 'dragon', 150, 0, 'rare'), ('sticker', 'shrimp', 150, 0, 'rare');
+$$;
+
+create or replace function shop_bundles()
+returns table(code text, currency text, pct int, items text[])
+language sql immutable as $$
+  values
+    ('set_badger', 'coins', 20, array['pet:badger', 'gear:aura_leaves', 'gear:aura_fireflies']),
+    ('set_owl', 'coins', 20, array['pet:owl', 'gear:aura_moon', 'gear:aura_feathers']),
+    ('set_toucan', 'coins', 20, array['pet:toucan', 'gear:aura_tropics', 'gear:aura_fruit']),
+    ('set_cham', 'coins', 20, array['pet:cham', 'gear:aura_rainbow', 'gear:aura_butterflies']),
+    ('set_crab', 'coins', 20, array['pet:crab', 'gear:aura_bubbles', 'gear:aura_seabed']),
+    ('set_penguin', 'coins', 20, array['pet:penguin', 'gear:aura_snow', 'gear:aura_fish']),
+    ('set_dragon', 'coins', 20, array['pet:dragon', 'gear:aura_embers', 'gear:aura_clouds']),
+    ('set_shrimp', 'coins', 20, array['pet:shrimp', 'gear:aura_coral', 'gear:aura_jelly']),
+    ('set_ice', 'coins', 20, array['place:igloo', 'board:ice', 'frame:snow']),
+    ('set_candy', 'coins', 20, array['place:candy', 'board:candy', 'thermo:candy']),
+    ('set_sea', 'coins', 20, array['place:island', 'thermo:ocean', 'frame:sea']),
+    ('set_space', 'gems', 20, array['place:space', 'board:space', 'frame:orbit']);
+$$;
+
+-- ============ 3. Покупка: первое место и первый стиль боя — сразу выбраны ============
+create or replace function shop_buy(p_username text, p_pin text, p_kind text, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; pr record; w wallet; who text;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  if not exists (select 1 from shop_catalog() c where c.kind = p_kind and c.code = p_code) then raise exception 'no_such_item'; end if;
+  insert into wallet(username) values (me) on conflict do nothing;
+  select * into w from wallet where username = me for update;
+  if cosmetic_has(me, p_kind, p_code) then raise exception 'already_owned'; end if;
+  who := pet_item_for(p_kind, p_code);
+  if who is not null and not cosmetic_has(me, 'pet', who) then raise exception 'pet_locked'; end if;
+  select * into pr from shop_price(me, p_kind, p_code);
+  if w.coins < pr.coins or w.gems < pr.gems then raise exception 'not_enough'; end if;
+  update wallet set coins = coins - pr.coins, gems = gems - pr.gems, updated_at = now()
+   where username = me returning * into w;
+  insert into wallet_log(username, coins, gems, reason, ref, day)
+  values (me, -pr.coins, -pr.gems, 'buy', p_kind || ':' || p_code, player_day(me));
+  perform cosmetic_grant(me, p_kind, p_code, 'shop');
+  if p_kind = 'pet' then update students set pet = p_code where username = me and pet is null; end if;
+  if p_kind = 'thermo' then update students set thermo = p_code where username = me and thermo is null; end if;
+  if p_kind = 'winfx' then update students set winfx = p_code where username = me and winfx is null; end if;
+  if p_kind = 'place' then update students set place = p_code where username = me and place is null; end if;
+  if p_kind = 'board' then update students set board = p_code where username = me and board is null; end if;
+  return jsonb_build_object('coins', w.coins, 'gems', w.gems, 'kind', p_kind, 'code', p_code, 'paid', pr.coins + pr.gems, 'pct', pr.pct);
+end;
+$$;
+
+create or replace function shop_buy_bundle(p_username text, p_pin text, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; b record; w wallet; price int; it text; k text; c text; got text[] := '{}';
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  select * into b from shop_bundles() x where x.code = p_code;
+  if b.code is null then raise exception 'no_such_bundle'; end if;
+  insert into wallet(username) values (me) on conflict do nothing;
+  select * into w from wallet where username = me for update;
+  if not exists (select 1 from unnest(b.items) i
+                  where not cosmetic_has(me, split_part(i, ':', 1), split_part(i, ':', 2))) then
+    raise exception 'already_owned';
+  end if;
+  price := shop_bundle_price(me, p_code);
+  if (b.currency = 'coins' and w.coins < price) or (b.currency = 'gems' and w.gems < price) then raise exception 'not_enough'; end if;
+  update wallet set coins = coins - case when b.currency = 'coins' then price else 0 end,
+                    gems = gems - case when b.currency = 'gems' then price else 0 end, updated_at = now()
+   where username = me returning * into w;
+  insert into wallet_log(username, coins, gems, reason, ref, day)
+  values (me, case when b.currency = 'coins' then -price else 0 end, case when b.currency = 'gems' then -price else 0 end,
+          'buy', 'bundle:' || p_code, player_day(me));
+  foreach it in array b.items loop
+    k := split_part(it, ':', 1); c := split_part(it, ':', 2);
+    if cosmetic_grant(me, k, c, 'shop') then got := got || it; end if;
+    if k = 'pet' then update students set pet = c where username = me and pet is null; end if;
+    if k = 'thermo' then update students set thermo = c where username = me and thermo is null; end if;
+    if k = 'winfx' then update students set winfx = c where username = me and winfx is null; end if;
+    if k = 'place' then update students set place = c where username = me and place is null; end if;
+    if k = 'board' then update students set board = c where username = me and board is null; end if;
+  end loop;
+  return jsonb_build_object('coins', w.coins, 'gems', w.gems, 'bundle', p_code, 'paid', price, 'got', to_jsonb(got));
+end;
+$$;
+
+-- ============ 4. Выбрать место и стиль боя; null — как было без покупки ============
+create or replace function set_place(p_username text, p_pin text, p_code text)
+returns text language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare me text;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  if p_code is not null and not cosmetic_has(me, 'place', p_code) then raise exception 'place_locked'; end if;
+  update students set place = p_code where username = me;
+  return p_code;
+end;
+$$;
+
+create or replace function set_board(p_username text, p_pin text, p_code text)
+returns text language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare me text;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  if p_code is not null and not cosmetic_has(me, 'board', p_code) then raise exception 'board_locked'; end if;
+  update students set board = p_code where username = me;
+  return p_code;
+end;
+$$;
+
+-- Что выбрано — вместе с питомцем
+create or replace function my_look(p_username text, p_pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; s students; xp jsonb; deals jsonb; bundles jsonb; left_s int;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  select * into s from students where username = me;
+  select coalesce(jsonb_object_agg(x.pet, x.xp), '{}'::jsonb) into xp from pet_xp x where x.username = me;
+  deals := shop_deals_today(me);
+  select coalesce(jsonb_object_agg(b.code, shop_bundle_price(me, b.code)), '{}'::jsonb) into bundles from shop_bundles() b;
+  left_s := greatest(0, extract(epoch from (((player_day(me) + 1)::timestamp at time zone coalesce(s.tz, 'UTC')) - now()))::int);
+  return jsonb_build_object('pet', s.pet, 'gear', coalesce(s.pet_gear, '{}'::jsonb), 'xp', xp,
+                            'thermo', s.thermo, 'winfx', s.winfx, 'place', s.place, 'board', s.board,
+                            'deals', deals, 'dealsLeft', left_s, 'bundles', bundles);
+end;
+$$;
+
+-- ============ 5. Наклейки ============
+-- Восемь эмоций в каждом наборе; порядок и коды — как в игре (STICKER_MOODS)
+create or replace function sticker_moods()
+returns text[] language sql immutable as $$
+  select array['hi', 'win', 'love', 'wow', 'think', 'hot', 'cold', 'sad'];
+$$;
+-- Из какого набора наклейка: st-owl-win → owl; такой нет — null
+create or replace function sticker_pack(p_code text)
+returns text language sql immutable as $$
+  select c.code from shop_catalog() c cross join unnest(sticker_moods()) m
+   where c.kind = 'sticker' and p_code = 'st-' || c.code || '-' || m;
+$$;
+-- В партии с другом
+create or replace function send_phrase(p_username text, p_pin text,
+                                       p_match_id bigint, p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; m matches; my_seat int; recent int;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+
+  select * into m from matches where id = p_match_id;
+  if m.id is null then raise exception 'no_such_match'; end if;
+  my_seat := match_seat(m, me);
+  if my_seat is null then raise exception 'not_your_match'; end if;
+  if m.status not in ('active', 'invited') then raise exception 'not_playing'; end if;
+  -- Наклейка: st-<питомец>-<эмоция>, набор должен быть свой
+  if p_code like 'st-%' then
+    if sticker_pack(p_code) is null then raise exception 'bad_phrase'; end if;
+    if not cosmetic_has(me, 'sticker', sticker_pack(p_code)) then raise exception 'phrase_locked'; end if;
+  elsif p_code is null or not (p_code = any(chat_codes())) then raise exception 'bad_phrase'; end if;
+  -- Фраза из наград или магазина — только у того, у кого она есть
+  if p_code = any (pass_phrases() || shop_codes('phrase')) and not cosmetic_has(me, 'phrase', p_code) then
+    raise exception 'phrase_locked';
+  end if;
+
+  select count(*) into recent from match_chat c
+  where c.match_id = p_match_id and c.seat = my_seat
+    and c.created_at > now() - interval '10 seconds';
+  if recent >= 3 then raise exception 'too_fast'; end if;
+
+  insert into match_chat(match_id, seat, code) values (p_match_id, my_seat, p_code);
+  return true;
+end;
+$$;
+
+-- В переписке с другом
+create or replace function send_friend_phrase(p_username text, p_pin text,
+                                              p_to text, p_code text)
+returns bigint
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare me text; other text; lo text; hi text; new_id bigint; recent int;
+begin
+  me := check_student_pin(p_username, p_pin);
+  if me is null then raise exception 'auth_failed'; end if;
+  if p_code like 'st-%' then
+    if sticker_pack(p_code) is null then raise exception 'bad_phrase'; end if;
+    if not cosmetic_has(me, 'sticker', sticker_pack(p_code)) then raise exception 'phrase_locked'; end if;
+  elsif p_code is null or not (p_code = any(friend_phrases())) then raise exception 'bad_phrase'; end if;
+
+  select s.username into other from students s where s.username_lower = lower(trim(p_to));
+  if other is null then raise exception 'no_such_student'; end if;
+  if friend_status(me, other) is distinct from 'friend' then raise exception 'not_a_friend'; end if;
+
+  lo := least(me, other); hi := greatest(me, other);
+
+  -- Закидать фразами нельзя: десять за минуту и хватит
+  select count(*) into recent from friend_chat
+  where a = lo and b = hi and sender = me and created_at > now() - interval '1 minute';
+  if recent >= 10 then raise exception 'too_fast'; end if;
+
+  insert into friend_chat(a, b, sender, code) values (lo, hi, me, p_code)
+  returning id into new_id;
+
+  -- Держим только полсотни последних: переписка тут нужна, чтобы договориться
+  -- об игре, а не чтобы хранить её годами
+  delete from friend_chat
+  where a = lo and b = hi
+    and id <= coalesce((select id from friend_chat c
+                        where c.a = lo and c.b = hi
+                        order by c.id desc offset 50 limit 1), 0);
+
+  return new_id;
+end;
+$$;
+
+-- ============ 6. Права ============
+grant execute on function shop_buy(text, text, text, text) to anon;
+grant execute on function shop_buy_bundle(text, text, text) to anon;
+grant execute on function set_place(text, text, text) to anon;
+grant execute on function set_board(text, text, text) to anon;
+grant execute on function my_look(text, text) to anon;
+grant execute on function send_phrase(text, text, bigint, text) to anon;
+grant execute on function send_friend_phrase(text, text, text, text) to anon;
+revoke execute on function sticker_moods() from public, anon;
+revoke execute on function sticker_pack(text) from public, anon;
