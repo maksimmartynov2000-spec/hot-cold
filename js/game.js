@@ -3006,11 +3006,11 @@ const ACH_LADDERS = [
   { key: 'tutorial', icon: '🎓', stat: 'tutorial', tiers: [[1, 'tutorial']] },
   { key: 'advStars', icon: '⭐', stat: 'advStars',
     tiers: [[10, 'adv_stars_10'], [30, 'adv_stars_30'], [60, 'adv_stars_60'], [100, 'adv_stars_100'], [150, 'adv_stars_150'],
-            [300, 'adv_stars_300'], [600, 'adv_stars_600'], [1000, 'adv_stars_1000'], [1500, 'adv_stars_1500']] },
+            [300, 'adv_stars_300']] },
   { key: 'advWorlds', icon: '🗺️', stat: 'advWorlds',
-    tiers: [[1, 'adv_worlds_1'], [3, 'adv_worlds_3'], [5, 'adv_worlds_5'], [10, 'adv_worlds_10'], [25, 'adv_worlds_25'], [50, 'adv_worlds_50']] },
+    tiers: [[1, 'adv_worlds_1'], [3, 'adv_worlds_3'], [5, 'adv_worlds_5'], [10, 'adv_worlds_10']] },
   { key: 'advGold', icon: '🎨', stat: 'advGold',
-    tiers: [[1, 'adv_gold_1'], [3, 'adv_gold_3'], [5, 'adv_gold_5'], [10, 'adv_gold_10'], [25, 'adv_gold_25'], [50, 'adv_gold_50']] }
+    tiers: [[1, 'adv_gold_1'], [3, 'adv_gold_3'], [5, 'adv_gold_5'], [10, 'adv_gold_10']] }
 ];
 const ACHIEVEMENTS = ACH_LADDERS.reduce((all, l) => all.concat(l.tiers.map(([n, code]) => ({ code, ladder: l, n }))), []);
 

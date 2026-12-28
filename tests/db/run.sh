@@ -72,22 +72,28 @@ su postgres -c "dropdb --if-exists hotcold_scratch" >/dev/null 2>&1
 # 1б. Переход на 062 (без онлайна): база до неё с рейтингом и ботами, потом
 #     062 — награды лиг в коллекции, рейтинг и боты удалены, партии с друзьями
 #     на месте. Удаление без возврата, поэтому проверяется отдельно
-echo "--- переход на 062"
-BEFORE=""
-for M in "$MIG"/*.txt; do
-  N=$(basename "$M" | cut -c1-3)
-  if [ "$N" -lt 062 ]; then BEFORE="$BEFORE -f $M"; fi
-done
-su postgres -c "dropdb --if-exists hotcold_upgrade" >/dev/null 2>&1
-su postgres -c "createdb hotcold_upgrade"
-if ! UPG=$(su postgres -c "psql -q -A -t -d hotcold_upgrade -v ON_ERROR_STOP=1 -f $DIR/00_supabase.sql $BEFORE \
-     -f $DIR/upgrade_062_before.sql -f $MIG/062_no_online.txt -f $DIR/upgrade_062_after.sql" 2>"$DIR/.scratch.log"); then
-  grep -v NOTICE "$DIR/.scratch.log"
-  FAILED=1
-fi
-echo "$UPG" | grep "переход" || true
-rm -f "$DIR/.scratch.log"
-su postgres -c "dropdb --if-exists hotcold_upgrade" >/dev/null 2>&1
+upgrade() {  # $1 — номер миграции, $2 — сколько раз её применить
+  echo "--- переход на $1"
+  BEFORE=""; NEW=""
+  for M in "$MIG"/*.txt; do
+    N=$(basename "$M" | cut -c1-3)
+    if [ "$N" -lt "$1" ]; then BEFORE="$BEFORE -f $M"; fi
+    if [ "$N" = "$1" ]; then NEW="-f $M"; if [ "$2" = "2" ]; then NEW="$NEW -f $M"; fi; fi
+  done
+  su postgres -c "dropdb --if-exists hotcold_upgrade" >/dev/null 2>&1
+  su postgres -c "createdb hotcold_upgrade"
+  if ! UPG=$(su postgres -c "psql -q -A -t -d hotcold_upgrade -v ON_ERROR_STOP=1 -f $DIR/00_supabase.sql $BEFORE \
+       -f $DIR/upgrade_$1_before.sql $NEW -f $DIR/upgrade_$1_after.sql" 2>"$DIR/.scratch.log"); then
+    grep -v NOTICE "$DIR/.scratch.log"
+    FAILED=1
+  fi
+  echo "$UPG" | grep "переход" || true
+  rm -f "$DIR/.scratch.log"
+  su postgres -c "dropdb --if-exists hotcold_upgrade" >/dev/null 2>&1
+}
+upgrade 062 1
+# То же для 069: прогресс миров 11–50 стирается без возврата, доплата — один раз
+upgrade 069 2
 
 # 2. Тестовая база. Игроки — старые аккаунты с PIN из 4 цифр: регистрация
 #    теперь просит 6 (миграция 040), а вход старым PIN работает как раньше

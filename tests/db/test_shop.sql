@@ -58,14 +58,14 @@ do $$ begin
 end $$;
 \echo ok
 
-\echo === 2. Приключение (068): 10 🪙 за звезду, 3 💎 за босса, 5 💎 за мир на ★★★ — один раз
+\echo === 2. Приключение (069): 20 🪙 за звезду, 10 💎 за босса, 15 💎 за мир на ★★★ — один раз
 do $$
 declare r jsonb; i int;
 begin
   r := adventure_result('Лев', '1234', 0, 2);
-  if (r->>'coins')::int <> 20 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: две звезды %', r; end if;
+  if (r->>'coins')::int <> 40 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: две звезды %', r; end if;
   r := adventure_result('Лев', '1234', 0, 3);
-  if (r->>'coins')::int <> 10 then raise exception 'ОШИБКА: третья звезда %', r; end if;
+  if (r->>'coins')::int <> 20 then raise exception 'ОШИБКА: третья звезда %', r; end if;
   r := adventure_result('Лев', '1234', 0, 3);
   if (r->>'coins')::int <> 0 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: повтор оплачен %', r; end if;
   -- Хуже прежнего — тоже ничего
@@ -73,27 +73,27 @@ begin
   if (r->>'coins')::int <> 0 then raise exception 'ОШИБКА: меньше звёзд оплачено %', r; end if;
   for i in 1 .. 8 loop
     r := adventure_result('Лев', '1234', i, 3);
-    if (r->>'coins')::int <> 30 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: соперник % %', i, r; end if;
+    if (r->>'coins')::int <> 60 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: соперник % %', i, r; end if;
   end loop;
   -- Босс мира: звёзды, кристаллы за босса и за мир на ★★★
   r := adventure_result('Лев', '1234', 9, 3);
-  if (r->>'coins')::int <> 30 or (r->>'gems')::int <> 8 then raise exception 'ОШИБКА: босс %', r; end if;
+  if (r->>'coins')::int <> 60 or (r->>'gems')::int <> 25 then raise exception 'ОШИБКА: босс %', r; end if;
   r := adventure_result('Лев', '1234', 9, 3);
   if (r->>'coins')::int <> 0 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: босс второй раз %', r; end if;
-  if (select coins from wallet where username = 'Лев') <> 300 or (select gems from wallet where username = 'Лев') <> 8 then
+  if (select coins from wallet where username = 'Лев') <> 600 or (select gems from wallet where username = 'Лев') <> 25 then
     raise exception 'ОШИБКА: кошелёк % 🪙 / % 💎', (select coins from wallet where username = 'Лев'),
       (select gems from wallet where username = 'Лев');
   end if;
   -- С другого телефона: звезда у 11-го соперника
   r := adventure_sync('Лев', '1234', 11, '33333333331');
-  if (r->>'coins')::int <> 10 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: синхронизация %', r; end if;
+  if (r->>'coins')::int <> 20 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: синхронизация %', r; end if;
   -- Старая версия игры: босс второго мира пройден без звезды — кристаллы всё равно
   if adventure_save('Лев', '1234', 20) <> 20 then raise exception 'ОШИБКА: сохранение'; end if;
-  if (select gems from wallet where username = 'Лев') <> 11 then raise exception 'ОШИБКА: босс второго мира без кристаллов'; end if;
+  if (select gems from wallet where username = 'Лев') <> 35 then raise exception 'ОШИБКА: босс второго мира без кристаллов'; end if;
   r := adventure_sync('Лев', '1234', 20, '33333333331');
   if (r->>'coins')::int <> 0 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: синхронизация повторно %', r; end if;
-  if (select sum(coins) from wallet_log where username = 'Лев' and reason = 'adventure') <> 310
-     or (select sum(gems) from wallet_log where username = 'Лев' and reason = 'adventure') <> 11 then
+  if (select sum(coins) from wallet_log where username = 'Лев' and reason = 'adventure') <> 620
+     or (select sum(gems) from wallet_log where username = 'Лев' and reason = 'adventure') <> 35 then
     raise exception 'ОШИБКА: журнал Приключения';
   end if;
 end $$;
@@ -105,7 +105,7 @@ declare r jsonb;
 begin
   update students set adventure = 30, adventure_stars = '3333333333' || '2222222222' || '1111111111' where username = 'Кира';
   r := adventure_wallet('Кира');
-  if (r->>'coins')::int <> 600 or (r->>'gems')::int <> 14 then raise exception 'ОШИБКА: прошлое %', r; end if;
+  if (r->>'coins')::int <> 1200 or (r->>'gems')::int <> 45 then raise exception 'ОШИБКА: прошлое %', r; end if;
   r := adventure_wallet('Кира');
   if (r->>'coins')::int <> 0 or (r->>'gems')::int <> 0 then raise exception 'ОШИБКА: прошлое дважды %', r; end if;
   if wallet_person('#гость-1') or wallet_add('#гость-1', 10, 0, 'test', null) or wallet_person('@bot:owl') then

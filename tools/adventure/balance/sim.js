@@ -1,6 +1,6 @@
 // Баланс: «средний игрок» (ПРЕЖНИЙ мозг ботов, уровень LP) против соперников Приключения.
 // node tools/adventure/balance/sim.js N LP DIFF "0,1,2" [ROOT] [PATCH]  → строки "n rule won N"
-// ROOT — копия игры, где нужные миры включены (по умолчанию — сам репозиторий)
+// ROOT — копия игры (по умолчанию — сам репозиторий)
 const path = require('path');
 const REPO = path.join(__dirname, '..', '..', '..');
 const { chromium } = require(path.join(REPO, 'tests', 'node_modules', 'playwright'));
@@ -16,7 +16,7 @@ const REF = fs.readFileSync(path.join(__dirname, 'ref_brain.js'), 'utf8');
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await applyStub(p, { lang: 'ru', user: 'Максим' });
-  await p.addInitScript(() => { localStorage.setItem('hc_tutorial', JSON.stringify({ done: [1, 2, 3], skipped: true })); localStorage.setItem('hc_adv_максим', '500'); });
+  await p.addInitScript(() => { localStorage.setItem('hc_tutorial', JSON.stringify({ done: [1, 2, 3], skipped: true })); localStorage.setItem('hc_adv_максим', '100'); });
   await p.goto('file://' + ROOT + '/index.html'); await p.waitForTimeout(500);
   await p.addScriptTag({ content: REF });
   const res = await p.evaluate(async ([N, LP, DIFF, LIST, PATCH]) => {

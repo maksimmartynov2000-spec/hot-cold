@@ -1,49 +1,31 @@
-# Сборка Приключения из партий: правила (specN.py) → js/adventure.js (ADV_HEROES),
-# тексты (tN_<язык>.py) → js/adv-<язык>.js, сила (levelsN.json) → level и ADV_BRAIN_SHIFT.
-# Партия без текстов попадает только в правила. Запуск из корня репозитория:
-#   python3 -I tools/adventure/build.py . <партий>
+# Сборка Приключения: правила (spec.py) → js/adventure.js (ADV_HEROES), тексты
+# (t_<язык>.py) → js/adv-<язык>.js, сила (levels.json) → level и ADV_BRAIN_SHIFT.
+# Запуск из корня репозитория: python3 -I tools/adventure/build.py .
 import json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 root = sys.argv[1]
-NB = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 LANGS = ('ru', 'en', 'fr', 'de', 'es', 'zh')
 def load(name):
     g = {}
     exec(open(os.path.join(here, name), encoding='utf-8').read(), g)
     return g
-S, T, LV = [], {l: {'WORLDS': [], 'H': []} for l in LANGS}, {'shift': {}, 'level': {}}
-texts_upto, sizes = 0, []
-for b in range(1, NB + 1):
-    part = load('spec%d.py' % b)['S']
-    # Партия — 10 миров (100 героев); последняя, пятая, — 5 миров (50)
-    assert len(part) == (50 if b == 5 else 100), (b, len(part))
-    S += part; sizes.append(len(part))
-    lf = os.path.join(here, 'levels%d.json' % b)
-    if os.path.exists(lf):
-        d = json.load(open(lf))
-        LV['shift'].update(d['shift']); LV['level'].update(d['level'])
-    if all(os.path.exists(os.path.join(here, 't%d_%s.py' % (b, l))) for l in LANGS) and texts_upto == b - 1:
-        for l in LANGS:
-            g = load('t%d_%s.py' % (b, l))
-            T[l]['WORLDS'] += g['WORLDS']; T[l]['H'] += g['H']
-        texts_upto = b
+S = load('spec.py')['S']
+assert len(S) == 50, len(S)          # миры 6–10
+T = {l: load('t_%s.py' % l) for l in LANGS}
+LV = json.load(open(os.path.join(here, 'levels.json')))
 for i, s_ in enumerate(S):
     v = LV['level'].get(str(50 + i), 0)
     if v: s_['level'] = v
-# Имена миров для комментариев: из текстов, а пока их нет — из списка портретов
-def worlds_ru(b):
-    if os.path.exists(os.path.join(here, 't%d_ru.py' % b)): return load('t%d_ru.py' % b)['WORLDS']
-    return [w for w, _ in load(os.path.join('portraits', 'heroes%d.py' % b))['W']]
-WORLDS_RU = sum((worlds_ru(b) for b in range(1, NB + 1)), [])
+WORLDS_RU = T['ru']['WORLDS']
 
-TELL = {'tellDir', 'tellParity', 'tellHalf', 'tellDiv3', 'tellDiv5', 'tellTens', 'tellUnits'}
+TELL = {'tellDir', 'tellParity', 'tellHalf'}
 def acts(s):
     if s.get('boss'): return [('a1', s['a1']), ('a2', s['a2'])]
     return [('rule', s['on'])] if s.get('on') else []
 # Проверки: у каждого героя все поля, {k} — ровно там, где правило что-то говорит
 for lang, g in T.items():
     H = g['H']
-    assert len(H) == sum(sizes[:texts_upto]), (lang, len(H))
+    assert len(H) == len(S), (lang, len(H))
     names = [h['n'] for h in H]
     assert len(set(names)) == len(names), (lang, [n for n in names if names.count(n) > 1])
     for i, h in enumerate(H):
@@ -65,8 +47,8 @@ def js(v):
     if isinstance(v, str): return "'" + v.replace('\\', '\\\\').replace("'", "\\'") + "'"
     if isinstance(v, list): return '[' + ', '.join(js(x) for x in v) + ']'
     raise TypeError(v)
-ORDER = ['boss', 'icon', 'on', 'a1icon', 'a1', 'a2icon', 'a2', 'pick', 'first', 'think', 'immune', 'level', 'tokens', 'frost']
-lines = ['// Герои миров 6–50: правило — запись, а не функция (см. advCompile). Номер',
+ORDER = ['boss', 'icon', 'on', 'a1icon', 'a1', 'a2icon', 'a2', 'pick', 'level']
+lines = ['// Герои миров 6–10: правило — запись, а не функция (см. advCompile). Номер',
          '// героя n = 50 + индекс; тексты — в js/adv-<язык>.js в том же порядке',
          'const ADV_HEROES = [']
 for i, s in enumerate(S):
@@ -82,14 +64,13 @@ block = '\n'.join(lines) + '\n'
 
 path = os.path.join(root, 'js', 'adventure.js')
 src = open(path, encoding='utf-8').read()
-start = src.find('// Герои миров 6–50: правило — запись')
+start = src.find('// Герои миров 6–10: правило — запись')
 end = src.index('];\n', start) + 3
 src = src[:start] + block + src[end:]
 # Сдвиг силы миров с шестого (подобран симуляцией): ADV_BRAIN_SHIFT[5…]
 m = re.search(r'const ADV_BRAIN_SHIFT = \[([^\]]*)\];', src)
 head = [x.strip() for x in m.group(1).split(',')][:5]
-ws = sorted(int(w) for w in LV['shift'])
-vals = head + ['%g' % LV['shift'][str(w)] for w in range(5, ws[-1] + 1)] if ws else head
+vals = head + ['%g' % LV['shift'][str(w)] for w in range(5, 10)]
 src = src[:m.start()] + 'const ADV_BRAIN_SHIFT = [' + ', '.join(vals) + '];' + src[m.end():]
 open(path, 'w', encoding='utf-8').write(src)
 

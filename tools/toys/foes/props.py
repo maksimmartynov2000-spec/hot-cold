@@ -20,15 +20,6 @@ def strokes(q, y, L):
 def spread(N, C, R, seed=1, ok=None):
     """Точки ровной россыпью по эллипсоиду; ok — где им можно быть"""
     i = np.arange(N) + .5; y = 1 - 2 * i / N; a = np.pi * (1 + 5 ** .5) * i; r = np.sqrt(1 - y * y); P = V(*C) + np.stack([r * np.cos(a), y, r * np.sin(a)], -1) * V(*R) + np.random.default_rng(seed).normal(0, .012, (N, 3)); return P if ok is None else P[ok(P)]
-def rosettes(v, P, r, w, seed=1, solid=.35):
-    """Леопардовые розетки: разорванные кольца, часть — сплошные пятна"""
-    g = np.random.default_rng(seed); o = np.full(len(v), -1.)
-    for c in P:
-        q = v - c; d = np.sqrt((q * q).sum(1)); k = r * g.uniform(.75, 1.2)
-        if g.random() < solid: o = np.maximum(o, k * .62 - d); continue
-        a = np.arctan2(q[:, 1], q[:, 0] + q[:, 2]); o = np.maximum(o, np.minimum(w - np.abs(d - k), .012 + .9 * w * np.sin(a * 3 + g.uniform(0, 6)) + w * .55))
-    return o * 2.
-
 # --- вещи
 def star(s, c, r, n, col, bone, th=.22, gloss=.6, k=5, inner=.46):
     c = V(*c); M = np.stack(frame(n), 1); g = np.pi / k; A, B = V(r, 0), V(r * inner * np.cos(g), r * inner * np.sin(g)); e = flat(V(B[1] - A[1], A[0] - B[0]))
@@ -77,13 +68,6 @@ def cape(s, col, bone=None, gap=.03, w=1., top=1.08, gloss=-.12, open_=.50, lini
         y = p[..., 1]; g = .02 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 13) * step(.95, .5, y); W = (np.interp(y, [.0, .30, .62, .86, 1.0, 1.10], [.86, .800, .700, .590, .430, .330]) + g) * w; D = np.interp(y, [.0, .5, .86, 1.10], [.62, .54, .44, .33]) * (.4 + .6 * w); d = np.abs((np.sqrt((p[..., 0] / W) ** 2 + (p[..., 2] / D) ** 2) - 1) * np.minimum(W, D)) - .024
         return smax(smax(d, np.where(p[..., 2] > 0, gap + open_ * np.maximum(.98 - y, 0) ** .8 - np.abs(p[..., 0]), -.5), .03), y - top, .03)
     s.shape(f, (-.92 * w, low, -.72 * w), (.92 * w, top + .06, .68 * w), .021, col, s.chest if bone is None else bone, gloss)
-def ermine(s, y=.93, rx=.47, rz=.43, r=.135, spots=True, clasp='gold', gemcol=None, seed=3):
-    """Горностаевый воротник: белый мех с чёрными хвостиками; белый — цвет belly, хвостики — dark"""
-    drape = lambda p: .10 * step(.15, .5, p[..., 2]) - .05 * np.abs(p[..., 0]); f = lambda p: np.sqrt(((np.sqrt((p[..., 0] / rx) ** 2 + (p[..., 2] / rz) ** 2) - 1) * min(rx, rz)) ** 2 + ((p[..., 1] - y + drape(p)) * .82) ** 2) - r - .018 * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 9)
-    P = [V(np.sin(a) * (rx + r * .95 * np.cos(b)), y + r * 1.15 * np.sin(b) - (.10 if np.cos(a) > .4 else .03), np.cos(a) * (rz + r * .95 * np.cos(b))) for i, a in enumerate(np.linspace(-2.2, 2.2, 13)) for b in ((-.35 if i % 2 else .55),)]
-    dk = lambda v: np.max([.030 - np.sqrt((((v - c) * V(1, .62, 1)) ** 2).sum(1)) for c in P], 0) * 14 if spots else np.full(len(v), -.3)
-    s.skin(f, (-rx - r - .08, y - r - .22, -rz - r - .08), (rx + r + .08, y + r + .12, rz + r + .08), .022, s.chest, lambda v: (dk(v), np.where(dk(v) > 0, -.3, .3), -.3, -.3), .75, 0)
-    if clasp: c = V(0, y - .13, rz + r + .03); gem(s, c, .070, (0, .1, 1), clasp, s.chest, .9); gem(s, c + V(0, .005, .034), .036, (0, .1, 1), gemcol or clasp, s.chest)
 def feather(s, c, d, up, l, w, col, bone, tip=None, bend=.25):
     c, d, up = V(*c), flat(V(*d)), flat(V(*up)); s.put(leaf(c, d, up, l, w, bend, 13), col, bone, .15, tip or col, lambda v: ((v - c) @ d - l * .72) * 2.); s.put(tube([c, c + d * l * .5 + up * bend * l * .5 * .5 * 1.05, c + d * l * .92 + up * bend * l * .16], [.012, .009, .004], 6), col, bone, .1)
 def nemes(s):
@@ -108,19 +92,6 @@ def featherwing(s, sh, col, tips, layers=3, l=.92, a0=18, a1=128, w=.105, n=9, z
     for k in (-1, 1):
         for j in range(layers):
             for i, a in enumerate(np.linspace(a0, a1, n - j)): t = np.radians(a); q = l * (1 - .31 * j) * (1 - curl * abs(i / (n - j - 1) - .25)); s.put(leaf(V(k * sh[0], sh[1], z + j * .15 - i * .017), (k * np.sin(t), np.cos(t), -.05), (0, 0, 1), q, w * (1 - .08 * j), .02, 13, 1.9), col[j % len(col)], b, .12, tips[j % len(tips)], lambda v, q=q: (np.sqrt(((v - V(k * sh[0], sh[1], z)) ** 2).sum(1)) - q * .80) * 1.5)
-def webwing(s, col, bonecol, F=None, z=-.34, sag=.16, mix=None, col2=None, r=.036, bone=None, W0=(.36, .80), EL=(.80, 1.42), tips=((1.36, 1.52), (1.42, 1.08), (1.20, .70), (.82, .44))):
-    """Перепончатое крыло: плечо, сгиб и пальцы веером"""
-    b = s.chest if bone is None else bone
-    for k in (-1, 1):
-        P = lambda q, d=0.: V(k * q[0], q[1], z - .10 * max(q[0] - .5, 0) + d); E = P(EL); T = [P(q) for q in tips] + [P((W0[0] - .02, W0[1] - .42))]; s.put(tube(curve([P(W0), (P(W0) + E) / 2 + V(k * .05, .03, 0), E], 12), np.linspace(r * 1.5, r * 1.25, 12), 10), bonecol, b, .3)
-        for t in T[:-1]: s.put(tube(curve([E, (E + t) / 2 + V(k * .02, .05, .01), t], 12), np.linspace(r * 1.1, r * .30, 12), 9), bonecol, b, .3)
-        A = [P(W0)] and T; root = E
-        for i in range(len(T) - 1):
-            rows = []
-            for u in np.linspace(0, 1, 10):
-                e = T[i] * (1 - u) + T[i + 1] * u; e = e + (root - e) * sag * np.sin(np.pi * u); st = root * 1. if i < len(T) - 2 else root * (1 - u) + P(W0) * u; rows.append([st + (e - st) * q + V(0, .05 * np.sin(np.pi * q) * (1 - u if i == 0 else 1) * (1 if i < len(T) - 2 else 1 - u), 0) * (1 - abs(2 * u - 1)) for q in np.linspace(.02, 1, 12)])
-            s.put(sheet(rows if k < 0 else rows[::-1]), col[i % len(col)], b, .12, col2 or col[i % len(col)], mix)
-        s.put(sphere(E, np.full(3, r * 1.6), 14, 10), bonecol, b, .3)
 def teeth(s, y, xs, l=.055, w=.022, col='tooth', down=True, dz=.004):
     e = -1 if down else 1
     for x in xs:

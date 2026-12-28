@@ -6386,7 +6386,7 @@ async function testAdventureBonus(browser) {
       return BONUS_ADV.concat(BONUS_BOSS).every(k => T.bonusNames[k] && T.tut.bcDesc[k] && (k === 'lava' || T.bonusDesc[k])) &&
         ['mirrorUsed', 'shieldRule', 'mirrorRule'].every(k => T.bonusNames[k] && /\{a\}/.test(T.bonusDesc[k]) && /\{t\}/.test(T.bonusDesc[k])) &&
         ['div3', 'notDiv3', 'div5', 'notDiv5', 'tens', 'units', 'gt', 'lt'].every(k => T.bonusKnow[k]) &&
-        ['storm', 'traps', 'first'].every(k => (T.adv.worldRules[k] || []).length === 3) && T.adv.ruleLabel && /\{b\}/.test(T.adv.bossBonus) &&
+        Object.keys(T.adv.worldRules).join() === 'storm' && T.adv.worldRules.storm.length === 3 && T.adv.ruleLabel && /\{b\}/.test(T.adv.bossBonus) &&
         T.forced.freeze && T.bonusKnow.even && T.adv.winStars && T.adv.pfLine && T.prog.q.adv_win2 &&
         T.prog.q.adv_stars3 && T.prog.lad.advStars.forms && T.prog.lad.advWorlds.forms && T.online.rematchAsk;
     }, lang);
@@ -7536,7 +7536,7 @@ async function testSplash(browser) {
       const W = i18n[l], clean = x => x.replace(/^[^\p{L}¡]+/u, '');
       W.labels.forEach((x, i) => { if (clean(x) !== F.BANDS[l][i]) bad.push(l + ': ' + clean(x) + ' ≠ ' + F.BANDS[l][i]); });
       const st = F.T[l].steps; st[3].slice(0, 4).forEach((x, i) => { if (x !== W.adv.worlds[i]) bad.push(l + ': мир «' + x + '» ≠ «' + W.adv.worlds[i] + '»'); });
-      if (!st[3][4].includes(String(ADV_WORLD_MAX))) bad.push(l + ': число миров');
+      if (!st[3][4].includes(String(ADV_WORLDS.length))) bad.push(l + ': число миров');
       const low = st.map(a => a.map(x => x.toLowerCase())), has = (sc, i, mv) => { if (!low[sc][i].includes(String(mv[0])) || !low[sc][i].includes(F.BANDS[l][mv[2]].toLowerCase().replace(/ ?!$/, ''))) bad.push(l + ': подпись «' + st[sc][i] + '»'); };
       const S = F.SNOW.moves, C = F.CHAM.moves; has(0, 1, S[0]); has(0, 1, S[1]); has(0, 2, S[2]); has(0, 3, S[3]); C.forEach((mv, i) => has(4, i, mv)); F.FIRE.moves.forEach((mv, i) => has(1, i + 1, mv));
       st.forEach((a, i) => { if (a.length !== 5) bad.push(l + ': сцена ' + (i + 1)); });
@@ -7590,6 +7590,13 @@ async function testGift(browser) {
     title: document.getElementById('gfTitle').textContent, got: document.getElementById('gfGot').textContent, ok: document.getElementById('gfOk').textContent }));
   check('окно подарка: «Подарок!», +340 🪙 +7 💎, «Забрать!»', shown.open && shown.title === 'Подарок!' && /\+340 🪙/.test(shown.got) && /\+7 💎/.test(shown.got) &&
     shown.ok === 'Забрать!', JSON.stringify(shown));
+  // У каждого подарка свои слова: econ2 — награды вдвое, econ3 — Приключение из десяти миров
+  const words = await page.evaluate(async () => { const G = t().shop.gift, lead = () => document.getElementById('gfLead').textContent, two = lead();
+    const was = window.__gift; window.__gift = { code: 'econ3', coins: 230, gems: 7 }; giftShown = null; await checkGift(); const three = lead();
+    const pay = t().shop.earn.join('\n').match(/🗺️[^\n]*?(\d+) 🪙[\s\S]*?👑[^\n]*?(\d+) 💎[\s\S]*?🌟[^\n]*?(\d+) 💎/).slice(1).join('/'), more = document.getElementById('gfMore').textContent; window.__gift = was; giftShown = null; await checkGift();
+    return { two: two === G.leadAll, three: three === G.lead && /десять миров/.test(three), more, pay }; });
+  check('слова подарка: прежний — «удвоили награды», новый — «десять миров»; ставки те же, что в магазине', words.two && words.three &&
+    /20 🪙.*10 💎.*15 💎/.test(words.more) && words.pay === '20/10/15', JSON.stringify(words));
   await page.click('#gfOk');
   await page.waitForTimeout(400);
   const after = await page.evaluate(async () => { const r = { closed: document.getElementById('giftModal').classList.contains('hidden'), seen: window.__gift.seen,
@@ -7600,7 +7607,7 @@ async function testGift(browser) {
   const nodb = await page.evaluate(async () => { window.__gift = undefined; giftShown = null; await checkGift(); return document.getElementById('giftModal').classList.contains('hidden'); });
   check('база без 068 — окна нет, ошибок нет', nodb);
   await allTexts(page);
-  const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => l + ':' + ['title', 'lead', 'got', 'more', 'ok'].filter(k => !(i18n[l].shop.gift || {})[k]).length).join());
+  const tr = await page.evaluate(() => LANGS.map(l => l.id).map(l => l + ':' + ['title', 'lead', 'leadAll', 'got', 'more', 'ok'].filter(k => !(i18n[l].shop.gift || {})[k]).length).join());
   check('тексты подарка на 7 языках', tr === LANGS7.map(l => l + ':0').join(), tr);
   await page.context().close();
 }
@@ -7824,16 +7831,6 @@ async function testNewBonuses(browser) {
     startAdventure(n); stopBot();
     out.storm = { n: D.bonuses.length, auto: autoBonusCountFor(rangeCount()), traps: bonusSet.trap.length };
     quitToMenu();
-    n = plain(find('traps'));
-    startAdventure(n); stopBot();
-    out.traps = { set: bonusSet.trap.length, on: D.bonuses.filter(b => BONUS_TRAP.includes(b.type)).length };
-    quitToMenu();
-    n = plain(find('first'));
-    startAdventure(n); stopBot();
-    out.first = { starter: D.starter, cur: D.cur };
-    D.round = 2; startRound(); stopBot();
-    out.first.cur2 = D.cur;
-    quitToMenu();
     // Обычный мир без правила: первым ходит игрок
     n = plain(ADV_WORLDS.findIndex((W, i) => i >= 5 && !W.rule));
     startAdventure(n); stopBot();
@@ -7856,11 +7853,8 @@ async function testNewBonuses(browser) {
     out.name = document.querySelector('#advMap .adv-world[data-w="' + sw + '"] .aw-name').textContent;
     return out;
   });
-  check('бонусы миров 6–15 и правила', w.worlds.split(',').slice(0, 10).join() ===
-    'shield,freeze,compass,div3,half:storm,div5,xray,thief:first,lava:traps,mirror', w.worlds);
+  check('бонусы миров 6–10 и правило Облачного города', w.worlds === 'shield,freeze,compass,div3,half:storm', w.worlds);
   check('буря бонусов: бонусов вдвое больше', w.storm.n === 2 * w.storm.auto && w.storm.traps === 0, JSON.stringify(w.storm));
-  check('ловушки у всех: и у обычного соперника', w.traps.set === 3 && w.traps.on > 0, JSON.stringify(w.traps));
-  check('соперник первым — в каждом раунде', w.first.starter === 1 && w.first.cur === 1 && w.first.cur2 === 1, JSON.stringify(w.first));
   check('мир без правила: первым — игрок, бонусов обычно, ловушек нет', w.plain.cur === 0 && w.plain.traps === 0 &&
     w.plain.n === w.plain.auto, JSON.stringify(w.plain));
   check('босс пятого мира — без цифры, шестого — последняя, седьмого — десятков', w.boss[0].digit === null &&
@@ -8187,11 +8181,11 @@ async function testAdvRules(browser) {
   }
 }
 
-// Приключение, миры 6–50: герои — записи в ADV_HEROES, тексты — отдельными
-// файлами на язык, новый мир открывают босс прошлого и 20 ⭐ в нём, сила — волнами
+// Приключение, миры 6–10: герои — записи в ADV_HEROES, тексты — отдельными
+// файлами на язык, новый мир открывают босс прошлого и 20 ⭐ в нём
 async function testAdvWorlds(browser) {
   const fs = require('fs'), path = require('path');
-  console.log('\nПриключение: новые миры');
+  console.log('\nПриключение: миры 6–10');
   const page = await newGame(browser, { user: 'Максим' });
   await page.evaluate(() => {
     localStorage.setItem(advKey(), String(ADV_TOTAL));
@@ -8215,15 +8209,15 @@ async function testAdvWorlds(browser) {
     };
     window.play = (p, k) => { const v = atTier(k); if (v === null) return; stopBot(); D.cur = p; duelPlay(v); stopBot(); };
     // Номер героя по его правилу — не зависит от порядка в таблице
-    window.heroBy = (when, act) => 50 + ADV_HEROES.findIndex(h => h.on && h.on[0] === when && h.on[1] === act);
+    window.heroBy = (when, act) => { const i = ADV_HEROES.findIndex(h => h.on && h.on[0] === when && h.on[1] === act); if (i < 0) throw new Error('нет героя ' + when + '>' + act); return 50 + i; };
   });
-  // Тексты миров 6–15 — отдельным файлом: дождаться его
+  // Тексты миров 6–10 — отдельным файлом: дождаться его
   await page.evaluate(() => advLoadPack());
 
   // Таблица героев: всё из известного, сочетания не повторяются, портреты на месте
   const data = await page.evaluate(() => {
     const key = on => on[0].split(':')[0];
-    const ok = on => Array.isArray(on) && on.length === 3 && (ADV_WHEN[key(on)] || ['start', 'youArm', 'meArm'].includes(key(on))) &&
+    const ok = on => Array.isArray(on) && on.length === 3 && ADV_WHEN[key(on)] &&
       !!ADV_ACT[on[1]] && (on[2] === 0 || on[2] === 1);
     const combos = [], bad = [];
     ADV_HEROES.forEach((h, i) => {
@@ -8233,19 +8227,24 @@ async function testAdvWorlds(browser) {
       if (!ons.length && !h.pick) bad.push(i + 51);
       if (!h.icon || (h.boss && !(h.a1icon && h.a2icon)) || !!h.boss !== (i % 10 === 9)) bad.push(i + 51);
     });
+    const used = { when: new Set(), act: new Set(), pick: new Set() };
+    ADV_HEROES.forEach(h => { (h.boss ? [h.a1, h.a2] : h.on ? [h.on] : []).forEach(on => { used.when.add(key(on)); used.act.add(on[1]); }); if (h.pick) used.pick.add(h.pick); });
+    const idle = [...Object.keys(ADV_WHEN).filter(k => !used.when.has(k)), ...Object.keys(ADV_ACT).filter(k => !used.act.has(k)), ...Object.keys(ADV_PICKS).filter(k => !used.pick.has(k))].join();
     const art = NAMED_ART.filter(c => /^adv-/.test(c));
-    return { worlds: ADV_WORLDS.length, total: ADV_TOTAL, heroes: ADV_HEROES.length, bad, combos: combos.length, uniq: new Set(combos).size,
-             bossIcons: ADV_ICONS.slice(5, ADV_WORLDS.length).join(), last: ADV_ICONS[ADV_WORLD_MAX - 1], art: art.length,
+    return { idle, worlds: ADV_WORLDS.length, total: ADV_TOTAL, heroes: ADV_HEROES.length, bad, combos: combos.length, uniq: new Set(combos).size,
+             bossIcons: ADV_ICONS.slice(5, ADV_WORLDS.length).join(), last: ADV_ICONS[ADV_ICONS.length - 1], art: art.length,
              files: art.map(iconFile), rules: new Set(Array.from({ length: ADV_TOTAL }, (_, n) => advChar(n).rule)).size };
   });
   check('миры с шестого: у героев правила — записи из известных «когда» и «что»',
-    data.worlds >= 15 && data.total === data.worlds * 10 && data.heroes >= data.total - 50 && [100, 200, 300, 400, 450].indexOf(data.heroes) >= 0 &&
+    data.worlds === 10 && data.total === 100 && data.heroes === 50 &&
     !data.bad.length && data.rules === data.total, JSON.stringify([data.worlds, data.total, data.heroes, data.bad]));
+  check('лишних «когда», «что» и манер хода в коде нет', data.idle === '', data.idle);
   check('сочетания «когда → что» у новых героев не повторяются', data.combos === data.uniq, data.combos + ' / ' + data.uniq);
   check('иконки за боссов новых миров — их портреты adv-60, adv-70 …', data.bossIcons === Array.from({ length: data.worlds - 5 }, (_, w) => 'adv-' + (w + 6) * 10).join() &&
-    data.last === 'adv-500', data.bossIcons);
+    data.last === 'adv-100', data.bossIcons);
   const missing = data.files.filter(f => !fs.existsSync(path.join(__dirname, '..', f)));
-  check('портреты всех соперников открытых миров — в icons/', data.art === data.total && !missing.length, missing.slice(0, 5).join());
+  const onDisk = fs.readdirSync(path.join(__dirname, '..', 'icons')).filter(f => /^adv-/.test(f)).length;
+  check('портреты всех ста соперников — в icons/, лишних нет', data.art === data.total && !missing.length && onDisk === 100, missing.slice(0, 5).join() + ' / ' + onDisk);
 
   // Открытие по звёздам: мир 6 — после босса Космоса и 20 ⭐ в Космосе
   const gate = await page.evaluate(() => {
@@ -8295,7 +8294,7 @@ async function testAdvWorlds(browser) {
   check('Космос пройден на 10 ⭐: «Дальше» нет, сказано про 20 ⭐', after.done === 50 && /Нужно 20 ⭐/.test(after.lines) &&
     !after.btns.some(b => /Дальше/.test(b)), JSON.stringify(after));
 
-  // Карта: все миры одной тропой; следующий — в мире, где вы сейчас; внизу — сколько ещё впереди
+  // Карта: все миры одной тропой; следующий — в мире, где вы сейчас
   const map = await page.evaluate(() => {
     localStorage.setItem(advKey(), '73'); localStorage.setItem(advStarsKey(), '3'.repeat(73));
     openAdventure();
@@ -8305,7 +8304,6 @@ async function testAdvWorlds(browser) {
       next: [...document.querySelectorAll('#advMap .adv-tile.next')].map(e => +e.dataset.n).join(),
       nextWorld: +document.querySelector('#advMap .adv-tile.next').closest('.adv-world').dataset.w,
       gates: document.querySelectorAll('#advMap .aw-gate').length,
-      soon: (document.querySelector('#advMap .adv-soon') || {}).textContent,
       badge: (document.querySelector('#advMap .adv-tile[data-n="50"] .at-quirk') || {}).textContent,
       ahead: (document.querySelector('#advMap .adv-tile[data-n="80"] .at-quirk') || {}).textContent,
       name: document.querySelector('#advMap .adv-world[data-w="5"] .aw-name').textContent,
@@ -8317,14 +8315,28 @@ async function testAdvWorlds(browser) {
     map.tiles === data.worlds * 10 && map.done === 73 && map.next === '73' && map.nextWorld === 7 && map.line, JSON.stringify(map));
   check('у пройденного — значок правила, у будущего — нет; шапка мира — номер и имя', map.badge === '🚧' && map.ahead === undefined &&
     map.name === 'Остров лемуров' && map.no === 'Мир 6', JSON.stringify(map));
-  check('у закрытых миров — что их откроет; внизу — сколько миров ещё впереди', map.gates === data.worlds - 8 &&
-    (data.worlds === 50 ? map.soon === undefined : map.soon === '🌍 Ещё ' + (50 - data.worlds) + ' миров — скоро'),
-    JSON.stringify(map));
+  check('у закрытых миров — что их откроет', map.gates === data.worlds - 8, JSON.stringify(map));
 
-  // Сила волнами: внутри волны растёт, первый мир волны — передышка
-  const wave = await page.evaluate(() => Array.from({ length: 45 }, (_, k) => advWaveBase(k + 5)));
-  check('волны: первый мир волны — передышка, внутри волны сильнее, от волны к волне сильнее',
-    wave.every((v, k) => k % 5 === 0 ? !k || (v < wave[k - 1] && v > wave[k - 5]) : v > wave[k - 1] || v === 0.9), wave.join(' '));
+  // Миры 11–50 удалены: у кого телефон помнит 300 соперников, остаётся сто, и всё пройдено
+  const trim = await page.evaluate(() => {
+    localStorage.setItem(advKey(), '300'); localStorage.setItem(advStarsKey(), '3'.repeat(100) + '2'.repeat(200));
+    window.__adventure = 0; window.__advStars = '';
+    openAdventure();
+    const r = { done: advDone(), key: localStorage.getItem(advKey()), stars: localStorage.getItem(advStarsKey()), total: advStarTotal(),
+      head: document.getElementById('advStarsTotal').textContent, worlds: document.querySelectorAll('#advMap .adv-world').length,
+      next: document.querySelectorAll('#advMap .adv-tile.next').length };
+    // База до миграции 069 ещё отвечает прежним прогрессом — и он обрезается
+    advRemember(300); advMergeStars('1'.repeat(300)); r.back = localStorage.getItem(advKey()) + '/' + advStars().length;
+    renderModeInfo(); r.menu = document.getElementById('tAdvInfo').textContent;
+    return r;
+  });
+  check('прогресс за десятым миром стёрт и в телефоне, звёзды первых ста — на месте', trim.done === 100 && trim.key === '100' && trim.stars === '3'.repeat(100) &&
+    trim.total === 300 && /300 \/ 300/.test(trim.head) && trim.worlds === 10 && trim.next === 0 && trim.back === '100/100' && trim.menu === '100/100', JSON.stringify(trim));
+  await page.evaluate(() => { localStorage.setItem(advKey(), String(ADV_TOTAL)); localStorage.setItem(advStarsKey(), '3'.repeat(ADV_TOTAL)); });
+
+  // Сила: внутри пятёрки миров растёт, шестой мир — передышка
+  const wave = await page.evaluate(() => Array.from({ length: 10 }, (_, w) => advLevel({ w, i: 0, R: {}, boss: false }) - ADV_BRAIN_SHIFT[w]));
+  check('сила: внутри пятёрки миров растёт, шестой мир — передышка', wave.every((v, w) => !w || (w === 5 ? v < wave[4] && v > wave[0] : v > wave[w - 1])), wave.map(v => v.toFixed(2)).join(' '));
   const bonus = await page.evaluate(() => Array.from({ length: ADV_WORLDS.length - 5 }, (_, k) => {
     advTest((k + 5) * 10);
     const r = { w: k + 6, has: bonusMode && D.bonuses.length >= 0, min: RANGE_MIN, max: RANGE_MAX,
@@ -8332,13 +8344,9 @@ async function testAdvWorlds(browser) {
     quitToMenu();
     return r;
   }));
-  const RANGES = ['1..50', '-50..50', '1..150', '1..200', '1..300', '1..100', '1..150', '1..200', '1..300', '1..500',
-                  '1..100', '1..150', '-150..150', '1..300', '1..500', '1..150', '1..200', '1..300', '-200..200', '1..500',
-                  '1..150', '1..200', '-150..150', '1..400', '1..500', '1..200', '1..300', '-150..150', '1..400', '1..500',
-                  '1..200', '1..300', '1..300', '1..400', '-250..250', '1..200', '1..300', '1..400', '1..400', '-250..250',
-                  '1..300', '1..300', '1..400', '1..500', '-250..250'];
-  check('числа миров с шестого и бонус мира в наборе', bonus.length >= 10 &&
-    bonus.map(b => b.min + '..' + b.max).join() === RANGES.slice(0, bonus.length).join() && bonus.every(b => b.has && b.field), JSON.stringify(bonus));
+  const RANGES = ['1..50', '-50..50', '1..150', '1..200', '1..300'];
+  check('числа миров с шестого и бонус мира в наборе', bonus.length === 5 &&
+    bonus.map(b => b.min + '..' + b.max).join() === RANGES.join() && bonus.every(b => b.has && b.field), JSON.stringify(bonus));
 
   // Правила новых героев — на настоящей доске
   const r = await page.evaluate(() => {
@@ -8354,12 +8362,6 @@ async function testAdvWorlds(browser) {
     n = heroBy('meHot', 'tellDir'); advTest(n, 10); play(1, 5);
     const k = D.know[0];
     out.dir = { gt: k.gt, lt: k.lt, fire: __fires.join(), ok: (k.gt !== undefined && 10 > k.gt) || (k.lt !== undefined && 10 < k.lt) };
-    n = heroBy('youArm', 'burn'); advTest(n, 70); D.cur = 0; t0 = D.tokens.join(':'); useToken(0);
-    out.burn = { before: t0, after: D.tokens.join(':'), armed: D.armed, fire: !!__fires.length };
-    n = heroBy('youArm', 'skipMe'); advTest(n, 50); D.cur = 0; useToken(0);
-    out.ant = { armed: D.armed, skip: D.skip[1] };
-    n = heroBy('youHot', 'steal'); advTest(n, 100); t0 = D.tokens.join(':'); play(0, 5);
-    out.steal = { before: t0, after: D.tokens.join(':') };
     n = heroBy('youWarm', 'memoryYou'); advTest(n, 25); play(0, 3);
     out.memory = D.shortMemory[0];
     n = heroBy('youCloser', 'lavaYou'); advTest(n, 140); play(0, 1); play(1, 1); play(0, 3);
@@ -8374,10 +8376,6 @@ async function testAdvWorlds(browser) {
     out.again = D.cur;
     n = heroBy('youVeryHot', 'freezeYou'); advTest(n, 0); play(0, 6);
     out.freeze = D.skip[0] && D.frozen[0];
-    n = heroBy('start', 'tellParity'); advTest(n, 100); advRoundStart();
-    out.start = D.know[0].parity;
-    n = 50 + ADV_HEROES.findIndex(h => h.first); advTest(n, 50);
-    out.first = D.cur;
     n = 50 + ADV_HEROES.findIndex(h => h.pick === 'tens'); advTest(n, 77); D.cur = 1; botMove(); stopBot();
     out.tens = history[0] && history[0].guess % 10;
     // Владыка Фосса: теплеете — забирает ваш «⚡», четвёртым ходом раунда — «⚡» себе
@@ -8392,87 +8390,12 @@ async function testAdvWorlds(browser) {
   check('Сифака: вам «Горячо» — его следующий ход двойной', r.double === true);
   check('Черепаха: после вашего первого хода — чётность словами', r.parity.know === 0 && /[Чч]исло чётное/.test(r.parity.fire), JSON.stringify(r.parity));
   check('Нарвал: ему «Горячо» — больше или меньше его числа, и это правда', r.dir.ok && /(больше|меньше) /.test(r.dir.fire), JSON.stringify(r.dir));
-  check('Стегозавр: взвели «⚡» — он лопнул: взвода нет, второй жетон цел', r.burn.before === '1:1' && r.burn.after === '0:1' &&
-    !r.burn.armed && r.burn.fire, JSON.stringify(r.burn));
-  check('Муравей: взвели «⚡» — он растерялся и пропускает ход, а ваш «⚡» работает', r.ant.armed && r.ant.skip, JSON.stringify(r.ant));
-  check('Мопс: вам «Горячо» — ваш «⚡» уходит к нему', r.steal.before === '1:1' && r.steal.after === '0:2', JSON.stringify(r.steal));
   check('Лягушка, Скорпиончик, Песчаная кошка, Песец: память, шальной бросок, скрытый ход, туман', r.memory && r.lava && r.hide && r.fog,
     JSON.stringify([r.memory, r.lava, r.hide, r.fog]));
   check('Мышиный лемур: на втором ходу — «⚡» себе; Колибри: первым ходом ходит ещё раз', r.stash === 1 && r.again === 1, JSON.stringify([r.stash, r.again]));
   check('Горностай: вам «Очень горячо» — заморозка', r.freeze === true);
-  check('Звезда: в начале раунда — чётность; Барсук ходит первым; Утка — по круглым', r.start === 0 && r.first === 1 && r.tens === 0,
-    JSON.stringify([r.start, r.first, r.tens]));
+  check('Утка: ходит по круглым', r.tens === 0, String(r.tens));
   check('Владыка Фосса: забирает ваш «⚡», четвёртым ходом раунда берёт себе', r.queen === '1:1 0:2 0:3', r.queen);
-
-  // Новые действия и манеры хода партии 2 — прямо на идущей партии
-  const acts = await page.evaluate(() => {
-    advTest(50, 25);
-    const R = advCtx(), out = {};
-    out.blind = [ADV_ACT.blindYou(R) !== false && D.blind[0], ADV_ACT.blindYou(R) === false, ADV_ACT.fogYou(R) === false].join();
-    advTest(50, 25); const R2 = advCtx(); R2.fog(0);
-    out.blindAfterFog = ADV_ACT.blindYou(R2) === false && !D.blind[0];
-    D.tokens = [2, 0]; ADV_ACT.swapTokens(R2); out.swap = D.tokens.join(':');
-    D.tokens = [1, 1]; out.swapEqual = ADV_ACT.swapTokens(R2) === false;
-    ADV_ACT.giveBoth(R2); out.both = D.tokens.join(':');
-    D.tokens = [1, 1]; ADV_ACT.burnMe(R2); out.burnMe = D.tokens.join(':') + ' ' + (ADV_ACT.burnMe(R2) === false);
-    ADV_ACT.knowDir(R2, { guess: 10 });
-    const cand = botCandidates([], 1, { know: D.know[1] }, false);
-    out.knowDir = D.know[1].gt === 10 && !cand.slice(0, 10 - RANGE_MIN + 1).some(Boolean) && cand[25 - RANGE_MIN] === 1;
-    // Растёт вверх: ближайшее возможное выше своего прошлого; любит семёрки: число с 7
-    advTest(50, 40); D.cur = 1; duelPlay(12); stopBot();
-    const c2 = botCandidates(history.map(h => ({ guess: h.guess, labelIndex: h.meta.labelIndex, p: h.p })), 1, {}, false);
-    const up = ADV_PICKS.up(advCtx(), c2, 30);
-    out.up = up > 12 && c2[up - RANGE_MIN] === 1 && ![...Array(up - 13).keys()].some(i => c2[13 + i - RANGE_MIN]);
-    const c3 = new Array(RANGE_MAX - RANGE_MIN + 1).fill(1);
-    out.lucky = String(ADV_PICKS.lucky(advCtx(), c3, 30));
-    quitToMenu();
-    return out;
-  });
-  check('новые действия: слепота (не вместе с туманом), обмен «⚡», всем по «⚡», свой «⚡» — роняет',
-    acts.blind === 'true,true,true' && acts.blindAfterFog && acts.swap === '0:2' && acts.swapEqual && acts.both === '2:2' &&
-    acts.burnMe === '1:0 true', JSON.stringify(acts));
-  check('сам узнаёт «больше/меньше» — и бот этим пользуется', acts.knowDir === true, JSON.stringify(acts));
-  check('манеры хода: «растёт вверх» — ближайшее возможное выше, «любит семёрки» — число с 7', acts.up === true && /7/.test(acts.lucky),
-    JSON.stringify(acts));
-
-  // Математика с 36-го мира: делится ли на 3 и на 5, цифра десятков, последняя
-  // цифра — по модулю числа (у −47 те же цифры, что у 47). tell… — вам словами,
-  // know… — себе, и бот этим пользуется. Медоед не боится заморозки и броска
-  const math = await page.evaluate(() => {
-    const out = {};
-    advTest(60, -47);   // мир 7: числа от −50 до 50
-    const R = advCtx();
-    out.words = ['tellDiv3', 'tellDiv5', 'tellTens', 'tellUnits'].map(a => ADV_ACT[a](R).k).join(' | ');
-    const k0 = D.know[0];
-    out.you = [k0.div3, k0.div5, k0.tens, k0.units].join();
-    ['knowDiv3', 'knowDiv5', 'knowTens', 'knowUnits'].forEach(a => ADV_ACT[a](R));
-    const k1 = D.know[1];
-    out.me = [k1.div3, k1.div5, k1.tens, k1.units].join();
-    const cand = botCandidates([], 1, { know: D.know[1] }, false);
-    out.cand = Array.from(cand).map((c, i) => c ? i + RANGE_MIN : null).filter(v => v !== null).join();
-    advTest(60, 30); const R2 = advCtx();
-    out.round = ['tellDiv3', 'tellDiv5', 'tellTens', 'tellUnits'].map(a => ADV_ACT[a](R2).k).join(' | ');
-    // Медоед: «Заморозка» и «Шальной бросок» на него не действуют, туман — действует
-    const badger = 50 + ADV_HEROES.findIndex(h => h.immune && h.immune.indexOf('lava') >= 0);
-    out.badgerN = badger;
-    if (badger >= 50 && badger < ADV_TOTAL) {
-      advTest(badger, 100); applyBonus('freeze', 0); applyBonus('lava', 0); applyBonus('fog', 0);
-      out.badger = { skip: D.skip[1], lava: D.autoLava[1], fog: D.fog[1] };
-    }
-    advTest(50, 25); applyBonus('lava', 0);
-    out.plainLava = D.autoLava[1];
-    quitToMenu();
-    return out;
-  });
-  check('математика: подсказки словами и по модулю числа (−47 — как 47)',
-    math.words === 'не делится на 3 | не делится на 5 | цифра десятков — 4 | последняя цифра — 7' &&
-    math.you === 'false,false,4,7' && math.round === 'делится на 3 | делится на 5 | цифра десятков — 3 | последняя цифра — 0',
-    JSON.stringify(math));
-  check('математика: сам узнал — бот выбирает только из подходящих (−47 и 47)', math.me === 'false,false,4,7' && math.cand === '-47,47',
-    JSON.stringify(math));
-  check('Медоед: заморозка и шальной бросок не действуют, туман — действует; у других бросок срабатывает',
-    !!math.badger && math.badger.skip === false && math.badger.lava === false && math.badger.fog === true && math.plainLava === true,
-    JSON.stringify(math));
 
   // Загаданное число правила не трогают, и ни одно правило не роняет игру
   const same = await page.evaluate(() => {
@@ -8489,7 +8412,7 @@ async function testAdvWorlds(browser) {
     quitToMenu();
     return ok;
   });
-  check('герои 51–150: правила не меняют загаданное число', same);
+  check('герои 51–100: правила не меняют загаданное число', same);
 
   // Тексты — отдельным файлом на язык: всё на месте, {k} — там, где правило говорит
   const packs = await page.evaluate(async () => {
@@ -8499,9 +8422,8 @@ async function testAdvWorlds(browser) {
       await advLoadPack(l);
       const P = ADV_PACKS[l], bad = [];
       if (!P) { out.push(l + ':нет'); continue; }
-      // Тексты могут быть готовы раньше портретов: героев в файле — не меньше, чем открыто
-      if (P.worlds.length < ADV_WORLDS.length - 5 || P.worlds.length * 10 !== P.names.length || P.worlds.some(w => !w)) bad.push('worlds');
-      if (P.names.length < ADV_TOTAL - 50 || P.names.length > ADV_HEROES.length ||
+      if (P.worlds.length !== ADV_WORLDS.length - 5 || P.worlds.length * 10 !== P.names.length || P.worlds.some(w => !w)) bad.push('worlds');
+      if (P.names.length !== ADV_HEROES.length ||
           new Set(i18n[l].adv.names.concat(P.names)).size !== 50 + P.names.length) bad.push('names');
       if (P.cast.length !== P.names.length) bad.push('cast');
       P.cast.forEach((c, i) => {
@@ -8516,7 +8438,7 @@ async function testAdvWorlds(browser) {
     }
     return out;
   });
-  check('тексты героев 51–500 на 7 языках — полные, имена не повторяются', packs.every(x => /:ok$/.test(x)), packs.join(' '));
+  check('тексты героев 51–100 на 7 языках — полные, имена не повторяются', packs.every(x => /:ok$/.test(x)), packs.join(' '));
   await done(page);
 
   // Файл текстов грузится, только когда нужен, и только на своём языке
@@ -9492,9 +9414,9 @@ async function testStage(browser) {
 
   // Меню: гость Приключения видит, сколько соперников, игрок — кто следующий
   const adv0 = await page.evaluate(() => { localStorage.removeItem(advKey()); renderModeInfo(); return document.getElementById('tAdvInfo').textContent; });
-  check('карточка Приключения у новичка — «500 соперников»', adv0 === '500 соперников' && await page.evaluate(() => ADV_TOTAL) === 500, adv0);
+  check('карточка Приключения у новичка — «100 соперников»', adv0 === '100 соперников' && await page.evaluate(() => ADV_TOTAL) === 100, adv0);
   await allTexts(page);
-  const counts = await page.evaluate(() => LANGS.map(l => l.id + (/500/.test(i18n[l.id].tut.menuSub.adv) ? '' : ' НЕТ')).join());
+  const counts = await page.evaluate(() => LANGS.map(l => l.id + (/\b100\b/.test(i18n[l.id].tut.menuSub.adv) ? '' : ' НЕТ')).join());
   check('и на всех языках — столько, сколько есть', counts === LANGS7.join(), counts);
   const adv1 = await page.evaluate(() => { advRemember(6); renderModeInfo();
     return { t: document.getElementById('tAdvInfo').textContent, bar: document.querySelector('#advBar i').style.width, name: advName(6), meta: document.getElementById('tAdvMeta').textContent,
@@ -9507,7 +9429,7 @@ async function testStage(browser) {
 
   // Фон есть у каждого мира
   const sc = await page.evaluate(() => ADV_WORLDS.filter(w => !SCENES[w.key]).map(w => w.key).join());
-  check('у каждого из 50 миров — свой фон', sc === '' && await page.evaluate(() => new Set(ADV_WORLDS.map(w => sceneUrl(w.key, 'stage'))).size) === 50, sc);
+  check('у каждого из 10 миров — свой фон', sc === '' && await page.evaluate(() => new Set(ADV_WORLDS.map(w => sceneUrl(w.key, 'stage'))).size) === 10, sc);
 
   // Бой: соперник на сцене, клавиатура телефона не открывается — кнопки свои
   // Карточка «Новый бонус» выходит при первой встрече с бонусом — здесь она мешала бы нажимать

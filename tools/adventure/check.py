@@ -1,12 +1,12 @@
-# Проверка файла текстов партии: python3 -I tools/adventure/check.py <партия> <язык>
+# Проверка текстов миров 6–10: python3 -I tools/adventure/check.py <язык>
 import re, sys, json, os
-b, lang = int(sys.argv[1]), sys.argv[2]
+lang = sys.argv[1]
 here = os.path.dirname(os.path.abspath(__file__))
 def load(f):
     g = {}; exec(open(os.path.join(here, f), encoding='utf-8').read(), g); return g
-S = load('spec%d.py' % b)['S']
-T = load('t%d_%s.py' % (b, lang))
-TELL = {'tellDir', 'tellParity', 'tellHalf', 'tellDiv3', 'tellDiv5', 'tellTens', 'tellUnits'}
+S = load('spec.py')['S']
+T = load('t_%s.py' % lang)
+TELL = {'tellDir', 'tellParity', 'tellHalf'}
 bad = []
 for i, (s, h) in enumerate(zip(S, T['H'])):
     keys = ['n', 'a1t', 'a1d', 'a2t', 'a2d', 'hi', 'a1', 'a2', 'luck', 'worry', 'win', 'lose'] if s.get('boss') else ['n', 't', 'd', 'hi', 'rule', 'luck', 'worry', 'win', 'lose']
@@ -22,18 +22,15 @@ for i, h in enumerate(T['H']):
         x = v.replace('{k}', '')
         if re.search(ALIEN[lang], x): bad.append((i, k, 'чужие буквы или знаки', v))
         if lang == 'es' and (v.count('¡') != v.count('!') or v.count('¿') != v.count('?')): bad.append((i, k, '¡! ¿?', v))
-# Прозвища: не повторяются среди всех героев этого языка (вместе с прошлыми партиями и первыми 50)
+# Прозвища: не повторяются среди всех героев этого языка (вместе с первыми 50)
 names = [h['n'] for h in T['H']]
-prev = []
-for pb in range(1, b):
-    prev += [h['n'] for h in load('t%d_%s.py' % (pb, lang))['H']]
 root = os.path.join(here, '..', '..')
 f50 = os.path.join(root, 'js/i18n-%s.js' % lang)
 first = []
 if os.path.exists(f50):
     src = open(f50, encoding='utf-8').read(); j = src.index('adv: {')
     first = json.JSONDecoder().raw_decode(src[j + 5:])[0]['names']
-allnames = first + prev + names
+allnames = first + names
 # Прозвище: по-английски — до «the», по-китайски имя цельное, в остальных — после названия зверя
 nick = (lambda n: (re.match(r'^(.*?) the ', n) or [None, ''])[1]) if lang == 'en' else (lambda n: '') if lang == 'zh' else (lambda n: ' '.join(n.split(' ')[1:]))
 seen = {}

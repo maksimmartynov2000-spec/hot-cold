@@ -35,10 +35,8 @@ body.on-game { background: var(--panel); }
 .air-dust i { background: #fff3c4; opacity: 0.6; width: 4px; height: 4px; }
 .air-cloud i { display: none; }
 .air-snow i { background: #fff; animation-name: airFall; animation-direction: normal; animation-timing-function: linear; }
-.air-leaf i, .air-petal i, .air-conf i { animation-name: airFall; animation-direction: normal; animation-timing-function: linear; border-radius: 80% 0; width: 9px; height: 9px; background: #ffd166; }
+.air-leaf i, .air-petal i { animation-name: airFall; animation-direction: normal; animation-timing-function: linear; border-radius: 80% 0; width: 9px; height: 9px; background: #ffd166; }
 .air-petal i { background: #ffc2de; }
-.air-conf i { border-radius: 2px; background: #ff8ac0; }
-.air-conf i:nth-child(3n) { background: #7dd3fc; } .air-conf i:nth-child(3n + 1) { background: #ffe27a; }
 .air-ember i { background: #ff9a3d; box-shadow: 0 0 8px 1px #ff7a2c; width: 4px; height: 4px; animation-name: airRise; animation-direction: normal; animation-timing-function: linear; }
 .air-bub i { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.6); width: 10px; height: 10px; animation-name: airRise; animation-direction: normal; animation-timing-function: linear; }
 
