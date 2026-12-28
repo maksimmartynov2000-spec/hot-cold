@@ -5,6 +5,8 @@ import json, struct, sys, os
 import numpy as np
 
 V = lambda *a: np.array(a, dtype=np.float64)
+LOD = float(os.environ.get('TOY_LOD', 1))      # крупнее клетка — легче модель: для мелких карточек и быстрого старта
+few = lambda n: n if LOD == 1 else max(6, int(round(n / LOD ** .8)))
 
 def ell(p, c, r):
     q = (p - c) / r; k0 = np.sqrt((q * q).sum(-1)); k1 = np.sqrt(((q / r) ** 2).sum(-1))
@@ -42,7 +44,7 @@ def grad(f, p, e=2e-3):
 
 def mesh(f, lo, hi, h):
     """Сетка «surface nets»: по точке на клетку, через которую проходит поверхность"""
-    n = np.ceil((np.array(hi) - lo) / h).astype(int) + 1; ax = [lo[i] + h * np.arange(n[i]) for i in range(3)]
+    h = h * LOD; n = np.ceil((np.array(hi) - lo) / h).astype(int) + 1; ax = [lo[i] + h * np.arange(n[i]) for i in range(3)]
     P = np.stack(np.meshgrid(*ax, indexing='ij'), -1); D = np.concatenate([f(P[i:i + 8]) for i in range(0, n[0], 8)])
     S = D < 0; m = n - 1; cnt = np.zeros(m, int); pos = np.zeros((*m, 3))
     E = [((i, j, k), a) for a in range(3) for i in (0, 1) for j in (0, 1) for k in (0, 1) if (i, j, k)[a] == 0]
@@ -77,7 +79,7 @@ def shade(f, v, n, reach=.34):
 
 # Готовые куски: шар, кольцо, трубка — нормали точные
 def sphere(c, r, nu=36, nv=24):
-    u = np.linspace(0, 2 * np.pi, nu + 1); w = np.linspace(0, np.pi, nv + 1); U, W = np.meshgrid(u, w); d = np.stack([np.sin(W) * np.sin(U), np.cos(W), np.sin(W) * np.cos(U)], -1).reshape(-1, 3)
+    nu, nv = few(nu), few(nv); u = np.linspace(0, 2 * np.pi, nu + 1); w = np.linspace(0, np.pi, nv + 1); U, W = np.meshgrid(u, w); d = np.stack([np.sin(W) * np.sin(U), np.cos(W), np.sin(W) * np.cos(U)], -1).reshape(-1, 3)
     n = d / np.array(r); n /= np.linalg.norm(n, axis=-1, keepdims=True); return d * r + c, n, grid(nu, nv), d
 def grid(nu, nv, flip=False):
     a = (np.arange(nv)[:, None] * (nu + 1) + np.arange(nu)).ravel(); b = a + 1; c = a + nu + 1; d = c + 1
@@ -89,18 +91,18 @@ def tube(pts, r, nu=10, closed=False):
     B = np.cross(T, N); a = np.linspace(0, 2 * np.pi, nu + 1); R = np.broadcast_to(np.asarray(r, float), (m,)); n = np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None]
     v = P[:, None] + n * R[:, None, None]
     if closed: v = np.concatenate([v, v[:1]]); n = np.concatenate([n, n[:1]]); m += 1
-    return v.reshape(-1, 3), n.reshape(-1, 3), grid(nu, m - 1)
+    return v.reshape(-1, 3), n.reshape(-1, 3), grid(nu, m - 1)[:, ::-1]
 
 class Toy:
     """Копит куски сетки и пишет их одним файлом: 20 байт на вершину"""
     def __init__(s): s.p, s.n, s.ao, s.m, s.b, s.mat, s.t, s.c = [], [], [], [], [], [], [], 0
     def add(s, v, n, t, mat, bones, ao=None, masks=None, fur=None):
         k = len(v); b0, b1, w = (np.full(k, x) if np.isscalar(x) else x for x in bones); s.p.append(v); s.n.append(n); s.ao.append(np.ones(k) if ao is None else ao)
-        s.m.append(np.zeros((k, 4)) if masks is None else masks); s.b.append(np.stack([b0, b1, w * 255, (np.zeros(k) if fur is None else fur) * 255], -1)); s.mat.append(np.full(k, mat)); s.t.append(t + s.c); s.c += k
+        s.m.append(np.zeros((k, 4)) if masks is None else np.broadcast_to(masks, (k, 4))); s.b.append(np.stack([b0, b1, w * 255, (np.zeros(k) if fur is None else fur) * 255], -1)); s.mat.append(np.full(k, mat)); s.t.append(t + s.c); s.c += k
     def save(s, name, meta):
-        p, n, ao, m, b, mat, t = (np.concatenate(x) for x in (s.p, s.n, s.ao, s.m, s.b, s.mat, s.t)); k = len(p); sc = 2.2
+        p, n, ao, m, b, mat, t = (np.concatenate(x) for x in (s.p, s.n, s.ao, s.m, s.b, s.mat, s.t)); k = len(p); sc = max(2.2, float(np.abs(p).max()) * 1.001)
         # Порядок треугольников — по материалу: мех рисуется отдельно, стёкла последними
-        o = np.argsort(mat[t[:, 0]], kind='stable'); t = t[o]; mt = mat[t[:, 0]]; ranges = {int(x): [int(np.argmax(mt == x)) * 3, int((mt == x).sum()) * 3] for x in np.unique(mt)}
+        o = np.argsort(mat[t[:, 0]] % 16, kind='stable'); t = t[o]; mt = mat[t[:, 0]] % 16; ranges = {int(x): [int(np.argmax(mt == x)) * 3, int((mt == x).sum()) * 3] for x in np.unique(mt)}
         buf = np.zeros(k, dtype=[('p', '<i2', 4), ('n', 'i1', 4), ('m', 'i1', 4), ('b', 'u1', 4)]); buf['p'][:, :3] = np.round(p / sc * 32767); buf['p'][:, 3] = mat
         buf['n'][:, :3] = np.round(n * 127); buf['n'][:, 3] = np.round(ao * 127); buf['m'] = np.round(np.clip(m, -1, 1) * 127); buf['b'] = np.clip(np.round(b), 0, 255)
         here = os.path.dirname(os.path.abspath(__file__)); big = k > 65535

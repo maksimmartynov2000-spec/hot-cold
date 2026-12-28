@@ -123,6 +123,8 @@ function runSplash() {
   if (typeof PETS !== 'undefined' && typeof petImg === 'function') PETS.forEach(k => pics.push(petImg(k, 'idle')));
   if (typeof SHOP_ITEMS !== 'undefined' && typeof iconFile === 'function') SHOP_ITEMS.filter(i => i.kind === 'icon').forEach(i => pics.push(iconFile(i.code)));
   later(Promise.all(pics.map(pic)));
+  // Модели питомцев — тоже заранее, но заставку они не держат: пока едут, видны картинки
+  if (typeof PETS !== 'undefined' && typeof PetLive !== 'undefined') PETS.forEach(k => PetLive.warm(k));
   const auth = typeof runAuth === 'function' && runAuth() && typeof sb !== 'undefined' && !!sb;
   const imgsReady = () => [...document.querySelectorAll('#screenMode img, #petCard img')].filter(i => i.offsetParent).every(i => i.complete);
   const dataReady = () => !auth || ((typeof onlineInfoAt === 'undefined' || onlineInfoAt) && (typeof shopWalletAt === 'undefined' || shopWalletAt) &&

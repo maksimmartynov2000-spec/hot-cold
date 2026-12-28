@@ -1,13 +1,13 @@
 // ================= ПИТОМЦЫ =================
-// Шесть героев Приключения: Барсук Очкарик и Филин Монокль из Волшебного леса,
+// Восемь героев Приключения: Барсук Очкарик и Филин Монокль из Волшебного леса,
 // Тукан Панама и Хамелеон Очки из Джунглей, Краб Матрос и Пингвин Капитан из
-// Морской глубины. Питомец — картинка (icons/pets/<питомец>_<вид>.webp,
-// нарезка листов нейросети, миграция 065): шесть эмоций и шесть обликов у
-// каждого, а у облика — свои пять эмоций (их перекрашивает по паре картинок
-// tools/pets/skins.py). Реакция — картинка эмоции плюс движение классом
-// r-<имя> и частицы поверх. Живым — дыхание, моргание, хвост, лава — его
-// делает js/petlive.js поверх этой же картинки. Ауры — SVG из js/pet-art.js (собирает tools/pets/pets.py) позади
-// и перед картинкой, анимации — в styles.css.
+// Морской глубины, Дракон Пилот и Креветка Ныряльщица. Питомец — объёмная
+// модель (js/toy.js, показывает js/petlive.js), а под ней — её же снимок
+// icons/pets/<питомец>_<вид>.webp: шесть эмоций, обычный вид и шесть обликов.
+// Снимок виден, пока модель едет, и на телефоне, который моделей не тянет.
+// Реакция — эмоция плюс движение (классом r-<имя> — для снимка) и частицы
+// поверх. Ауры — SVG из js/pet-art.js (собирает tools/pets/pets.py) позади
+// и перед питомцем, анимации — в styles.css.
 // Что у игрока (питомец, наряд каждого питомца, опыт, градусник, эффект победы,
 // товары дня) — из базы одним запросом my_look. Питомцев, облики и ауры
 // покупают в магазине; звёздный облик открывается на 10-м уровне.
@@ -72,14 +72,15 @@ function petHtml(kind, opts) {
     '<span class="pet-body"><img class="pet-img" src="' + petImg(kind, 'idle', skin) + '" alt="" draggable="false"></span>' +
     svg(front, 'pa-front') + '<span class="pet-fx" aria-hidden="true"></span></span>';
 }
-// Картинки эмоций своего питомца — заранее в кеш, чтобы первая реакция не
-// ждала сети (дальше их держит service worker)
+// Подробная модель и картинки эмоций своего питомца — заранее, чтобы первая реакция
+// не ждала сети (дальше их держит service worker)
 const petWarmed = {};
 function petWarm(kind, skin) {
   if (skin === undefined && kind) skin = petSkinOn(kind);
   const key = kind + '/' + (skin || '');
   if (!kind || petWarmed[key] || typeof Image === 'undefined') return;
   petWarmed[key] = true;
+  if (typeof PetLive !== 'undefined') PetLive.warm(kind, true);
   PET_STATES.forEach(s => { const im = new Image(); im.src = petImg(kind, s, skin); });
 }
 
@@ -320,10 +321,14 @@ function renderPetCard() {
   const nextText = next ? P.cardNext.replace('{n}', next.lv).replace('{what}', P.tricks[next.code])
     : L.lv < PET_STAR_LV ? P.cardNext.replace('{n}', PET_STAR_LV).replace('{what}', P.star) : P.maxLevel;
   box.className = 'pet-card';
+  // Обновились опыт или кошелёк, а питомец тот же — его самого не перерисовываем: трюк не обрывается
+  const key = [kind, petSkinOn(kind)].concat(petAurasOn(kind)).join('/'), same = box._pet === key && box.querySelector('.pc-pet');
+  box._pet = key;
   box.innerHTML = '<span class="pc-pet">' + myPetHtml(kind) + '</span>' +
     '<span class="pc-text"><b>' + escapeHtml(petName(kind)) + ' <small>' + escapeHtml(P.level.replace('{n}', L.lv)) + '</small></b>' +
     '<span class="pc-bar"><i style="width:' + (L.need ? Math.round(100 * L.xp / L.need) : 100) + '%"></i></span>' +
     '<span class="pc-next">' + escapeHtml(nextText) + '</span></span><span class="m-go">›</span>';
+  if (same) box.querySelector('.pc-pet').replaceWith(same);
   box.onclick = e => {
     // Нажали на самого питомца — сальто; на карточку — открылся его экран
     if (e.target.closest('.pc-pet')) { petReact(box.querySelector('.pc-pet'), 'flip'); return; }

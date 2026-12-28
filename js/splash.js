@@ -204,10 +204,11 @@ fitGap(); addEventListener('resize', fitGap);
 
   // ---------- питомцы ----------
   const PL = typeof PetLive !== 'undefined' ? PetLive : null, acts = {}, plain = {};
-  const need = (kind, skin, st) => { if (PL) PL.image(PL.file(kind, skin, st)); };
+  // Модель питомца и картинка на случай, если модель не успеет или телефон её не тянет
+  const need = (kind, skin, st) => { if (PL) { PL.warm(kind); PL.image(PL.file(kind, skin, st)); } }, WINGS = { owl: 1, toucan: 1, dragon: 1 };
   // id — чтобы одно и то же лицо жило своей жизнью: моргало и меняло эмоции
   function pet(id, kind, skin, st, t, x, y, ww, o) {
-    o = Object.assign({ every: beat }, o); const a = o.a === undefined ? 1 : o.a; if (a <= 0 || !PL) return;
+    o = Object.assign({ every: beat, fly: o && o.wave > 1 && WINGS[kind] ? 1 : 0 }, o); const a = o.a === undefined ? 1 : o.a; if (a <= 0 || !PL) return;
     if (o.shadow !== 0) { const s = o.shadow === undefined ? 1 : o.shadow, sy = o.ground === undefined ? y : o.ground; c.globalAlpha = .34 * s * a; ell(c, x, sy + ww * .005, ww * .3 * (.6 + .4 * s), ww * .045, '#07051f'); c.globalAlpha = 1; }
     let A = acts[id]; if (!A) { A = acts[id] = PL.actor(kind, skin, st); A.seed = rnd(id.length * 7 + id.charCodeAt(0)) * 40; }
     if (A.skin !== skin) { A.skin = skin; }
@@ -215,7 +216,7 @@ fitGap(); addEventListener('resize', fitGap);
     c.save(); c.globalAlpha = a;
     if (!PL.draw(c, A, now, x, y, ww, o)) {            // нет WebGL: просто картинка, покачивается
       const f = PL.file(kind, skin, st), im = plain[f] || (plain[f] = PL.image(f));
-      if (im && im.complete && im.naturalWidth) { c.translate(x, y); if (o.turn) c.rotate(o.turn); if (o.flip) c.scale(-1, 1); const b = sin(now * 2.2) * .012; c.scale((o.sx || 1) * (1 + b), (o.sy || 1) * (1 - b)); c.drawImage(im, -ww / 2, -ww * 465 / 480, ww, ww); }
+      if (im && im.complete && im.naturalWidth) { c.translate(x, y); if (o.turn) c.rotate(o.turn); if (o.rot) c.rotate(o.rot); if (o.flip) c.scale(-1, 1); const b = sin(now * 2.2) * .012; c.scale((o.sx || 1) * (1 + b), (o.sy || 1) * (1 - b)); c.drawImage(im, -ww / 2, -ww * 465 / 480, ww, ww); }
     }
     c.restore();
   }

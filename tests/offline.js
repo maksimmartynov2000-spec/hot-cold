@@ -192,6 +192,10 @@ async function updates(browser) {
   // когда нужна, и без сети берётся из кеша
   check('без сети библиотека QR-кода на месте', await page.evaluate(() => loadQrLib().then(() => typeof qrcode === 'function')));
   check('supabase-js — из кеша, без CDN', await page.evaluate(() => caches.match(ownUrl('./vendor/supabase.js')).then(r => !!r)));
+  const toyV = f => (/TOY_V = '([0-9a-f]+)'/.exec(fs.readFileSync(path.join(ROOT, f), 'utf8')) || [])[1];
+  check('отметка моделей питомцев в игре и в sw.js одна', !!toyV('sw.js') && toyV('sw.js') === toyV('js/petlive.js'), toyV('sw.js') + ' ' + toyV('js/petlive.js'));
+  const toys = await page.evaluate(async () => { const no = []; for (const k of PETS) { await PetLive.warm(k); if (!PetLive.render(PetLive.actor(k), 1, 64)) no.push(k); } return no.join(); });
+  check('без сети все восемь питомцев объёмные', toys === '', toys);
   check('без сети видны все четыре режима', (await page.locator('#screenMode .mode-btn:not(.hidden)').count()) === 4);
 
   // «Друзья» — то, чему сеть нужна по существу: должны сказать об этом
