@@ -6,7 +6,7 @@
 // (ниже). CACHE — остальное: картинки, шрифты, manifest. Версию CACHE поднимаем,
 // когда меняется что-то из CORE: старое отдаётся сразу, и без смены имени
 // телефон продолжил бы брать прежний manifest
-const CACHE = 'hot-cold-v73';
+const CACHE = 'hot-cold-v74';
 const CODE = 'hot-cold-code';
 
 // Отметка моделей питомцев — та же, что в js/petlive.js; ставит tools/toys/game.py
