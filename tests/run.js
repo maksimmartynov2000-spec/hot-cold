@@ -8183,6 +8183,89 @@ async function testAdvRules(browser) {
 
 // Приключение, миры 6–10: герои — записи в ADV_HEROES, тексты — отдельными
 // файлами на язык, новый мир открывают босс прошлого и 20 ⭐ в нём
+// Финал Приключения (js/finale.js): праздник, вершина на карте, корона
+async function testFinale(browser) {
+  console.log('\nФинал Приключения');
+  const PET = { pet: 'penguin', gear: {}, xp: { penguin: 400 }, thermo: null, winfx: null, dealsLeft: 3600, deals: [] };
+  const own = () => { window.__online = { day: '2026-12-28', played: true, chestOpened: true, chest: null, streak: 1, bestStreak: 1, freezeLeft: true, season: '2026-12', xp: 40, levelXp: 100, maxLevel: 30, seasonLeft: 86400,
+    playXp: 0, playXpCap: 150, rewards: [], streakRewards: [], owned: [{ kind: 'pet', code: 'penguin' }], frame: null, title: null, weekend: null }; return loadOnlineInfo(); };
+  const state = page => page.evaluate(() => { const f = document.getElementById('finale'), q = s => f && f.querySelector(s), txt = s => q(s) ? q(s).textContent : null; return { on: !!f, end: !!f && f.classList.contains('end'),
+    bosses: f ? f.querySelectorAll('.fin-boss.on').length : 0, pet: q('.fin-hero .pet') ? q('.fin-hero .pet').dataset.pet : null, cup: !!q('.fin-hero.cup'), gives: txt('.fin-gives'), stars: txt('.fin-stars'), next: txt('.fin-next'),
+    seen: Object.keys(localStorage).filter(k => k.startsWith('hc_final_')).join() }; });
+
+  let page = await newGame(browser, { user: 'Максим' });
+  await page.evaluate(async ([look, fn]) => { window.__look = look; await eval('(' + fn + ')()'); await loadLook(); localStorage.setItem(advKey(), '99'); localStorage.setItem(advStarsKey(), '2'.repeat(99)); BOT_SPEED = 1000; openAdventure(); }, [PET, own.toString()]);
+  const before = await page.evaluate(() => ({ first: document.querySelector('#advMap').firstElementChild.className, left: document.querySelector('.as-left').textContent, go: !!document.querySelector('.as-go'),
+    chip: document.getElementById('accountFace').classList.contains('champ') }));
+  check('вершина — над последним миром, видно, сколько осталось; короны ещё нет', before.first === 'adv-summit' && before.left === 'Осталось соперников: 1' && !before.go && !before.chip, JSON.stringify(before));
+  // Победа над сотым: сначала итог партии, через пару секунд — праздник сам
+  await page.evaluate(() => { startAdventure(99); stopBot(); while (!D.matchOver) { D.cur = 0; duelPlay(secret); if (!D.matchOver) { nextRound(); stopBot(); } } });
+  await page.waitForTimeout(700);
+  const res = await state(page);
+  check('сразу после победы — итог партии, праздник его не закрывает', !res.on && await page.evaluate(() => /Приключение пройдено/.test(document.querySelector('#resultBox .adv-line').textContent)), JSON.stringify(res));
+  await page.waitForSelector('#finale', { timeout: 5000 });
+  await page.waitForTimeout(1500);
+  const mid = await state(page);
+  check('боссы выходят по одному', !mid.end && mid.bosses > 0 && mid.bosses < 10, JSON.stringify(mid));
+  // Касание — сразу к концу, но не закрывает
+  await page.mouse.click(30, 60);
+  await page.waitForTimeout(500);
+  const end = await state(page);
+  check('касание — сразу к концу: все десять боссов, питомец, корона, звёзды и что дальше', end.on && end.end && end.bosses === 10 && end.pet === 'penguin' && !end.cup &&
+    end.gives === 'Громовая Птица отдаёт вам корону!' && /200 \/ 300/.test(end.stars) && /переиграйте соперников на сложности выше/.test(end.next) && /на вашей иконке/.test(end.next) && end.seen === 'hc_final_максим', JSON.stringify(end));
+  await page.mouse.click(30, 60);
+  check('случайное касание после конца праздник не закрывает', (await state(page)).on);
+  await page.click('.fin-ok');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { quitToMenu(); });
+  await page.waitForTimeout(900);
+  const after = await page.evaluate(() => { const o = { again: (document.querySelector('.as-go') || {}).textContent, map: screen, due: finaleDue, on: !!document.getElementById('finale'), chip: document.getElementById('accountFace').classList.contains('champ') };
+    showScreen('mode'); renderModeInfo(); o.menu = document.getElementById('tAdvInfo').textContent; o.card = !!document.querySelector('.mode-btn.champ'); return o; });
+  check('второй раз сам не приходит; на вершине — кнопка, в меню и на вкладке — корона', !after.on && !after.due && after.map === 'adventure' && after.again === 'Показать праздник' && after.chip && after.card && after.menu === 'Пройдено целиком!', JSON.stringify(after));
+  await page.click('#accountChip');
+  await page.waitForTimeout(400);
+  check('на иконке в профиле — корона', await page.evaluate(() => document.querySelectorAll('#pfAvatar .pf-crown').length === 1));
+  await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => m.classList.add('hidden')); openAdventure(); });
+  await page.click('.as-go');
+  await page.waitForTimeout(200);
+  check('с вершины праздник можно посмотреть ещё раз', (await state(page)).on);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  const key = (await state(page)).end;
+  await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+  check('с клавиатуры: клавиша — к концу, ещё одна — закрыть', key && !(await state(page)).on);
+  // Друг, который прошёл всё, — с короной в окне достижений; кто не прошёл — без
+  const friend = await page.evaluate(async () => { const out = []; for (const done of [100, 40]) { window.__friendAdv = { done, stars: '2'.repeat(done), total: done * 2 }; await openFriendAch('Аня'); await new Promise(q => setTimeout(q, 150)); const l = document.getElementById('achAdv'); out.push(!l.classList.contains('hidden') + ':' + l.classList.contains('champ')); } return out.join(); });
+  check('в достижениях друга корона — только у того, кто прошёл всё', friend === 'true:true,true:false', friend);
+  await done(page);
+
+  // Кто прошёл всё раньше: праздник один раз при запуске, без него — пока не всё пройдено
+  for (const [name, n, want, seen] of [['прошёл раньше', 100, true], ['ещё в пути', 99, false], ['праздник уже был', 100, false, true]]) {
+    const context = await browser.newContext({ viewport: PHONE });
+    page = await context.newPage();
+    page.on('pageerror', e => check('без ошибок JS', false, e.message));
+    await applyStub(page, { user: 'Максим' });
+    await page.addInitScript(([n, seen]) => { localStorage.setItem('hc_adv_максим', String(n)); localStorage.setItem('hc_advs_максим', '3'.repeat(n)); if (seen) localStorage.setItem('hc_final_максим', '1'); }, [n, seen]);
+    await page.goto(GAME_URL);
+    await page.waitForTimeout(7500);
+    const s = await state(page);
+    check('запуск: ' + name + ' — ' + (want ? 'праздник' : 'праздника нет'), s.on === want && (!want || (s.cup && /300 \/ 300/.test(s.stars) && /^Все звёзды собраны/.test(s.next))), JSON.stringify(s));
+    await done(page);
+  }
+
+  // Гость — без строки про иконку: профиля у него нет. Без анимации — сразу итог
+  const calm = await browser.newContext({ viewport: PHONE, reducedMotion: 'reduce' });
+  page = await calm.newPage();
+  page.on('pageerror', e => check('без ошибок JS', false, e.message));
+  await applyStub(page, {});
+  await page.goto(GAME_URL);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { localStorage.setItem(advKey(), '100'); localStorage.setItem(advStarsKey(), '1'.repeat(100)); finaleShow(); });
+  await page.waitForTimeout(400);
+  const g = await state(page);
+  check('гость без анимации: сразу итог, кубок вместо питомца, про иконку — ни слова', g.on && g.end && g.cup && g.bosses === 10 && !/иконк/.test(g.next) && g.seen === 'hc_final_guest', JSON.stringify(g));
+  await done(page);
+}
+
 async function testAdvWorlds(browser) {
   const fs = require('fs'), path = require('path');
   console.log('\nПриключение: миры 6–10');
@@ -8331,7 +8414,7 @@ async function testAdvWorlds(browser) {
     return r;
   });
   check('прогресс за десятым миром стёрт и в телефоне, звёзды первых ста — на месте', trim.done === 100 && trim.key === '100' && trim.stars === '3'.repeat(100) &&
-    trim.total === 300 && /300 \/ 300/.test(trim.head) && trim.worlds === 10 && trim.next === 0 && trim.back === '100/100' && trim.menu === '100/100', JSON.stringify(trim));
+    trim.total === 300 && /300 \/ 300/.test(trim.head) && trim.worlds === 10 && trim.next === 0 && trim.back === '100/100' && trim.menu === 'Пройдено целиком!', JSON.stringify(trim));
   await page.evaluate(() => { localStorage.setItem(advKey(), String(ADV_TOTAL)); localStorage.setItem(advStarsKey(), '3'.repeat(ADV_TOTAL)); });
 
   // Сила: внутри пятёрки миров растёт, шестой мир — передышка
@@ -9679,6 +9762,7 @@ async function testIcons(browser) {
     await testAdvDifficulty(browser);
     await testAdvRules(browser);
     await testAdvWorlds(browser);
+    await testFinale(browser);
     await testStage(browser);
     await testIcons(browser);
   } catch (e) {

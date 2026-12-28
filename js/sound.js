@@ -184,12 +184,19 @@ const SFX = {
   boss: c => { [0, 0.28].forEach(at => sTone(c, { at, dur: 0.24, type: 'sine', f: 120, to: 48, vol: 0.4 })); sTone(c, { at: 0.6, dur: 0.9, type: 'sawtooth', f: 70, to: 110, vol: 0.09, lp: 500, vib: 0.05, rate: 9 }); },
   // Своя кнопка с цифрой: короткий мягкий щелчок
   key: c => sTone(c, { dur: 0.05, type: 'triangle', f: 620, to: 760, vol: 0.07 }),
+  // Финал Приключения: каждый босс — нота выше прежней, в конце — марш и россыпь
+  step: (c, i) => { const f = [392, 440, 494, 587, 659, 784, 880, 988, 1175, 1319][i % 10]; sTone(c, { dur: 0.2, type: 'triangle', f, vol: 0.15 }); sTone(c, { dur: 0.1, type: 'sine', f: f / 4, vol: 0.12 }); },
+  finale: c => {
+    [[0, 523, 0.16], [0.17, 523, 0.1], [0.28, 523, 0.1], [0.39, 659, 0.3], [0.72, 587, 0.16], [0.89, 659, 0.16], [1.06, 784, 0.9]].forEach(([at, f, dur]) => [1, 1.25, 1.5].forEach((k, j) => sTone(c, { at, dur, type: j ? 'triangle' : 'square', f: f * k, vol: j ? 0.07 : 0.06, lp: 2600 })));
+    [0, 0.39, 1.06].forEach(at => sTone(c, { at, dur: 0.3, type: 'sine', f: 110, to: 60, vol: 0.3 }));
+    sSparkle(c, 1.1); sSparkle(c, 1.5);
+  },
   // Новый уровень питомца: короткие фанфары
   level: c => { [392, 523, 659, 784].forEach((f, i) => sTone(c, { at: i * 0.1, dur: i === 3 ? 0.5 : 0.14, type: 'square', f, vol: 0.07, lp: 2400 })); sSparkle(c, 0.4); },
 };
-function sfx(name) {
+function sfx(name, arg) {
   const c = sndCtx();
-  if (c && SFX[name]) { try { SFX[name](c); } catch (e) {} }
+  if (c && SFX[name]) { try { SFX[name](c, arg); } catch (e) {} }
 }
 // Касание кнопок меню, вкладок и окон. На доске — нет: там у хода своя нота
 document.addEventListener('click', e => {

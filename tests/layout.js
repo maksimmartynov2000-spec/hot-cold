@@ -60,6 +60,8 @@ async function windows(browser) {
     await look('питомцы', () => { petModalTab = 'pets'; petModalKind = 'owl'; renderPetModal(); document.getElementById('petModal').classList.remove('hidden'); }, ['#pmName', '#pmGo', '#pmClose']);
     await look('соперник', () => { openAdventure(); openAdvCard(6); }, ['#acFace', '#acName', '#acDiff', '#acTokens', '#acGo', '#acBack']);
     await look('подарок', async () => { showScreen('mode'); window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); }, ['#gfTitle', '#gfOk']);
+    await look('финал', async () => { await advLoadPack(); finaleShow(); finaleEnd(); document.querySelector('.fin-title').style.animation = 'none'; }, ['.fin-title', '.fin-boss', '.fin-hero', '.fin-gives', '.fin-stars', '.fin-ok']);
+    await page.evaluate(() => finaleClose());
     check(name + ': окна помещаются, кнопки видны', bad.length === 0, bad.join('; '));
     if (h < 500) check(name + ': без планшетного увеличения', await page.evaluate(() => cssZoom()) === 1);
     await page.context().close();
@@ -154,6 +156,10 @@ async function narrow(browser) {
     await look('питомец', () => openPetModal('dragon'));
     await look('подарок', async () => { window.__gift = { code: 'recount1', coins: 480, gems: 6 }; await checkGift(); });
     await look('соперник', () => { openAdventure(); openAdvCard(6); });
+    // Финал: на узком экране всё влезает без прокрутки, имя босса — уже из второго файла текстов
+    await look('финал', async () => { await advLoadPack(); finaleShow(); finaleEnd(); });
+    const fin = await page.evaluate(() => { const f = document.getElementById('finale'), k = f.querySelector('.fin-ok').getBoundingClientRect(), o = f.scrollHeight - f.clientHeight; finaleClose(); return { o, ok: k.bottom <= innerHeight, name: ADV_PACKS[currentLang] ? 1 : 0 }; });
+    if (fin.o > 1 || !fin.ok || !fin.name) bad.push('финал не влез ' + JSON.stringify(fin));
     await look('профиль', () => document.getElementById('accountChip').click());
     await look('Испытание', () => document.querySelector('.mode-btn.run').click());
     await look('игра с другом', () => { quitToMenu(); document.querySelector('.mode-btn.duel').click(); });

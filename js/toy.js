@@ -196,12 +196,21 @@ void main(){
       const P = T.meta.pivot, tw = A.tw || [0, .12, .5]; W[b] = put(q.S, P[b], aU, turn(nU, aU, phi * tw[0]), st[0]); W[b + 1] = put(q.E, P[b + 1], aE, turn(nE, aE, phi * tw[1]), 1); W[b + 2] = put(q.E, P[b + 2], aF, turn(nF, aF, phi * tw[2]), st[1], 1 + (q.wide - 1) * .5); W[b + 3] = put(q.P, P[b + 3], aH, nH2, 1, q.wide);
     });
   }
+  function camera(o) {
+    const el = Math.atan2(CAM.up - CAM.y, CAM.z), eye = [0, CAM.up, CAM.z], ce = Math.cos(el), se = Math.sin(el), view = [1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, -ce * eye[1] + se * eye[2], -se * eye[1] - ce * eye[2], 1], pv = m4(persp(CAM.fov / (o.zoom || 1), 1, 30), view);
+    if (o.dy) for (let c = 0; c < 4; c++) pv[c * 4 + 1] += o.dy * pv[c * 4 + 3];
+    return [pv, eye];
+  }
+  // Где в кадре макушка (доли кадра) и на сколько наклонена голова: туда встаёт корона
+  function top(T, s, o) {
+    const [pv] = camera(o || {}), W = skeleton(T, s), b = T.meta.ball, at = y => { const q = pt(W[2], [b[0], y, b[2]]), v = [q[0] * s.sx, q[1] * s.sy, q[2] * s.sx, 1], c = i => pv[i] * v[0] + pv[4 + i] * v[1] + pv[8 + i] * v[2] + pv[12 + i]; return [.5 + c(0) / c(3) / 2, .5 - c(1) / c(3) / 2]; };
+    const p = at(b[1] + b[3]), q = at(b[1]); return [p[0], p[1], Math.atan2(p[0] - q[0], q[1] - p[1])];
+  }
   function render(T, s, px, o) {
     o = o || {}; init(px); const M = T.meta, W = skeleton(T, s), B = new Float32Array(96 * 4); W.forEach((m, i) => B.set(m, i * 12));
     const oy = shared ? cv.height - px : 0; gl.viewport(0, oy, px, px); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, oy, px, px); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, T.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.i); [['p', gl.SHORT, 0], ['n', gl.BYTE, 8], ['m', gl.BYTE, 12], ['b', gl.UNSIGNED_BYTE, 16]].forEach(a => { gl.enableVertexAttribArray(at[a[0]]); gl.vertexAttribPointer(at[a[0]], 4, a[1], true, 20, a[2]); });
-    const el = Math.atan2(CAM.up - CAM.y, CAM.z), eye = [0, CAM.up, CAM.z], ce = Math.cos(el), se = Math.sin(el), view = [1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, -ce * eye[1] + se * eye[2], -se * eye[1] - ce * eye[2], 1], pv = m4(persp(CAM.fov / (o.zoom || 1), 1, 30), view);
-    if (o.dy) for (let c = 0; c < 4; c++) pv[c * 4 + 1] += o.dy * pv[c * 4 + 3];
+    const [pv, eye] = camera(o);
     const hp = M.ball, h = W[2], hc = [0, 1, 2].map(i => h[i * 4] * hp[0] + h[i * 4 + 1] * hp[1] + h[i * 4 + 2] * hp[2] + h[i * 4 + 3]);
     s.spot = {}; for (const k in M.spots || {}) { const q = pt(W[2], M.spots[k]), v = [q[0] * s.sx, q[1] * s.sy, q[2] * s.sx, 1], c = i => pv[i] * v[0] + pv[4 + i] * v[1] + pv[8 + i] * v[2] + pv[12 + i]; s.spot[k] = [.5 + c(0) / c(3) / 2, .5 - c(1) / c(3) / 2]; }
     gl.uniform4fv(loc.B, B); gl.uniformMatrix4fv(loc.M, false, pv); gl.uniform1f(loc.S, T.meta.scale); gl.uniform4f(loc.squash, s.sx, s.sy, 0, 0); gl.uniform3f(loc.cam, eye[0], eye[1], eye[2]); gl.uniform4f(loc.H0, hc[0] * s.sx, hc[1] * s.sy, hc[2] * s.sx, hp[3]);
@@ -326,6 +335,6 @@ void main(){
     if (!own && a.fx.sleepy > .02) for (let i = 0; i < 3; i++) { const p = (T * .32 + i / 3) % 1; g.globalAlpha = a.fx.sleepy * Math.sin(p * Math.PI); g.fillStyle = '#dfe6ff'; g.font = '900 ' + w * (.06 + p * .07) + 'px Nunito, sans-serif'; g.fillText('z', x + w * (.24 + p * .16) + Math.sin(T * 2 + i * 2) * w * .015, y - w * (.86 + p * .3)); }
     g.restore();
   }
-  return { attach, detach, open, fx, load, unpack, inflate, pose, skeleton, render, actor, act, live, MOOD, KIND, ACT, OWN, canvas: () => cv, CAM };
+  return { attach, detach, open, fx, load, unpack, inflate, pose, skeleton, top, render, actor, act, live, MOOD, KIND, ACT, OWN, canvas: () => cv, CAM };
 })();
 if (typeof window !== 'undefined') window.Toy = Toy;
