@@ -37,16 +37,7 @@ def fossa():
 def sphinx():
     hm = lambda v: (lambda q, y, z: (np.where(z > .05, strokes(q, y, [(.0, 1.74, .0, 1.56, .026), (.085, 1.72, .060, 1.57, .022), (.52, 1.30, .38, 1.27, .020), (.52, 1.21, .39, 1.21, .018)]), -.3), np.where(z > .02, np.maximum(muzzle(q, y), over(q, y)), -.3), -.3, -.3))(*ab(v))
     s = cat(80, ['gold', 'blue', 'saph', 'turq', 'ruby'], hm, None, None, dict(base='#dca667', dark='#a5682c', light='#fbe6c2', iris='#1aa6c4', nose='#c9706a', brow='#8a5220', blue='#1f5fae', turq='#27b8b0', gold='#f6bd33'), head=cathead(None), arms=(.360, .800, 0), bf=.35, glove=None)
-    # Немес: полосатый платок с крыльями по бокам и двумя концами на груди
-    def f(p):
-        q = mirror(p); y = p[..., 1]; dome = ell(p, V(0, 1.44, -.10), V(.625, .530, .520)); wing = ell(q, V(.500, 1.22, -.10), V(.285, .470, .260)); d = smin(dome, wing, .10); lap = np.maximum(chain(q, [V(.545, 1.10, .10), V(.430, .84, .34), V(.360, .50, .420)], [.135, .125, .120], .05), np.abs(p[..., 2] - np.interp(y, [.45, .85, 1.15], [.44, .33, .08])) - .055)
-        face = ell(p, V(0, 1.27, .42), V(.505, .400, .62)); return smin(smax(d, -face, .04), lap, .05)
-    st = lambda v: np.where(v[:, 1] > 1.52, np.sin(np.arctan2(v[:, 0], v[:, 1] - 1.05) * 27), np.sin(v[:, 1] * 52 + np.abs(v[:, 0]) * 8)) * .2
-    s.shape(f, (-.86, .36, -.68), (.86, 2.04, .60), .0225, 'gold', s.head, .25, 'blue', st)
-    a = np.linspace(-1.28, 1.28, 30); s.put(tube(np.stack([np.sin(a) * .560, 1.635 + .025 * np.cos(a), np.cos(a) * .500 - .06], -1), .040, 12), 'gold', s.head, .8)
-    s.put(tube(curve([(0, 1.62, .46), (0, 1.74, .50), (0, 1.84, .47), (0, 1.90, .52), (0, 1.885, .585)], 16), np.array([.034] * 10 + [.05, .056, .05, .042, .034, .02]), 12), 'gold', s.head, .8); gem(s, (0, 1.80, .510), .040, (0, 0, 1), 'turq', s.head)
-    for k in (-1, 1): gem(s, (k * .022, 1.905, .575), .012, (k * .4, .3, 1), 'ruby', s.head)
-    for i, (y, r, c) in enumerate(((.955, .395, 'gold'), (.895, .435, 'turq'), (.835, .470, 'gold'), (.775, .498, 'blue'), (.715, .520, 'gold'))): s.put(oring((0, y, .015), r, r * .90, .040), c, s.chest, .6)
+    nemes(s)
     return s.finish()
 
 def tiger():
@@ -55,15 +46,7 @@ def tiger():
     s = cat(130, ['hat', 'gold', 'red', 'cream', 'coat', 'plume', 'plume2', 'ink'], hm, ear, inn, dict(base='#ee7d1b', dark='#2b1a16', light='#fff1dc', iris='#a5650f', nose='#d9736a', brow='#2b1a16', hat='#3b2622', red='#cf2430', cream='#fbf1de', coat='#54301f', plume='#ffb02e', plume2='#ff7a1f', ink='#241614'), bf=.6, arms=(.400, .840, 0), glove=None)
     whiskers(s, .19, 1.12)
     s.shape(lambda p: smax(np.abs(ell(p, V(0, 1.40, -.01), V(.550, .475, .475))) - .030, np.abs(p[..., 1] - 1.635 + .10 * np.abs(p[..., 0])) - .070, .02), (-.64, 1.44, -.56), (.64, 1.76, .56), .020, 'red', s.head, -.1)      # платок под шляпой
-    # Треуголка: тулья и поднятые поля
-    top = lambda x: 1.745 + .335 * np.exp(-(x / .30) ** 2) + .115 * step(.36, .74, np.abs(x)); bot = lambda x: 1.655 + .10 * (np.abs(x) / .7) ** 2; zz = lambda x: .455 - .62 * x * x
-    def f(p):
-        x, y, z = p[..., 0], p[..., 1], p[..., 2]; lean = (y - 1.66) * .22; fl = smax(smax(np.abs(z - zz(x) - lean) * .80 - .030, (y - top(x)) * .7, .03), smax((bot(x) - y) * .9, np.abs(x) - .78, .03), .03); bk = smax(np.abs(z + .40 - .45 * x * x + lean) * .8 - .030, smax((y - 1.93) * .8, smax((bot(x) - y) * .9, np.abs(x) - .70, .03), .03), .03)
-        dome = smax(ell(p, V(0, 1.70, .0), V(.450, .300, .400)), 1.655 - y, .03); fl2 = smax(np.abs(y - bot(x) - .02) - .030, (np.sqrt((x / .78) ** 2 + (z / .50) ** 2) - 1) * .5, .03); return smin(smin(smin(dome, fl2, .05), fl, .04), bk, .04)
-    s.shape(f, (-.88, 1.58, -.62), (.88, 2.18, .68), .021, 'hat', s.head, .06)
-    x = np.linspace(-.76, .76, 44); s.put(tube(np.stack([x, top(x), zz(x) + (top(x) - 1.66) * .22 + .004], -1), .024, 10), 'gold', s.head, .8)
-    c = V(0, 1.850, .520); s.shape(lambda p: smin(ell(p, c, V(.082, .076, .050)), ell(p, c + V(0, -.072, .004), V(.050, .038, .040)), .02), c - .13, c + .13, .009, 'cream', s.head, .2)
-    for k in (-1, 1): gem(s, c + V(k * .032, -.004, .046), .021, (k * .2, 0, 1), 'ink', s.head, .1); s.put(tube([c + V(-k * .13, -.125, .0), c + V(k * .13, -.045, .006)], [.017, .017], 8), 'cream', s.head, .2)
+    tricorn(s)
     for i, (d, l) in enumerate((((.75, .75, .1), .52), ((.95, .42, .1), .48), ((.45, 1., .05), .44))): feather(s, (.56, 1.80, .20), d, (0, 0, 1), l, .10, 'plume2' if i % 2 else 'plume', s.head, 'plume' if i % 2 else 'plume2', .10)
     cape(s, 'coat', gap=.10, open_=.36, top=1.06, gloss=.05, w=.92)
     for k in (-1, 1):
