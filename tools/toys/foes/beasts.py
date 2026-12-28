@@ -71,10 +71,10 @@ def grizzly():
     star(s, C + V(0, .335, .175), .065, (0, .1, 1), 'medal', s.chest, .2)
     return done(s, base='#94561f', dark='#4d2a12', light='#e2b074', belly='#d9a366', iris='#6b3f17', nose='#241814', ear='#d6955f', rib='#2f62d8', ribw='#f8f6f2', red2='#d8263a', medal='#ffcf3f', gold='#f2ae1c', base2='#7a4a22')
 
-def ungulate(n, acc, SK, JAW, MZ, ear, hm, eye, nostril, nosecol, extra=None, **k):
+def ungulate(n, acc, SK, JAW, MZ, ear, hm, eye, nostril, nosecol, extra=None, body=None, **k):
     """Копытные: длинная морда вниз, широкий нос с ноздрями"""
     def head(p): q = mirror(p); d = smin(ell(p, *SK), ell(p, *JAW), .16); d = smin(d, ell(p, *MZ), .13); d = smin(d, ear(q), .05); return extra(p, d) if extra else d
-    s = beast(n, ['ear', 'nos', *acc], head, eye, 0, hm, **k); nx, ny, nr = nostril
+    s = beast(n, ['ear', 'nos', *acc], head, eye, 0, hm, extra=body, **k); nx, ny, nr = nostril
     for m in (-1, 1): z = s.on(nx, ny)[2]; c = V(m * nx, ny, z + .002); s.put(move(sphere(c, V(nr, nr * .72, nr * .45), 16, 10), c, (0, m * 24, m * 28)), 'nos', s.head, .15)
     return s
 def horn(s, P, r, col, col2=None, k0=.62, gloss=.5):
